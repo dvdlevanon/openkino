@@ -85,9 +85,6 @@ func TestVerifyReportsEachProblem(t *testing.T) {
 }
 
 func TestVerifyNotWritable(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root can write anywhere")
-	}
 	l, _ := New(t.TempDir())
 	if _, err := l.Init(); err != nil {
 		t.Fatal(err)
@@ -96,6 +93,10 @@ func TestVerifyNotWritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(l.DB(), 0o755) })
+	if checkWritable(l.DB()) == nil {
+		// root, or root in a user namespace (scripts/offline.sh), ignores permissions.
+		t.Skip("permissions are not enforced for this user")
+	}
 	problems := l.Verify()
 	if len(problems) != 1 || !strings.HasPrefix(problems[0].Error(), "db: not writable") {
 		t.Errorf("Verify = %v", problems)

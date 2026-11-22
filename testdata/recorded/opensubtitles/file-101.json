@@ -1,0 +1,6 @@
+{
+  "note": "Download host: a plain file, no API key.",
+  "public": true,
+  "request": {"method": "GET", "path": "/files/101.srt"},
+  "response": {"body_file": "../../subs/en.utf8.srt"}
+}

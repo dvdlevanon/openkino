@@ -1,0 +1,9 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-22); replace with a real recording",
+  "request": {"method": "POST", "path": "/api/v1/download", "json": {"file_id": 102}},
+  "response": {"body": {
+    "link": "{{BASE_URL}}/files/102.srt", "file_name": "Heat.1995.720p.BluRay.x264.heb.srt",
+    "requests": 2, "remaining": 18, "message": "Your quota will be renewed in 23 hours",
+    "reset_time": "23 hours", "reset_time_utc": "2026-11-23T00:00:00.000Z"
+  }}
+}

@@ -1,0 +1,14 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-22); replace with a real recording",
+  "request": {"method": "GET", "path": "/3/find/tt0113277", "query": {"external_source": "imdb_id"}},
+  "response": {"body": {
+    "movie_results": [{
+      "id": 949, "media_type": "movie", "title": "Heat", "original_title": "Heat",
+      "original_language": "en", "release_date": "1995-12-15", "genre_ids": [28, 80, 18],
+      "overview": "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.",
+      "poster_path": "/heat-poster.jpg", "backdrop_path": "/heat-backdrop.jpg",
+      "popularity": 45.1, "vote_average": 7.9, "vote_count": 7500
+    }],
+    "person_results": [], "tv_results": [], "tv_episode_results": [], "tv_season_results": []
+  }}
+}

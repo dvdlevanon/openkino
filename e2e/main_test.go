@@ -49,6 +49,16 @@ func mainWithBinary(m *testing.M) int {
 	return m.Run()
 }
 
+// offlineEnv sends any non-loopback HTTP request from the binary to a dead
+// proxy, so a call that bypasses the fakes fails fast instead of reaching the
+// internet. Go never proxies loopback addresses, so the fakes still work.
+// `make check` additionally runs the suite in a namespace with no network.
+var offlineEnv = []string{
+	"HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9",
+	"http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9",
+	"NO_PROXY=", "no_proxy=",
+}
+
 // result is the outcome of one openkino invocation.
 type result struct {
 	Code   int
@@ -64,6 +74,7 @@ func openkino(t *testing.T, dir string, args ...string) result {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), offlineEnv...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()

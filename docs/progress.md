@@ -9,6 +9,25 @@
 | 1 | Repo skeleton: module, Makefile, linter, `openkino version` | done | Static proof twice: `make static` (`file`/`ldd`) and `e2e/TestBinaryIsStatic` (no `PT_INTERP`/`PT_DYNAMIC`, no imported libs). `make ui` is a no-op until phase 4 |
 | 2 | Config: load and validate `openkino.yaml`, find the root | done | `internal/config` (YAML hidden behind it; provider settings are opaque `Settings` each provider decodes strictly). Every problem reported at once, with key path or line number. `internal/lang`: ISO 639 table generated from the `iso-codes` package. New subcommand `openkino config` (see Spec questions) |
 | 3 | `openkino init`: create and verify the layout | done | `internal/layout` (fixed paths, idempotent `Init`, `Verify`: exists, is a dir, writable; symlinked dirs accepted). `openkino init [dir] [--subtitles he,en]` writes a commented default `openkino.yaml` (0600, never overwritten), refuses to nest inside another root, then verifies layout + config. `--subtitles` defaults to `en` |
+| 4 | Test harness: testdata, fake provider servers, `e2e/` runner | done | See below |
+
+### Task 4: test harness
+
+- **Fixtures** (`testdata/README.md`): `sample.mp4` kept from the old project, nothing else reused.
+  `testdata/gen-media.sh` (new) makes nine 2 s clips in ~2 s: H.264/AAC MKV, compliant AV1/AAC MP4,
+  AV1 without faststart, AV1/Opus, 5.1 + second-language audio, embedded subs, HEVC HDR10,
+  truncated, not-a-video. `internal/testkit.Media` generates them on demand (file lock + input hash).
+  Subtitle fixtures: UTF-8, BOM+CRLF, windows-1255 Hebrew, ASS. NFO hints.
+- **Fakes** (`internal/testkit/fakes`): replay `testdata/recorded/<provider>/*.json` (method, path,
+  query and JSON-body matching, most specific wins, `{{BASE_URL}}` substitution, public file hosts),
+  check API keys, log requests, per-test `Handle` overrides; an unmatched request fails the test.
+  TMDB and OpenSubtitles fixtures are hand-written for Heat (1995) for now.
+- **e2e**: `newEnv(t)` = fakes + `openkino init` + a config pointing at the fakes. The binary runs
+  with a dead `HTTP(S)_PROXY`, and `make test`/`make e2e` run inside `scripts/offline.sh`
+  (user + network namespace, loopback only), so a real network call cannot pass.
+  `OFFLINE= make test` runs without the namespace.
+- Inside the namespace tests run as mapped root, so `layout.TestVerifyNotWritable` skips there;
+  it runs under a plain `go test`.
 
 ## Versions
 

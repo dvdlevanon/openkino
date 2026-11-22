@@ -2,3 +2,5 @@
 /.tools/
 /testdata/gen/
 /web/node_modules/
+/testdata/gen.tmp/
+/testdata/.gen.lock

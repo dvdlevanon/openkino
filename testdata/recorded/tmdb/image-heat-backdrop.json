@@ -1,0 +1,6 @@
+{
+  "note": "Image host; TMDB serves images without an API key.",
+  "public": true,
+  "request": {"method": "GET", "path": "/t/p/original/heat-backdrop.jpg"},
+  "response": {"body_file": "files/heat-backdrop.jpg"}
+}

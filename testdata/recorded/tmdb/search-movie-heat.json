@@ -1,0 +1,11 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-22); replace with a real recording. Without a year the search is ambiguous.",
+  "request": {"method": "GET", "path": "/3/search/movie", "query": {"query": "Heat"}},
+  "response": {"body": {
+    "page": 1, "total_pages": 1, "total_results": 2,
+    "results": [
+      {"id": 949, "title": "Heat", "original_title": "Heat", "release_date": "1995-12-15", "popularity": 45.1, "poster_path": "/heat-poster.jpg"},
+      {"id": 9399, "title": "Heat", "original_title": "Heat", "release_date": "1986-03-14", "popularity": 8.2, "poster_path": null}
+    ]
+  }}
+}

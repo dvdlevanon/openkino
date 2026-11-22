@@ -15,7 +15,11 @@ SQLC          := $(TOOLS)/sqlc-$(SQLC_VERSION)
 
 UNIT_PKGS = $(shell $(GO) list ./... | grep -v /e2e)
 
-.PHONY: all build ui static vet lint test e2e check install tools clean
+# Tests run with no network but loopback (see scripts/offline.sh).
+# OFFLINE= make test runs them in the normal network namespace.
+OFFLINE ?= scripts/offline.sh
+
+.PHONY: all build ui static vet lint test e2e fixtures check install tools clean
 
 all: build
 
@@ -38,15 +42,19 @@ vet:
 lint: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) run ./...
 
-## test: unit tests (everything except e2e/)
-test:
-	$(GO) test -race -count=1 $(UNIT_PKGS)
+## test: unit tests (everything except e2e/), offline
+test: fixtures
+	$(OFFLINE) $(GO) test -race -count=1 $(UNIT_PKGS)
 
 ## e2e: the end-to-end suite against the built binary, offline
-e2e: build
-	OPENKINO_BIN=$(CURDIR)/$(BIN) $(GO) test -count=1 ./e2e/...
+e2e: build fixtures
+	OPENKINO_BIN=$(CURDIR)/$(BIN) $(OFFLINE) $(GO) test -count=1 ./e2e/...
 
-check: vet lint test static e2e
+## fixtures: generate the media fixtures now (tests also do it on demand)
+fixtures:
+	$(GO) test -count=1 -run '^TestMediaFixtures$$' ./internal/testkit >/dev/null
+
+check: vet lint static test e2e
 
 ## install: copy the binary to a drive root, e.g. make install ROOT=/mnt/kino
 install: build
@@ -66,4 +74,4 @@ $(SQLC):
 	mv $(TOOLS)/sqlc $@
 
 clean:
-	rm -rf bin
+	rm -rf bin testdata/gen testdata/gen.tmp

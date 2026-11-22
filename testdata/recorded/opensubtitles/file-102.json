@@ -1,0 +1,6 @@
+{
+  "note": "Download host: a Hebrew subtitle in windows-1255, as many real ones are.",
+  "public": true,
+  "request": {"method": "GET", "path": "/files/102.srt"},
+  "response": {"body_file": "../../subs/he.cp1255.srt"}
+}

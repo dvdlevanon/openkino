@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<movie>
+  <title>Heat</title>
+  <year>1995</year>
+  <uniqueid type="imdb" default="true">tt0113277</uniqueid>
+  <uniqueid type="tmdb">949</uniqueid>
+</movie>

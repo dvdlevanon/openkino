@@ -1,0 +1,14 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-22); replace with a real recording",
+  "request": {"method": "GET", "path": "/3/search/movie", "query": {"query": "Heat", "year": "1995"}},
+  "response": {"body": {
+    "page": 1, "total_pages": 1, "total_results": 1,
+    "results": [{
+      "id": 949, "title": "Heat", "original_title": "Heat", "original_language": "en",
+      "release_date": "1995-12-15", "genre_ids": [28, 80, 18],
+      "overview": "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.",
+      "poster_path": "/heat-poster.jpg", "backdrop_path": "/heat-backdrop.jpg",
+      "popularity": 45.1, "vote_average": 7.9, "vote_count": 7500
+    }]
+  }}
+}
