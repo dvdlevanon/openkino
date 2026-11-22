@@ -7,6 +7,7 @@
 | # | Task | Status | Notes |
 | --- | --- | --- | --- |
 | 1 | Repo skeleton: module, Makefile, linter, `openkino version` | done | Static proof twice: `make static` (`file`/`ldd`) and `e2e/TestBinaryIsStatic` (no `PT_INTERP`/`PT_DYNAMIC`, no imported libs). `make ui` is a no-op until phase 4 |
+| 2 | Config: load and validate `openkino.yaml`, find the root | done | `internal/config` (YAML hidden behind it; provider settings are opaque `Settings` each provider decodes strictly). Every problem reported at once, with key path or line number. `internal/lang`: ISO 639 table generated from the `iso-codes` package. New subcommand `openkino config` (see Spec questions) |
 
 ## Versions
 
@@ -16,6 +17,7 @@ Checked against the latest stable releases on 2026-11-22.
 | --- | --- | --- |
 | Go | 1.27.4 | Latest stable |
 | golangci-lint | v2.15.0 | Latest; installed pinned into `.tools/` by the Makefile (the system one, v2.9.0, is built with go1.26) |
+| go.yaml.in/yaml/v4 | v4.0.0 | First stable v4 (2026-11-04), maintained successor of `gopkg.in/yaml.v3`; strict known-field decoding and structured, line-numbered errors |
 | sqlc | v1.31.1 | Latest; code generator only, installed pinned into `.tools/`, generated code committed |
 
 ## Decisions (from the 2026-11-22 review)
@@ -39,10 +41,35 @@ Checked against the latest stable releases on 2026-11-22.
   with recorded ffprobe JSON since ffmpeg cannot produce it.
 - Exit codes: usage errors exit 1 (2 is reserved for "needs a human").
 
+## Config file (as implemented in task 2)
+
+```yaml
+port: 8080                     # default 8080
+languages:
+  subtitles: [he, en]          # required, ISO 639-1, order of preference
+  metadata: [en]               # default [en]
+subtitle_lang: he              # default: first of languages.subtitles; must be in that list
+encode: {crf: 28, preset: 5}   # SVT-AV1; crf 0-63, preset 0-13
+providers:                     # priority order per capability; defaults shown
+  metadata: [tmdb]
+  artwork: [tmdb]
+  people: [tmdb]
+  subtitles: [opensubtitles]
+provider_settings:             # one block per provider, decoded by the provider
+  tmdb: {api_key: ..., base_url: ...}
+  opensubtitles: {accounts: [{api_key, username, password, daily_limit}], base_url: ...}
+gc: {trash_days: 30}
+```
+
 ## Spec questions
 
-None open.
+- **`openkino config` (added in task 2, not in the spec's subcommand table):** validates
+  `openkino.yaml` and prints the effective settings (secrets masked; `--json`). It gives the e2e
+  suite something to run for task 2, and lets `ingest.sh` fail early on a bad config. Keep it?
+- **Encoder defaults** (`crf 28`, `preset 5`) are my guess for good-quality overnight encodes;
+  tune them when task 13 lands.
 
 ## Deferred
 
 - `web/` and the embedded UI: phase 4 (task 28).
+- Checking that provider names in `providers:` are actually compiled in: task 9 (registry).

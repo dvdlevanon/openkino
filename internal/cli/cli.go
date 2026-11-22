@@ -43,6 +43,7 @@ type command struct {
 func commands() []command {
 	cmds := []command{
 		{name: "version", summary: "print the openkino version", run: runVersion},
+		{name: "config", summary: "validate openkino.yaml and print the effective settings", run: runConfig},
 	}
 	sort.Slice(cmds, func(i, j int) bool { return cmds[i].name < cmds[j].name })
 	return cmds

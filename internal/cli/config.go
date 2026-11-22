@@ -1,0 +1,60 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/dvdlevanon/openkino/internal/config"
+)
+
+// loadRoot finds the drive root from the current directory and loads its config.
+func loadRoot(stdio *IO) (string, *config.Config, error) {
+	wd, err := stdio.Getwd()
+	if err != nil {
+		return "", nil, err
+	}
+	root, err := config.FindRoot(wd)
+	if err != nil {
+		return "", nil, err
+	}
+	cfg, err := config.Load(root)
+	if err != nil {
+		return "", nil, err
+	}
+	return root, cfg, nil
+}
+
+func runConfig(_ context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "config")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected arguments: %v", fs.Args())
+	}
+	root, cfg, err := loadRoot(stdio)
+	if err != nil {
+		return err
+	}
+	e := cfg.Effective()
+	if *asJSON {
+		return writeJSON(stdio.Stdout, struct {
+			Root   string           `json:"root"`
+			Config config.Effective `json:"config"`
+		}{root, e})
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "root:       %s\n", root)
+	fmt.Fprintf(&b, "config:     %s is valid\n", config.FileName)
+	fmt.Fprintf(&b, "subtitles:  %s (shown by default: %s)\n", strings.Join(e.Languages.Subtitles, ", "), e.SubtitleLang)
+	fmt.Fprintf(&b, "metadata:   %s\n", strings.Join(e.Languages.Metadata, ", "))
+	for _, c := range []string{config.CapMetadata, config.CapArtwork, config.CapPeople, config.CapSubtitles} {
+		fmt.Fprintf(&b, "providers:  %-10s %s\n", c, strings.Join(e.Providers[c], " → "))
+	}
+	fmt.Fprintf(&b, "encode:     crf %d, preset %d\n", e.Encode.CRF, e.Encode.Preset)
+	fmt.Fprintf(&b, "port:       %d\n", e.Port)
+	fmt.Fprintf(&b, "gc:         trash kept %d days\n", e.GC.TrashDays)
+	_, err = fmt.Fprint(stdio.Stdout, b.String())
+	return err
+}

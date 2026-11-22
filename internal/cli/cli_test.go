@@ -4,20 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
-	var out, errb bytes.Buffer
-	code = Run(context.Background(), &IO{
-		Stdin:  strings.NewReader(""),
-		Stdout: &out,
-		Stderr: &errb,
-		Getwd:  func() (string, error) { return t.TempDir(), nil },
-	}, args)
-	return code, out.String(), errb.String()
+	return runIn(t, t.TempDir(), args...)
 }
 
 func TestRun(t *testing.T) {
@@ -66,5 +61,44 @@ func TestVersionJSON(t *testing.T) {
 	}
 	if got.Version != "dev" || !strings.HasPrefix(got.GoVersion, "go") {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func runIn(t *testing.T, dir string, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errb bytes.Buffer
+	code = Run(context.Background(), &IO{
+		Stdin:  strings.NewReader(""),
+		Stdout: &out,
+		Stderr: &errb,
+		Getwd:  func() (string, error) { return dir, nil },
+	}, args)
+	return code, out.String(), errb.String()
+}
+
+func TestConfigCommand(t *testing.T) {
+	root := t.TempDir()
+	cfg := "languages: {subtitles: [he, en]}\nprovider_settings: {tmdb: {api_key: s3cret}}\n"
+	if err := os.WriteFile(filepath.Join(root, "openkino.yaml"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(root, "raw")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := runIn(t, sub, "config")
+	if code != ExitOK || !strings.Contains(stdout, "root:       "+root) || !strings.Contains(stdout, "he, en (shown by default: he)") {
+		t.Errorf("config: code %d\nstdout %s\nstderr %s", code, stdout, stderr)
+	}
+
+	code, stdout, _ = runIn(t, sub, "config", "--json")
+	if code != ExitOK || strings.Contains(stdout, "s3cret") || !strings.Contains(stdout, `"api_key": "********"`) {
+		t.Errorf("config --json: code %d\n%s", code, stdout)
+	}
+
+	code, _, stderr = runIn(t, t.TempDir(), "config")
+	if code != ExitFailed || !strings.Contains(stderr, "openkino init") {
+		t.Errorf("no root: code %d, stderr %s", code, stderr)
 	}
 }
