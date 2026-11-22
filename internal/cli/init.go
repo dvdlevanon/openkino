@@ -12,6 +12,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/config"
 	"github.com/dvdlevanon/openkino/internal/layout"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+	statesqlite "github.com/dvdlevanon/openkino/internal/store/state/sqlite"
 )
 
 // runInit creates the layout under a root (default: the current directory)
@@ -118,6 +119,18 @@ func initDatabases(ctx context.Context, l layout.Layout) ([]string, error) {
 	}
 	if !existed {
 		created = append(created, l.CatalogDB())
+	}
+
+	existed = fileExists(l.StateDB())
+	st, err := statesqlite.Open(ctx, l.StateDB(), statesqlite.Options{})
+	if err != nil {
+		return created, err
+	}
+	if err := st.Close(); err != nil {
+		return created, err
+	}
+	if !existed {
+		created = append(created, l.StateDB())
 	}
 	return created, nil
 }

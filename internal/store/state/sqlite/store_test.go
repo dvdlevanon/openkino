@@ -1,0 +1,408 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"reflect"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/store/state"
+)
+
+// clock is a settable time source.
+type clock struct{ t atomic.Int64 }
+
+func newClock(t time.Time) *clock { c := &clock{}; c.set(t); return c }
+func (c *clock) set(t time.Time)  { c.t.Store(t.Unix()) }
+func (c *clock) now() time.Time   { return time.Unix(c.t.Load(), 0).UTC() }
+
+var t0 = time.Date(2026, 11, 22, 20, 0, 0, 0, time.UTC)
+
+func openAt(t *testing.T, path string, c *clock) *Store {
+	t.Helper()
+	s, err := Open(context.Background(), path, Options{Now: c.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func newStore(t *testing.T) (*Store, *clock) {
+	t.Helper()
+	c := newClock(t0)
+	return openAt(t, filepath.Join(t.TempDir(), "state.db"), c), c
+}
+
+var defaultStyle = state.SubtitleStyle{SizePercent: 100, Color: "#ffffff", Outline: 2, Font: "sans-serif"}
+
+func TestProfiles(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+
+	// The guest is there from the start and keeps no history.
+	ps, err := s.Profiles(ctx)
+	if err != nil || len(ps) != 1 || ps[0].Name != "Guest" || ps[0].KeepHistory {
+		t.Fatalf("initial profiles: %+v, %v", ps, err)
+	}
+
+	dana, err := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := state.Profile{ID: dana.ID, Name: "Dana", Color: "#3366ff", KeepHistory: true, Style: defaultStyle, CreatedAt: t0}
+	if dana != want {
+		t.Errorf("created %+v\nwant    %+v", dana, want)
+	}
+	if _, err := s.CreateProfile(ctx, "Avi", "#00aa00", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateProfile(ctx, "Dana", "#000000", true); err == nil {
+		t.Errorf("duplicate name accepted")
+	}
+	if _, err := s.CreateProfile(ctx, "", "#000000", true); err == nil {
+		t.Errorf("empty name accepted")
+	}
+
+	ps, _ = s.Profiles(ctx)
+	var names []string
+	for _, p := range ps {
+		names = append(names, p.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"Avi", "Dana", "Guest"}) {
+		t.Errorf("order = %v", names)
+	}
+
+	style := state.SubtitleStyle{SizePercent: 150, Color: "#ffff00", Outline: 4, Font: "serif"}
+	if err := s.SetSubtitleStyle(ctx, dana.ID, style); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, dana.ID); got.Style != style {
+		t.Errorf("style = %+v", got.Style)
+	}
+	for _, bad := range []state.SubtitleStyle{
+		{SizePercent: 10, Color: "#fff", Outline: 1, Font: "x"},
+		{SizePercent: 100, Color: "#fff", Outline: 11, Font: "x"},
+	} {
+		if err := s.SetSubtitleStyle(ctx, dana.ID, bad); err == nil {
+			t.Errorf("style %+v accepted", bad)
+		}
+	}
+	if err := s.SetSubtitleStyle(ctx, 999, style); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("style for missing profile: %v", err)
+	}
+	if _, err := s.Profile(ctx, 999); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("missing profile: %v", err)
+	}
+}
+
+func TestProgressAndHistory(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+
+	heat := state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: 42*time.Minute + 500*time.Millisecond, Duration: 170 * time.Minute}
+	if err := s.SaveProgress(ctx, heat); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Progress(ctx, p.ID, heat.VideoID)
+	heat.UpdatedAt = t0
+	if err != nil || got != heat {
+		t.Errorf("progress %+v, %v\nwant %+v", got, err, heat)
+	}
+
+	c.set(t0.Add(time.Hour))
+	ep := state.Progress{ProfileID: p.ID, VideoID: "tt0903747-s01e01", Position: time.Minute, Duration: 58 * time.Minute}
+	if err := s.SaveProgress(ctx, ep); err != nil {
+		t.Fatal(err)
+	}
+	c.set(t0.Add(2 * time.Hour))
+	if err := s.SetWatched(ctx, p.ID, "tt0903747-s01e01", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetWatched(ctx, p.ID, "tt0110912", true); err != nil { // never started
+		t.Fatal(err)
+	}
+
+	h, err := s.History(ctx, p.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, x := range h {
+		ids = append(ids, x.VideoID)
+	}
+	if !reflect.DeepEqual(ids, []string{"tt0110912", "tt0903747-s01e01", "tt0113277"}) {
+		t.Errorf("history order = %v", ids)
+	}
+	if h[1].Position != time.Minute || !h[1].Watched {
+		t.Errorf("SetWatched lost the position or did not mark: %+v", h[1])
+	}
+	if h, _ := s.History(ctx, p.ID, 1); len(h) != 1 {
+		t.Errorf("limit: %d rows", len(h))
+	}
+
+	if _, err := s.Progress(ctx, p.ID, "tt0"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("missing progress: %v", err)
+	}
+	if err := s.SaveProgress(ctx, state.Progress{ProfileID: 999, VideoID: "x"}); err == nil {
+		t.Errorf("progress for a missing profile accepted")
+	}
+	if err := s.SaveProgress(ctx, state.Progress{ProfileID: p.ID, VideoID: "x", Position: -time.Second}); err == nil {
+		t.Errorf("negative position accepted")
+	}
+}
+
+func TestAudioChoice(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	if _, err := s.AudioChoice(ctx, p.ID, "tt0113277"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("no choice yet: %v", err)
+	}
+	for _, track := range []int{1, 0} {
+		if err := s.SetAudioChoice(ctx, p.ID, "tt0113277", track); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.AudioChoice(ctx, p.ID, "tt0113277"); err != nil || got != track {
+			t.Errorf("audio choice = %d, %v; want %d", got, err, track)
+		}
+	}
+}
+
+func TestSubtitleChoice(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	he := state.SubtitleChoice{TargetID: "tt0113277", Scope: state.ScopeVideo, Language: "he", File: "subs/he.os-102.vtt"}
+	en := state.SubtitleChoice{TargetID: "tt0113277", Scope: state.ScopeVideo, Language: "en", File: "subs/en.os-101.vtt"}
+
+	// subs pick suggests per language.
+	for _, ch := range []state.SubtitleChoice{he, en} {
+		if ok, err := s.SuggestSubtitle(ctx, ch); err != nil || !ok {
+			t.Fatalf("suggest %s: %v, %v", ch.Language, ok, err)
+		}
+	}
+	// A person confirms another Hebrew file.
+	c.set(t0.Add(time.Minute))
+	mine := he
+	mine.File = "subs/he.embedded-3.vtt"
+	if err := s.ConfirmSubtitle(ctx, mine); err != nil {
+		t.Fatal(err)
+	}
+	// A later suggestion does not override the person's choice, but updates an unconfirmed one.
+	c.set(t0.Add(2 * time.Minute))
+	if ok, err := s.SuggestSubtitle(ctx, he); err != nil || ok {
+		t.Errorf("suggestion over a confirmed choice: %v, %v", ok, err)
+	}
+	en2 := en
+	en2.File = "subs/en.os-999.vtt"
+	if ok, err := s.SuggestSubtitle(ctx, en2); err != nil || !ok {
+		t.Errorf("re-suggest: %v, %v", ok, err)
+	}
+
+	got, err := s.SubtitleChoices(ctx, "tt0113277")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []state.SubtitleChoice{
+		{TargetID: "tt0113277", Scope: state.ScopeVideo, Language: "en", File: "subs/en.os-999.vtt", UpdatedAt: t0.Add(2 * time.Minute)},
+		{TargetID: "tt0113277", Scope: state.ScopeVideo, Language: "he", File: "subs/he.embedded-3.vtt", Confirmed: true, UpdatedAt: t0.Add(time.Minute)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("choices:\n got  %+v\n want %+v", got, want)
+	}
+
+	// Series default.
+	series := state.SubtitleChoice{TargetID: "tt0903747", Scope: state.ScopeSeries, Language: "he", File: "subs/he.os-1.vtt"}
+	if err := s.ConfirmSubtitle(ctx, series); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.SubtitleChoices(ctx, "tt0903747"); len(got) != 1 || got[0].Scope != state.ScopeSeries || !got[0].Confirmed {
+		t.Errorf("series default: %+v", got)
+	}
+	bad := series
+	bad.Scope = "season"
+	if err := s.ConfirmSubtitle(ctx, bad); err == nil {
+		t.Errorf("bad scope accepted")
+	}
+}
+
+func TestSyncMap(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	const video, file = "tt0113277", "subs/he.os-102.vtt"
+
+	if got, err := s.SyncMap(ctx, video, file); err != nil || len(got) != 0 {
+		t.Errorf("empty map: %v, %v", got, err)
+	}
+	anchors := []state.Anchor{
+		{At: 20*time.Minute + 23*time.Second, Offset: 2 * time.Second, Mode: state.Slide},
+		{At: 0, Offset: time.Second, Mode: state.Hold},
+		{At: 61 * time.Minute, Offset: -300 * time.Millisecond, Mode: state.Hold},
+	}
+	if err := s.SetSyncMap(ctx, video, file, anchors); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SyncMap(ctx, video, file)
+	want := []state.Anchor{anchors[1], anchors[0], anchors[2]}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("map = %+v, %v\nwant %+v", got, err, want)
+	}
+
+	// Replacing is atomic: a bad anchor leaves the old map.
+	if err := s.SetSyncMap(ctx, video, file, []state.Anchor{{At: 0, Mode: state.Hold}, {At: time.Second, Mode: "wobble"}}); err == nil {
+		t.Errorf("bad mode accepted")
+	}
+	if got, _ := s.SyncMap(ctx, video, file); len(got) != 3 {
+		t.Errorf("failed replace changed the map: %+v", got)
+	}
+	// Duplicate times are rejected.
+	if err := s.SetSyncMap(ctx, video, file, []state.Anchor{{At: 0, Mode: state.Hold}, {At: 0, Mode: state.Slide}}); err == nil {
+		t.Errorf("duplicate anchor time accepted")
+	}
+	// Clearing (export bakes the map into the file and clears it).
+	if err := s.SetSyncMap(ctx, video, file, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.SyncMap(ctx, video, file); len(got) != 0 {
+		t.Errorf("not cleared: %+v", got)
+	}
+}
+
+func TestSubtitleRequests(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	r1, err := s.AddSubtitleRequest(ctx, "tt0113277", "he")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.set(t0.Add(time.Second))
+	r2, _ := s.AddSubtitleRequest(ctx, "tt0903747-s01e01", "en")
+	want1 := state.SubtitleRequest{ID: r1.ID, VideoID: "tt0113277", Language: "he", Status: state.RequestQueued, RequestedAt: t0, UpdatedAt: t0}
+	if r1 != want1 {
+		t.Errorf("request = %+v", r1)
+	}
+
+	c.set(t0.Add(time.Minute))
+	if err := s.UpdateSubtitleRequest(ctx, r1.ID, state.RequestDone, "2 candidates added"); err != nil {
+		t.Fatal(err)
+	}
+	queued, _ := s.SubtitleRequests(ctx, state.RequestQueued)
+	if len(queued) != 1 || queued[0].ID != r2.ID {
+		t.Errorf("queued = %+v", queued)
+	}
+	done, _ := s.SubtitleRequests(ctx, state.RequestDone)
+	if len(done) != 1 || done[0].Message != "2 candidates added" || done[0].UpdatedAt != t0.Add(time.Minute) || done[0].RequestedAt != t0 {
+		t.Errorf("done = %+v", done)
+	}
+	if err := s.UpdateSubtitleRequest(ctx, r2.ID, "lost", ""); err == nil {
+		t.Errorf("bad status accepted")
+	}
+	if err := s.UpdateSubtitleRequest(ctx, 999, state.RequestDone, ""); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("missing request: %v", err)
+	}
+}
+
+func TestReserveDownload(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+
+	for i := range 3 {
+		if ok, err := s.ReserveDownload(ctx, "user1", 3); err != nil || !ok {
+			t.Fatalf("download %d: %v, %v", i+1, ok, err)
+		}
+	}
+	if ok, err := s.ReserveDownload(ctx, "user1", 3); err != nil || ok {
+		t.Errorf("over quota: %v, %v", ok, err)
+	}
+	if ok, _ := s.ReserveDownload(ctx, "user2", 0); ok {
+		t.Errorf("zero limit allowed a download")
+	}
+	if ok, _ := s.ReserveDownload(ctx, "user2", 5); !ok {
+		t.Errorf("second account refused")
+	}
+	if got, _ := s.UsageToday(ctx); !reflect.DeepEqual(got, map[string]int{"user1": 3, "user2": 1}) {
+		t.Errorf("usage = %v", got)
+	}
+
+	// A new UTC day resets the count.
+	c.set(time.Date(2026, 11, 23, 0, 0, 1, 0, time.UTC))
+	if got, _ := s.UsageToday(ctx); len(got) != 0 {
+		t.Errorf("usage on a new day = %v", got)
+	}
+	if ok, _ := s.ReserveDownload(ctx, "user1", 3); !ok {
+		t.Errorf("new day refused")
+	}
+}
+
+// TestReserveDownloadConcurrent races separate connections (like the CLI
+// and the server) for the last downloads of an account.
+func TestReserveDownloadConcurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	c := newClock(t0)
+	const limit, workers, tries = 7, 4, 5
+	stores := make([]*Store, workers)
+	for i := range stores {
+		stores[i] = openAt(t, path, c)
+	}
+	var granted atomic.Int64
+	var wg sync.WaitGroup
+	for _, s := range stores {
+		wg.Go(func() {
+			for range tries {
+				ok, err := s.ReserveDownload(context.Background(), "user1", limit)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if ok {
+					granted.Add(1)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if granted.Load() != limit {
+		t.Errorf("granted %d downloads, limit %d", granted.Load(), limit)
+	}
+	if got, _ := stores[0].UsageToday(context.Background()); got["user1"] != limit {
+		t.Errorf("usage = %v", got)
+	}
+}
+
+// TestStatePersists reopens the database, as after a server restart.
+func TestStatePersists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	c := newClock(t0)
+	ctx := context.Background()
+
+	s, err := Open(ctx, path, Options{Now: c.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	_ = s.SaveProgress(ctx, state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: time.Minute, Duration: time.Hour})
+	_ = s.SetSyncMap(ctx, "tt0113277", "subs/he.vtt", []state.Anchor{{At: 0, Offset: time.Second, Mode: state.Hold}})
+	_, _ = s.ReserveDownload(ctx, "user1", 5)
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s2 := openAt(t, path, c)
+	if got, err := s2.Progress(ctx, p.ID, "tt0113277"); err != nil || got.Position != time.Minute {
+		t.Errorf("progress after reopen: %+v, %v", got, err)
+	}
+	if got, _ := s2.SyncMap(ctx, "tt0113277", "subs/he.vtt"); len(got) != 1 || got[0].Offset != time.Second {
+		t.Errorf("sync map after reopen: %+v", got)
+	}
+	if got, _ := s2.UsageToday(ctx); got["user1"] != 1 {
+		t.Errorf("usage after reopen: %v", got)
+	}
+	if ps, _ := s2.Profiles(ctx); len(ps) != 2 {
+		t.Errorf("profiles after reopen: %+v (guest seeded twice?)", ps)
+	}
+}

@@ -19,7 +19,7 @@ UNIT_PKGS = $(shell $(GO) list ./... | grep -v /e2e)
 # OFFLINE= make test runs them in the normal network namespace.
 OFFLINE ?= scripts/offline.sh
 
-SQLC_OUT := internal/store/catalog/sqlite/db
+SQLC_OUT := internal/store/catalog/sqlite/db internal/store/state/sqlite/db
 
 .PHONY: all build ui static vet lint test e2e fixtures gen gen-check check install tools clean
 

@@ -12,6 +12,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+	statesqlite "github.com/dvdlevanon/openkino/internal/store/state/sqlite"
 )
 
 var layoutDirs = []string{
@@ -32,7 +33,8 @@ func TestInitFreshRoot(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil {
 		t.Fatalf("bad JSON: %v\n%s", err, r.Stdout)
 	}
-	if got.Root != root || len(got.Created) != len(layoutDirs)+2 || got.Created[len(got.Created)-1] != "db/catalog.db" {
+	n := len(got.Created)
+	if got.Root != root || n != len(layoutDirs)+3 || got.Created[n-2] != "db/catalog.db" || got.Created[n-1] != "db/state.db" {
 		t.Errorf("init result: %+v", got)
 	}
 	for _, d := range layoutDirs {
@@ -59,6 +61,9 @@ func TestInitFreshRoot(t *testing.T) {
 		t.Errorf("fresh catalog search: %v, %v", hits, err)
 	}
 
+	// state.db exists with the guest profile.
+	checkGuestOnly(t, root)
+
 	// The new root works for other commands, found from deep inside it.
 	r = openkino(t, filepath.Join(root, "library", "movies"), "config")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "he, en (shown by default: he)") {
@@ -69,6 +74,22 @@ func TestInitFreshRoot(t *testing.T) {
 	r = openkino(t, root, "init")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "already initialised; nothing to do") {
 		t.Errorf("second init: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	checkGuestOnly(t, root)
+}
+
+// checkGuestOnly opens the root's state.db and expects just the guest profile.
+func checkGuestOnly(t *testing.T, root string) {
+	t.Helper()
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, filepath.Join(root, "db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	defer st.Close()
+	ps, err := st.Profiles(ctx)
+	if err != nil || len(ps) != 1 || ps[0].Name != "Guest" || ps[0].KeepHistory {
+		t.Errorf("profiles: %+v, %v", ps, err)
 	}
 }
 

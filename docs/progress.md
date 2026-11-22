@@ -11,6 +11,7 @@
 | 3 | `openkino init`: create and verify the layout | done | `internal/layout` (fixed paths, idempotent `Init`, `Verify`: exists, is a dir, writable; symlinked dirs accepted). `openkino init [dir] [--subtitles he,en]` writes a commented default `openkino.yaml` (0600, never overwritten), refuses to nest inside another root, then verifies layout + config. `--subtitles` defaults to `en` |
 | 4 | Test harness: testdata, fake provider servers, `e2e/` runner | done | See below |
 | 5 | `catalog.db` schema, migrations, `CatalogStore` (sqlc) | done | All spec tables plus `videos` and `search_docs` (see Spec questions). `internal/store/sqlitedb`: open (FKs, WAL, busy timeout, immediate tx, retry on busy at creation) + embedded migration runner on `user_version` (one tx, refuses newer schemas). `catalog.Store` interface with aggregate writes (`PutTitle` replaces a title atomically) and reads; SQLite impl over sqlc code. Read-only open refuses stale/newer schemas. `openkino init` now creates/migrates `db/catalog.db`. `make gen` / `make gen-check` (`sqlc diff`, part of `check`) |
+| 6 | `state.db` schema, migrations, `StateStore` | done | All seven spec tables; `state.Store` split into small interfaces (`Profiles`, `Watching`, `Subtitles`, `AccountUsage`) that consumers can depend on alone. Guest profile seeded (`keep_history = 0`). Injectable clock. `ReserveDownload` is check-and-increment in one `BEGIN IMMEDIATE` tx (tested racing 4 connections). Round trip + restart persistence tested. `openkino init` creates/migrates `db/state.db` |
 
 ### Task 4: test harness
 
@@ -95,6 +96,16 @@ gc: {trash_days: 30}
   - `search_docs`: the content table behind the FTS5 `search` index (kept in sync by triggers), so
     a title/person can be replaced by id without scanning the index.
   Since `catalog.db` is rebuildable, changing either later is cheap. OK?
+- **state.db design choices (task 6)**, please confirm:
+  - `subtitle_choice` is keyed by (video or series id, **language**) with a `confirmed` flag:
+    `subs pick` *suggests* (never overwrites a person's choice); the UI *confirms*. `gc` can use
+    `confirmed` for "once a title has a confirmed choice".
+  - Sync map = one row per anchor (`at`, `offset`, `hold`/`slide`); a save replaces the whole map.
+  - Subtitle style: size as percent (50-300, default 100), colour, outline width in px (0-10,
+    default 2), font (default `sans-serif`).
+  - A `Guest` profile is seeded by the migration; enforcing "guest keeps no history" is left to
+    the API (task 26), the store just stores.
+  - Account usage is keyed by OpenSubtitles username and UTC day.
 - **Catalog swap with WAL (for task 23 `build`).** Both databases use WAL. Renaming a new
   `catalog.db` over an open one while an old `-wal` file exists is a known corruption risk, so
   `build` must checkpoint and use `journal_mode=DELETE` on the temp file before the rename, and the
@@ -103,6 +114,10 @@ gc: {trash_days: 30}
   tune them when task 13 lands.
 
 ## Deferred
+
+- sqlc v1.31.1 leaves a repeated named parameter (`sqlc.arg(x)` used twice in one query)
+  unsubstituted in the SQL. Avoided by not repeating parameters; the round-trip tests would catch
+  it at runtime.
 
 - `web/` and the embedded UI: phase 4 (task 28).
 - `init` does not install `ingest.sh` yet: task 24.

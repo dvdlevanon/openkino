@@ -1,0 +1,146 @@
+// Package state defines the StateStore: everything people did (profiles,
+// progress, subtitle choices and sync maps, audio choices, subtitle requests,
+// OpenSubtitles account usage). It is never rebuilt. The SQLite
+// implementation lives in state/sqlite.
+package state
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// ErrNotFound means no row has the requested key.
+var ErrNotFound = errors.New("not found")
+
+// Profile is one person (or the guest) watching.
+type Profile struct {
+	ID          int64
+	Name        string
+	Color       string
+	KeepHistory bool // false for the guest
+	Style       SubtitleStyle
+	CreatedAt   time.Time
+}
+
+// SubtitleStyle is how a profile wants subtitles drawn.
+type SubtitleStyle struct {
+	SizePercent int    // 50-300, 100 is the default size
+	Color       string // CSS colour, e.g. #ffffff
+	Outline     int    // outline width in px, 0-10
+	Font        string
+}
+
+// Progress is how far a profile got in a video.
+type Progress struct {
+	ProfileID int64
+	VideoID   string
+	Position  time.Duration
+	Duration  time.Duration
+	Watched   bool
+	UpdatedAt time.Time
+}
+
+// Choice scopes.
+const (
+	ScopeVideo  = "video"
+	ScopeSeries = "series" // the default for a series' episodes
+)
+
+// SubtitleChoice is the chosen subtitle for a video (or a series) in one language.
+type SubtitleChoice struct {
+	TargetID  string // video id, or series id for ScopeSeries
+	Scope     string
+	Language  string
+	File      string // subs/<lang>.<source-id>.vtt, relative to the video folder
+	Confirmed bool   // chosen by a person, not just suggested by subs pick
+	UpdatedAt time.Time
+}
+
+// Anchor modes.
+const (
+	Hold  = "hold"  // the offset holds until the next anchor (a jump: a different cut)
+	Slide = "slide" // the offset slides linearly to the next anchor's (drift)
+)
+
+// Anchor is one point of a subtitle sync map.
+type Anchor struct {
+	At     time.Duration
+	Offset time.Duration
+	Mode   string
+}
+
+// Subtitle request statuses.
+const (
+	RequestQueued  = "queued"
+	RequestRunning = "running"
+	RequestDone    = "done"
+	RequestFailed  = "failed"
+)
+
+// SubtitleRequest is a "find more" request from the UI.
+type SubtitleRequest struct {
+	ID          int64
+	VideoID     string
+	Language    string
+	Status      string
+	Message     string
+	RequestedAt time.Time
+	UpdatedAt   time.Time
+}
+
+// Profiles reads and changes profiles.
+type Profiles interface {
+	Profiles(ctx context.Context) ([]Profile, error)
+	Profile(ctx context.Context, id int64) (Profile, error)
+	// CreateProfile adds a profile with the default subtitle style.
+	CreateProfile(ctx context.Context, name, color string, keepHistory bool) (Profile, error)
+	SetSubtitleStyle(ctx context.Context, profileID int64, s SubtitleStyle) error
+}
+
+// Watching records progress and history.
+type Watching interface {
+	Progress(ctx context.Context, profileID int64, videoID string) (Progress, error)
+	SaveProgress(ctx context.Context, p Progress) error
+	SetWatched(ctx context.Context, profileID int64, videoID string, watched bool) error
+	// History returns a profile's progress, most recent first.
+	History(ctx context.Context, profileID int64, limit int) ([]Progress, error)
+	AudioChoice(ctx context.Context, profileID int64, videoID string) (int, error)
+	SetAudioChoice(ctx context.Context, profileID int64, videoID string, track int) error
+}
+
+// Subtitles records subtitle choices, sync maps and requests.
+type Subtitles interface {
+	SubtitleChoices(ctx context.Context, targetID string) ([]SubtitleChoice, error)
+	// ConfirmSubtitle records a person's choice.
+	ConfirmSubtitle(ctx context.Context, c SubtitleChoice) error
+	// SuggestSubtitle records subs pick's choice unless a person already
+	// confirmed one; it reports whether it was recorded.
+	SuggestSubtitle(ctx context.Context, c SubtitleChoice) (bool, error)
+	// SyncMap returns the anchors for a video's subtitle file, in time order.
+	SyncMap(ctx context.Context, videoID, file string) ([]Anchor, error)
+	// SetSyncMap replaces the anchors; none clears the map.
+	SetSyncMap(ctx context.Context, videoID, file string, anchors []Anchor) error
+	AddSubtitleRequest(ctx context.Context, videoID, language string) (SubtitleRequest, error)
+	SubtitleRequests(ctx context.Context, status string) ([]SubtitleRequest, error)
+	UpdateSubtitleRequest(ctx context.Context, id int64, status, message string) error
+}
+
+// AccountUsage counts OpenSubtitles downloads per account per UTC day.
+type AccountUsage interface {
+	// ReserveDownload counts one download for account today unless it has
+	// reached dailyLimit; it reports whether the download may go ahead.
+	// It is atomic across processes.
+	ReserveDownload(ctx context.Context, account string, dailyLimit int) (bool, error)
+	// UsageToday returns downloads used today, by account.
+	UsageToday(ctx context.Context) (map[string]int, error)
+}
+
+// Store is the StateStore.
+type Store interface {
+	Profiles
+	Watching
+	Subtitles
+	AccountUsage
+	Close() error
+}

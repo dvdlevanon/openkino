@@ -7,3 +7,10 @@ sql:
       go:
         package: db
         out: internal/store/catalog/sqlite/db
+  - engine: sqlite
+    schema: internal/store/state/sqlite/migrations
+    queries: internal/store/state/sqlite/queries
+    gen:
+      go:
+        package: db
+        out: internal/store/state/sqlite/db
