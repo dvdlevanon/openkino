@@ -239,3 +239,26 @@ provider_settings:
 		t.Errorf("effective = %+v", e)
 	}
 }
+
+func TestTemplateParses(t *testing.T) {
+	data, err := Template([]string{"he", "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(FileName, data)
+	if err != nil {
+		t.Fatalf("template does not parse: %v\n%s", err, data)
+	}
+	def, _ := Parse(FileName, []byte(minimal))
+	// The template spells out the defaults, plus empty provider settings.
+	c.ProviderSettings, def.ProviderSettings = nil, nil
+	if !reflect.DeepEqual(c, def) {
+		t.Errorf("template config %+v\ndiffers from defaults %+v", c, def)
+	}
+
+	for _, bad := range [][]string{nil, {"heb"}} {
+		if _, err := Template(bad); err == nil {
+			t.Errorf("Template(%v) succeeded", bad)
+		}
+	}
+}

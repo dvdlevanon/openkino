@@ -1,0 +1,77 @@
+package config
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"text/template"
+
+	"github.com/dvdlevanon/openkino/internal/lang"
+)
+
+var tmpl = template.Must(template.New(FileName).Parse(`# openkino configuration. Only languages.subtitles is required;
+# every other key shows its default and can be left out.
+
+# Subtitle languages to prepare for every title, in order of preference (ISO 639-1).
+languages:
+  subtitles: [{{.Subtitles}}]
+  # Languages to fetch titles, overviews and bios in.
+  metadata: [en]
+
+# Subtitle language shown by default; must be one of languages.subtitles.
+subtitle_lang: {{.Default}}
+
+# Port the server listens on (LAN only).
+port: {{.Port}}
+
+# SVT-AV1 settings: crf 0-63 (lower = better and bigger), preset 0-13 (lower = slower and better).
+encode:
+  crf: {{.CRF}}
+  preset: {{.Preset}}
+
+# Providers per capability, in priority order: each one is the fallback for the one before.
+providers:
+  metadata: [tmdb]
+  artwork: [tmdb]
+  people: [tmdb]
+  subtitles: [opensubtitles]
+
+# Each provider's own settings.
+provider_settings:
+  tmdb:
+    api_key: ""
+  opensubtitles:
+    # Downloads use the account with the most quota left today.
+    accounts: []
+    #  - api_key: ""
+    #    username: ""
+    #    password: ""
+    #    daily_limit: 20
+
+gc:
+  # Days trash is kept before "openkino gc --purge" deletes it.
+  trash_days: {{.TrashDays}}
+`))
+
+// Template returns a commented default openkino.yaml with the given subtitle
+// languages (ISO 639-1, order of preference; the first is shown by default).
+func Template(subtitleLangs []string) ([]byte, error) {
+	if len(subtitleLangs) == 0 {
+		return nil, fmt.Errorf("at least one subtitle language is required")
+	}
+	for _, l := range subtitleLangs {
+		if !lang.Valid(l) {
+			return nil, fmt.Errorf("%q is not an ISO 639-1 language code", l)
+		}
+	}
+	var b bytes.Buffer
+	err := tmpl.Execute(&b, map[string]any{
+		"Subtitles": strings.Join(subtitleLangs, ", "),
+		"Default":   subtitleLangs[0],
+		"Port":      DefaultPort,
+		"CRF":       DefaultCRF,
+		"Preset":    DefaultPreset,
+		"TrashDays": DefaultTrashDays,
+	})
+	return b.Bytes(), err
+}

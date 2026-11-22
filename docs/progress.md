@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | 1 | Repo skeleton: module, Makefile, linter, `openkino version` | done | Static proof twice: `make static` (`file`/`ldd`) and `e2e/TestBinaryIsStatic` (no `PT_INTERP`/`PT_DYNAMIC`, no imported libs). `make ui` is a no-op until phase 4 |
 | 2 | Config: load and validate `openkino.yaml`, find the root | done | `internal/config` (YAML hidden behind it; provider settings are opaque `Settings` each provider decodes strictly). Every problem reported at once, with key path or line number. `internal/lang`: ISO 639 table generated from the `iso-codes` package. New subcommand `openkino config` (see Spec questions) |
+| 3 | `openkino init`: create and verify the layout | done | `internal/layout` (fixed paths, idempotent `Init`, `Verify`: exists, is a dir, writable; symlinked dirs accepted). `openkino init [dir] [--subtitles he,en]` writes a commented default `openkino.yaml` (0600, never overwritten), refuses to nest inside another root, then verifies layout + config. `--subtitles` defaults to `en` |
 
 ## Versions
 
@@ -72,4 +73,5 @@ gc: {trash_days: 30}
 ## Deferred
 
 - `web/` and the embedded UI: phase 4 (task 28).
+- `init` does not install `ingest.sh` yet: task 24.
 - Checking that provider names in `providers:` are actually compiled in: task 9 (registry).

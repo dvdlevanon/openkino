@@ -1,0 +1,126 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/dvdlevanon/openkino/internal/config"
+	"github.com/dvdlevanon/openkino/internal/layout"
+)
+
+// runInit creates the layout under a root (default: the current directory)
+// and a default openkino.yaml if there is none, then verifies both. It is the
+// only command that does not search upward for the root.
+func runInit(_ context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "init")
+	subs := fs.String("subtitles", "en", "subtitle languages for a new openkino.yaml, in order of preference (e.g. he,en)")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: openkino init [flags] [dir]")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 1 {
+		return fmt.Errorf("unexpected arguments: %v", fs.Args()[1:])
+	}
+	dir := fs.Arg(0)
+	if dir == "" {
+		wd, err := stdio.Getwd()
+		if err != nil {
+			return err
+		}
+		dir = wd
+	}
+	l, err := layout.New(dir)
+	if err != nil {
+		return err
+	}
+	if outer, err := config.FindRoot(filepath.Dir(l.Root)); err == nil {
+		return fmt.Errorf("%s is inside the openkino root %s; run init there instead", l.Root, outer)
+	} else if !errors.Is(err, config.ErrNoRoot) {
+		return err
+	}
+
+	created, err := l.Init()
+	if err != nil {
+		return err
+	}
+	wrote, err := writeDefaultConfig(l.Config(), *subs)
+	if err != nil {
+		return err
+	}
+	if wrote {
+		created = append(created, l.Config())
+	}
+
+	var problems []string
+	for _, p := range l.Verify() {
+		problems = append(problems, p.Error())
+	}
+	if _, err := config.Load(l.Root); err != nil {
+		problems = append(problems, err.Error())
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("%s is not a usable root:\n  - %s", l.Root, strings.Join(problems, "\n  - "))
+	}
+
+	rel := make([]string, 0, len(created))
+	for _, c := range created {
+		rel = append(rel, l.Rel(c))
+	}
+	if *asJSON {
+		return writeJSON(stdio.Stdout, struct {
+			Root    string   `json:"root"`
+			Created []string `json:"created"`
+		}{l.Root, rel})
+	}
+	if len(created) == 0 {
+		_, err = fmt.Fprintf(stdio.Stdout, "%s is already initialised; nothing to do\n", l.Root)
+		return err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "initialised %s\n", l.Root)
+	for _, r := range rel {
+		fmt.Fprintf(&b, "  created %s\n", r)
+	}
+	if wrote {
+		fmt.Fprintf(&b, "edit %s to add provider API keys and languages\n", l.Config())
+	}
+	_, err = fmt.Fprint(stdio.Stdout, b.String())
+	return err
+}
+
+// writeDefaultConfig writes a default openkino.yaml unless one exists. The
+// file is private (0600) because it holds API keys and passwords.
+func writeDefaultConfig(path, subtitleLangs string) (bool, error) {
+	if _, err := os.Stat(path); err == nil {
+		return false, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	var langs []string
+	for _, l := range strings.Split(subtitleLangs, ",") {
+		if l = strings.TrimSpace(l); l != "" {
+			langs = append(langs, l)
+		}
+	}
+	data, err := config.Template(langs)
+	if err != nil {
+		return false, fmt.Errorf("--subtitles: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return false, err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return false, err
+	}
+	return true, f.Close()
+}
