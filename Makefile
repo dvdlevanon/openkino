@@ -19,7 +19,9 @@ UNIT_PKGS = $(shell $(GO) list ./... | grep -v /e2e)
 # OFFLINE= make test runs them in the normal network namespace.
 OFFLINE ?= scripts/offline.sh
 
-.PHONY: all build ui static vet lint test e2e fixtures check install tools clean
+SQLC_OUT := internal/store/catalog/sqlite/db
+
+.PHONY: all build ui static vet lint test e2e fixtures gen gen-check check install tools clean
 
 all: build
 
@@ -54,7 +56,16 @@ e2e: build fixtures
 fixtures:
 	$(GO) test -count=1 -run '^TestMediaFixtures$$' ./internal/testkit >/dev/null
 
-check: vet lint static test e2e
+## gen: regenerate sqlc code from the schema and queries (after editing *.sql)
+gen: $(SQLC)
+	rm -rf $(SQLC_OUT)
+	$(SQLC) generate
+
+## gen-check: fail if the generated code is out of date
+gen-check: $(SQLC)
+	$(SQLC) diff
+
+check: vet lint gen-check static test e2e
 
 ## install: copy the binary to a drive root, e.g. make install ROOT=/mnt/kino
 install: build

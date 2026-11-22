@@ -1,0 +1,189 @@
+// Package catalog defines the CatalogStore: everything known about the
+// library, derived from library/, people/ and companies/ and rebuildable at
+// any time. The SQLite implementation lives in catalog/sqlite.
+package catalog
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// ErrNotFound means no row has the requested id.
+var ErrNotFound = errors.New("not found")
+
+// Title kinds.
+const (
+	KindMovie  = "movie"
+	KindSeries = "series"
+)
+
+// Credit roles.
+const (
+	RoleActor    = "actor"
+	RoleDirector = "director"
+	RoleProducer = "producer"
+	RoleWriter   = "writer"
+)
+
+// Subtitle sources.
+const (
+	SourceEmbedded      = "embedded"
+	SourceLoose         = "loose"
+	SourceOpenSubtitles = "opensubtitles"
+)
+
+// Dynamic ranges.
+const (
+	SDR   = "sdr"
+	HDR10 = "hdr10"
+)
+
+// Search hit kinds.
+const (
+	HitTitle   = "title"
+	HitPerson  = "person"
+	HitCompany = "company"
+)
+
+// Title is a movie or a series with everything that belongs to it. Zero
+// values mean unknown (Year, RuntimeMin, TMDBID) or none (Poster, Backdrop).
+type Title struct {
+	ID            string
+	Kind          string
+	Slug          string
+	Title         string
+	OriginalTitle string
+	Year          int
+	RuntimeMin    int
+	Overview      string
+	Folder        string // relative to the drive root
+	AddedAt       time.Time
+	Poster        string // file name in Folder
+	Backdrop      string
+	TMDBID        int64
+
+	Genres    []Genre
+	Companies []Company // ID only is needed to write; reads fill Name and Logo
+	Credits   []Credit
+	Episodes  []Episode // series only
+	Videos    []Video   // the movie's video, or one per episode
+}
+
+// Episode is one episode of a series.
+type Episode struct {
+	ID         string // <series id>-s01e04
+	Season     int
+	Number     int
+	Title      string
+	Overview   string
+	RuntimeMin int
+	Folder     string
+	Still      string
+	IMDbID     string // the episode's own IMDb id, informational only
+	TMDBID     int64
+}
+
+// Video is one playable file. Its ID is the movie's or the episode's ID.
+type Video struct {
+	ID          string
+	EpisodeID   string // "" for a movie
+	File        string // relative to the drive root
+	Duration    time.Duration
+	Width       int
+	Height      int
+	HDR         string
+	SizeBytes   int64
+	AudioTracks []AudioTrack
+	Subtitles   []Subtitle
+}
+
+// AudioTrack is one audio stream of a video.
+type AudioTrack struct {
+	Index    int
+	Language string // ISO 639-1, "" if unknown
+	Label    string
+	Channels int
+}
+
+// Subtitle is one subtitle candidate of a video.
+type Subtitle struct {
+	File     string // subs/<lang>.<source-id>.vtt, relative to the video's folder
+	Language string
+	Source   string
+	SourceID string
+	Score    float64
+}
+
+// Genre is a genre; its ID is the slug of its English name.
+type Genre struct {
+	ID   string
+	Name string
+}
+
+// Credit is one person's role in a title. Name is filled on reads.
+type Credit struct {
+	PersonID     string
+	Name         string
+	Role         string
+	Character    string
+	BillingOrder int
+}
+
+// Person is someone in the credits.
+type Person struct {
+	ID     string
+	Name   string
+	Bio    string
+	Photo  string // file name in people/<id>/
+	TMDBID int64
+}
+
+// Company is a production company.
+type Company struct {
+	ID   string
+	Name string
+	Logo string // file name in companies/<id>/
+}
+
+// SearchHit is one search result.
+type SearchHit struct {
+	Kind string
+	ID   string
+	Name string
+}
+
+// Reader reads the catalog.
+type Reader interface {
+	// Title returns a title with everything that belongs to it.
+	Title(ctx context.Context, id string) (Title, error)
+	Person(ctx context.Context, id string) (Person, error)
+	Company(ctx context.Context, id string) (Company, error)
+	// ResolveID returns the catalog id for id: id itself if a title has it,
+	// or the ok- id an IMDb id was mapped to.
+	ResolveID(ctx context.Context, id string) (string, error)
+	// Search finds titles, people and companies whose names start with the
+	// words in query, best matches first.
+	Search(ctx context.Context, query string, limit int) ([]SearchHit, error)
+}
+
+// Writer changes the catalog. People, companies and genres are shared, so
+// write people and companies before the titles that credit them.
+type Writer interface {
+	PutPerson(ctx context.Context, p Person) error
+	PutCompany(ctx context.Context, c Company) error
+	// PutTitle replaces everything about t.ID atomically.
+	PutTitle(ctx context.Context, t Title) error
+	DeleteTitle(ctx context.Context, id string) error
+	// PutSubtitles replaces a video's subtitle candidates.
+	PutSubtitles(ctx context.Context, videoID string, subs []Subtitle) error
+	// PutIDMapping records that an IMDb id turned up for an ok- id.
+	PutIDMapping(ctx context.Context, okID, imdbID string) error
+}
+
+// Store is the CatalogStore.
+type Store interface {
+	Reader
+	Writer
+	Close() error
+}

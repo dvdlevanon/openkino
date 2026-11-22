@@ -1,0 +1,67 @@
+-- Writes, used by build (into a fresh database) and by subtitle "find more".
+
+-- name: DeleteTitle :exec
+DELETE FROM titles WHERE id = sqlc.arg(id);
+
+-- name: InsertTitle :exec
+INSERT INTO titles (id, kind, slug, title, original_title, year, runtime_min, overview, folder, added_at, poster, backdrop, tmdb_id)
+VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(slug), sqlc.arg(title), sqlc.arg(original_title), sqlc.narg(year), sqlc.narg(runtime_min),
+        sqlc.arg(overview), sqlc.arg(folder), sqlc.arg(added_at), sqlc.narg(poster), sqlc.narg(backdrop), sqlc.narg(tmdb_id));
+
+-- name: InsertEpisode :exec
+INSERT INTO episodes (id, series_id, season, number, title, overview, runtime_min, folder, still, imdb_id, tmdb_id)
+VALUES (sqlc.arg(id), sqlc.arg(series_id), sqlc.arg(season), sqlc.arg(number), sqlc.arg(title), sqlc.arg(overview),
+        sqlc.narg(runtime_min), sqlc.arg(folder), sqlc.narg(still), sqlc.narg(imdb_id), sqlc.narg(tmdb_id));
+
+-- name: InsertVideo :exec
+INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes)
+VALUES (sqlc.arg(id), sqlc.arg(title_id), sqlc.narg(episode_id), sqlc.arg(file), sqlc.arg(duration_ms),
+        sqlc.arg(width), sqlc.arg(height), sqlc.arg(hdr), sqlc.arg(size_bytes));
+
+-- name: InsertAudioTrack :exec
+INSERT INTO audio_tracks (video_id, idx, language, label, channels)
+VALUES (sqlc.arg(video_id), sqlc.arg(idx), sqlc.arg(language), sqlc.arg(label), sqlc.arg(channels));
+
+-- name: UpsertSubtitle :exec
+INSERT INTO subtitles (video_id, file, language, source, source_id, score)
+VALUES (sqlc.arg(video_id), sqlc.arg(file), sqlc.arg(language), sqlc.arg(source), sqlc.arg(source_id), sqlc.arg(score))
+ON CONFLICT (video_id, file) DO UPDATE SET
+    language = excluded.language, source = excluded.source, source_id = excluded.source_id, score = excluded.score;
+
+-- name: DeleteSubtitles :exec
+DELETE FROM subtitles WHERE video_id = sqlc.arg(video_id);
+
+-- name: UpsertGenre :exec
+INSERT INTO genres (id, name) VALUES (sqlc.arg(id), sqlc.arg(name))
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+-- name: InsertTitleGenre :exec
+INSERT INTO title_genres (title_id, genre_id) VALUES (sqlc.arg(title_id), sqlc.arg(genre_id));
+
+-- name: UpsertPerson :exec
+INSERT INTO people (id, name, bio, photo, tmdb_id)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(bio), sqlc.narg(photo), sqlc.narg(tmdb_id))
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name, bio = excluded.bio, photo = excluded.photo, tmdb_id = excluded.tmdb_id;
+
+-- name: InsertCredit :exec
+INSERT INTO credits (title_id, person_id, role, character, billing_order)
+VALUES (sqlc.arg(title_id), sqlc.arg(person_id), sqlc.arg(role), sqlc.arg(character), sqlc.arg(billing_order));
+
+-- name: UpsertCompany :exec
+INSERT INTO companies (id, name, logo) VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.narg(logo))
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, logo = excluded.logo;
+
+-- name: InsertTitleCompany :exec
+INSERT INTO title_companies (title_id, company_id) VALUES (sqlc.arg(title_id), sqlc.arg(company_id));
+
+-- name: UpsertIDMapping :exec
+INSERT INTO id_mappings (ok_id, imdb_id) VALUES (sqlc.arg(ok_id), sqlc.arg(imdb_id))
+ON CONFLICT (ok_id) DO UPDATE SET imdb_id = excluded.imdb_id;
+
+-- name: UpsertSearchDoc :exec
+INSERT INTO search_docs (kind, ref_id, name, alt) VALUES (sqlc.arg(kind), sqlc.arg(ref_id), sqlc.arg(name), sqlc.arg(alt))
+ON CONFLICT (kind, ref_id) DO UPDATE SET name = excluded.name, alt = excluded.alt;
+
+-- name: DeleteSearchDoc :exec
+DELETE FROM search_docs WHERE kind = sqlc.arg(kind) AND ref_id = sqlc.arg(ref_id);

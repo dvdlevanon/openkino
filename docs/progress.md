@@ -10,6 +10,7 @@
 | 2 | Config: load and validate `openkino.yaml`, find the root | done | `internal/config` (YAML hidden behind it; provider settings are opaque `Settings` each provider decodes strictly). Every problem reported at once, with key path or line number. `internal/lang`: ISO 639 table generated from the `iso-codes` package. New subcommand `openkino config` (see Spec questions) |
 | 3 | `openkino init`: create and verify the layout | done | `internal/layout` (fixed paths, idempotent `Init`, `Verify`: exists, is a dir, writable; symlinked dirs accepted). `openkino init [dir] [--subtitles he,en]` writes a commented default `openkino.yaml` (0600, never overwritten), refuses to nest inside another root, then verifies layout + config. `--subtitles` defaults to `en` |
 | 4 | Test harness: testdata, fake provider servers, `e2e/` runner | done | See below |
+| 5 | `catalog.db` schema, migrations, `CatalogStore` (sqlc) | done | All spec tables plus `videos` and `search_docs` (see Spec questions). `internal/store/sqlitedb`: open (FKs, WAL, busy timeout, immediate tx, retry on busy at creation) + embedded migration runner on `user_version` (one tx, refuses newer schemas). `catalog.Store` interface with aggregate writes (`PutTitle` replaces a title atomically) and reads; SQLite impl over sqlc code. Read-only open refuses stale/newer schemas. `openkino init` now creates/migrates `db/catalog.db`. `make gen` / `make gen-check` (`sqlc diff`, part of `check`) |
 
 ### Task 4: test harness
 
@@ -38,6 +39,7 @@ Checked against the latest stable releases on 2026-11-22.
 | Go | 1.27.4 | Latest stable |
 | golangci-lint | v2.15.0 | Latest; installed pinned into `.tools/` by the Makefile (the system one, v2.9.0, is built with go1.26) |
 | go.yaml.in/yaml/v4 | v4.0.0 | First stable v4 (2026-11-04), maintained successor of `gopkg.in/yaml.v3`; strict known-field decoding and structured, line-numbered errors |
+| modernc.org/sqlite | v1.63.0 | Latest (tagged 2026-11-22; v1.62.0 is the fallback if it misbehaves). Pure Go, SQLite 3.54.1, FTS5 included |
 | sqlc | v1.31.1 | Latest; code generator only, installed pinned into `.tools/`, generated code committed |
 
 ## Decisions (from the 2026-11-22 review)
@@ -86,6 +88,17 @@ gc: {trash_days: 30}
 - **`openkino config` (added in task 2, not in the spec's subcommand table):** validates
   `openkino.yaml` and prints the effective settings (secrets masked; `--json`). It gives the e2e
   suite something to run for task 2, and lets `ingest.sh` fail early on a bad config. Keep it?
+- **Catalog schema additions (task 5).** Two tables beyond the spec's list:
+  - `videos`: one row per playable file (a movie, or an episode), id = the movie's/episode's id.
+    `audio_tracks` and `subtitles` are "per video" and need one table to reference; it also holds
+    duration, resolution, HDR and size for the UI and the duplicate prompt.
+  - `search_docs`: the content table behind the FTS5 `search` index (kept in sync by triggers), so
+    a title/person can be replaced by id without scanning the index.
+  Since `catalog.db` is rebuildable, changing either later is cheap. OK?
+- **Catalog swap with WAL (for task 23 `build`).** Both databases use WAL. Renaming a new
+  `catalog.db` over an open one while an old `-wal` file exists is a known corruption risk, so
+  `build` must checkpoint and use `journal_mode=DELETE` on the temp file before the rename, and the
+  server must reopen on swap. Flagging now so the build design accounts for it.
 - **Encoder defaults** (`crf 28`, `preset 5`) are my guess for good-quality overnight encodes;
   tune them when task 13 lands.
 

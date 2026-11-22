@@ -11,12 +11,13 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/config"
 	"github.com/dvdlevanon/openkino/internal/layout"
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 )
 
 // runInit creates the layout under a root (default: the current directory)
 // and a default openkino.yaml if there is none, then verifies both. It is the
 // only command that does not search upward for the root.
-func runInit(_ context.Context, stdio *IO, args []string) error {
+func runInit(ctx context.Context, stdio *IO, args []string) error {
 	fs, asJSON := newFlags(stdio, "init")
 	subs := fs.String("subtitles", "en", "subtitle languages for a new openkino.yaml, in order of preference (e.g. he,en)")
 	fs.Usage = func() {
@@ -70,6 +71,13 @@ func runInit(_ context.Context, stdio *IO, args []string) error {
 		return fmt.Errorf("%s is not a usable root:\n  - %s", l.Root, strings.Join(problems, "\n  - "))
 	}
 
+	// Create the databases, or bring their schemas up to date.
+	dbs, err := initDatabases(ctx, l)
+	if err != nil {
+		return err
+	}
+	created = append(created, dbs...)
+
 	rel := make([]string, 0, len(created))
 	for _, c := range created {
 		rel = append(rel, l.Rel(c))
@@ -94,6 +102,29 @@ func runInit(_ context.Context, stdio *IO, args []string) error {
 	}
 	_, err = fmt.Fprint(stdio.Stdout, b.String())
 	return err
+}
+
+// initDatabases creates missing databases and migrates existing ones,
+// returning the paths it created.
+func initDatabases(ctx context.Context, l layout.Layout) ([]string, error) {
+	var created []string
+	existed := fileExists(l.CatalogDB())
+	cat, err := catalogsqlite.Open(ctx, l.CatalogDB(), catalogsqlite.Options{})
+	if err != nil {
+		return created, err
+	}
+	if err := cat.Close(); err != nil {
+		return created, err
+	}
+	if !existed {
+		created = append(created, l.CatalogDB())
+	}
+	return created, nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // writeDefaultConfig writes a default openkino.yaml unless one exists. The

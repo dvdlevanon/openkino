@@ -1,11 +1,17 @@
 package e2e
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	_ "modernc.org/sqlite"
+
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 )
 
 var layoutDirs = []string{
@@ -26,7 +32,7 @@ func TestInitFreshRoot(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil {
 		t.Fatalf("bad JSON: %v\n%s", err, r.Stdout)
 	}
-	if got.Root != root || len(got.Created) != len(layoutDirs)+1 {
+	if got.Root != root || len(got.Created) != len(layoutDirs)+2 || got.Created[len(got.Created)-1] != "db/catalog.db" {
 		t.Errorf("init result: %+v", got)
 	}
 	for _, d := range layoutDirs {
@@ -40,6 +46,17 @@ func TestInitFreshRoot(t *testing.T) {
 	}
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("openkino.yaml mode = %v, want 0600", fi.Mode().Perm())
+	}
+
+	// The catalog exists with the current schema, empty.
+	ctx := context.Background()
+	cat, err := catalogsqlite.Open(ctx, filepath.Join(root, "db", "catalog.db"), catalogsqlite.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("catalog: %v", err)
+	}
+	defer cat.Close()
+	if hits, err := cat.Search(ctx, "anything", 10); err != nil || len(hits) != 0 {
+		t.Errorf("fresh catalog search: %v, %v", hits, err)
 	}
 
 	// The new root works for other commands, found from deep inside it.
@@ -104,4 +121,23 @@ func TestInitFailsClearly(t *testing.T) {
 			t.Errorf("exit %d: %s", r.Code, r.Stderr)
 		}
 	})
+}
+
+func TestInitRefusesNewerCatalog(t *testing.T) {
+	root := t.TempDir()
+	if r := openkino(t, root, "init"); r.Code != 0 {
+		t.Fatalf("init: %s", r.Stderr)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(root, "db", "catalog.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("PRAGMA user_version = 999"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	r := openkino(t, root, "init")
+	if r.Code != 1 || !strings.Contains(r.Stderr, "newer than this openkino") {
+		t.Errorf("exit %d: %s", r.Code, r.Stderr)
+	}
 }
