@@ -1,0 +1,69 @@
+# openkino build. `make check` is what must be green after every task.
+
+GO            ?= go
+VERSION       ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+BIN           := bin/openkino
+TOOLS         := $(CURDIR)/.tools
+LDFLAGS       := -s -w -X github.com/dvdlevanon/openkino/internal/buildinfo.Version=$(VERSION)
+
+# Pinned tool versions (checked against the latest stable release, see docs/progress.md).
+GOLANGCI_LINT_VERSION := v2.15.0
+SQLC_VERSION          := v1.31.1
+
+GOLANGCI_LINT := $(TOOLS)/golangci-lint-$(GOLANGCI_LINT_VERSION)
+SQLC          := $(TOOLS)/sqlc-$(SQLC_VERSION)
+
+UNIT_PKGS = $(shell $(GO) list ./... | grep -v /e2e)
+
+.PHONY: all build ui static vet lint test e2e check install tools clean
+
+all: build
+
+## build: the UI (once it exists), then the fully static binary
+build: ui
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/openkino
+
+## ui: nothing to build until the web UI lands (phase 4)
+ui:
+
+## static: prove the binary has no dynamic loader and no shared libraries
+static: build
+	@file $(BIN) | grep -q 'statically linked' || { file $(BIN); echo 'not statically linked'; exit 1; }
+	@! ldd $(BIN) >/dev/null 2>&1 || { ldd $(BIN); echo 'ldd found dynamic dependencies'; exit 1; }
+	@echo "$(BIN): fully static"
+
+vet:
+	$(GO) vet ./...
+
+lint: $(GOLANGCI_LINT)
+	$(GOLANGCI_LINT) run ./...
+
+## test: unit tests (everything except e2e/)
+test:
+	$(GO) test -race -count=1 $(UNIT_PKGS)
+
+## e2e: the end-to-end suite against the built binary, offline
+e2e: build
+	OPENKINO_BIN=$(CURDIR)/$(BIN) $(GO) test -count=1 ./e2e/...
+
+check: vet lint test static e2e
+
+## install: copy the binary to a drive root, e.g. make install ROOT=/mnt/kino
+install: build
+	@test -n "$(ROOT)" || { echo 'usage: make install ROOT=<drive root>'; exit 1; }
+	install -m 0755 $(BIN) $(ROOT)/openkino
+
+tools: $(GOLANGCI_LINT) $(SQLC)
+
+$(GOLANGCI_LINT):
+	@mkdir -p $(TOOLS)
+	GOBIN=$(TOOLS) $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	mv $(TOOLS)/golangci-lint $@
+
+$(SQLC):
+	@mkdir -p $(TOOLS)
+	GOBIN=$(TOOLS) $(GO) install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION)
+	mv $(TOOLS)/sqlc $@
+
+clean:
+	rm -rf bin

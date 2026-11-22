@@ -1,0 +1,385 @@
+# openkino — design spec
+
+Nov 22, 2026 · @David Levanon
+
+## Overview & principles
+
+openkino is an offline, Netflix-like home cinema: drop raw files into `raw/`, run one script, and they appear in a family-friendly web UI with metadata, posters and subtitles in the family's languages.
+
+**Goals**
+
+- Adding movies is effortless and done in bulk: 10 or 100 a week, handled as cattle, not pets.
+- The family browses and watches like Netflix, with no outside opinion on what to watch.
+- Everything lives on one 20TB drive and runs from its root.
+
+**Hard requirements**
+
+- No accounts. Watching never needs the internet; admin CLI steps and the UI's subtitle search use it when available.
+- Go, one static binary, no dynamic libs. `ffmpeg` and `ffprobe` are expected on `PATH`.
+- No dynamic plugins: every provider is compiled in. If it doesn't compile together, it doesn't run together.
+- Separation of concerns: primitives (Go packages with unit tests) → admin CLI → REST API → UI; each layer usable on its own.
+- AV1 video only; no live transcoding.
+- Subtitles are a first-class citizen, not a plugin or an afterthought: every title has them in any number of configured languages; ingest prepares candidates, and the UI lets people choose, download more, sync and style them, all persisted.
+- Mouse-first UI; keyboard is a nice extra. Works on browser, TV browser and phone.
+- Movies and TV series.
+- Unix philosophy: small subcommands doing one job, composed by one aggregator script.
+- Convention over configuration: a fixed directory layout, minimal config. Config files are YAML; data files (meta.json, job.json) are JSON.
+- Latest stable versions of Go, libraries and tools.
+
+**Non-goals**
+
+- Live transcoding or support for old codecs.
+- Library editing by family members, other than subtitles and watched state.
+- ORMs, databases other than SQLite, runtime plugins.
+- Parental controls and age ratings, user accounts, passwords, remote access.
+
+## Architecture
+
+Four layers, each built and tested before the next: primitives → admin CLI → REST API → web UI. Primitives are plain Go packages, usable alone, that know nothing about the CLI or the server.
+
+| Kind | What it is | Examples |
+| --- | --- | --- |
+| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`. TMDB (API v3) implements the first three, OpenSubtitles the last |
+| Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`; later auto-sync |
+| Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
+| Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
+
+- Adding a provider = a new Go package, compile-time registration and a config entry; nothing else changes.
+- Config lists providers per capability in priority order; the first is preferred, the next is the fallback.
+- Encoding always works on local files; `BlobStore` covers reading, serving with seek, moving and trash.
+
+**Identity.** The IMDb id is the id: titles use it as is (`tt0113277`), episodes add their number (`tt0903747-s01e04`), people use theirs (`nm0000134`). It is the key in the DB, the API and folder names, with no mapping table. A title with no IMDb id gets `ok-<hash>`, which never changes; if an IMDb id turns up later, it is recorded as a mapping beside it, never as a rename. Other providers' ids are extra fields.
+
+**Self-contained files.** Every video folder has a `meta.json` holding everything known about it: metadata, the source file's hash and release name, probe results, and its subtitle candidates with source, language and score. The library can be rebuilt from these files alone; only what people did lives in `state.db`.
+
+## Directory layout
+
+One fixed layout under the drive root; every tool finds everything by convention, so there are no paths to configure.
+
+```
+<root>/                          # btrfs root, grows by adding disks
+  openkino                       # the static binary
+  openkino.yaml                  # config: providers, API keys, languages, port
+  ingest.sh                      # the aggregator: raw/ -> library/
+  raw/                           # drop zone, any mess goes here
+  work/<job-id>/                 # in-progress items, resumable
+    job.json                     # match, steps done, errors
+  failed/<job-id>/               # needs a human; reason.txt inside
+  library/
+    movies/<slug>/               # slug = title-year-id, e.g. heat-1995-tt0113277
+      video.mp4
+      meta.json                  # everything about this video, incl. source hash and subtitle candidates
+      poster.jpg  backdrop.jpg   # originals
+      img/                       # resized JPEG copies for the UI
+      subs/<lang>.<source-id>.vtt
+    series/<slug>/
+      meta.json  poster.jpg  backdrop.jpg
+      s01/e01/video.mp4  meta.json  subs/
+  people/<nm-id>/                # shared by all titles
+    meta.json  photo.jpg
+  companies/<id>/
+    meta.json  logo.png
+  db/
+    catalog.db                   # rebuilt from library/ at any time
+    state.db                     # profiles, progress, subtitle choice + sync, style, account usage
+  trash/<date>/                  # gc moves here first, purges after 30 days
+  logs/
+```
+
+- Each title folder is self-contained: copy it to another openkino drive and `build` picks it up.
+- `people/` and `companies/` are the only shared folders, to avoid storing the same photo hundreds of times.
+- `catalog.db` is disposable; `state.db` is the only file that must be backed up.
+- A job moves `raw/` → `work/` → `library/` (or `failed/`); the source is deleted only after the final file is verified.
+
+## Media spec
+
+Every title in `library/` is one MP4 with AV1 video, all original audio tracks in one codec, and subtitles as separate WebVTT files.
+
+| Part | Spec | Notes |
+| --- | --- | --- |
+| Container | MP4, `+faststart` | Index at the front so playback and seeking start at once |
+| Video | AV1, 10-bit 4:2:0, SVT-AV1 via ffmpeg | Source resolution kept, 4K included, never upscaled; HDR stays HDR (HDR10 metadata kept), SDR stays SDR; CRF and preset in config |
+| Audio | AAC, every source track kept | Channels as in the source (5.1 stays 5.1), no extra stereo track; language and title tags kept |
+| Subtitles | WebVTT, UTF-8, `subs/<lang>.<source-id>.vtt` | Never burned in; text subs extracted from the source |
+| Images | Resized copies of every original | JPEG: common, easy to work with, and Go writes it with no extra library |
+
+- **Skip work when possible:** a source that is already AV1 with compliant audio is only remuxed, not re-encoded.
+- **`probe` is the single source of truth** for compliance; `encode` touches only what `probe` rejects.
+- Image-based subtitles (PGS/VobSub) cannot become WebVTT without OCR; they are dropped for now.
+
+## CLI
+
+The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into finished library titles; it is a thin script over small `openkino` subcommands that can also be run alone.
+
+**Rules for every subcommand**
+
+- Does one job on one item (a job dir or a title dir), or on all items when given none.
+- Idempotent: running it twice changes nothing the second time. Steps record completion in `job.json`.
+- Finds the root by walking up from the current dir to `openkino.yaml`; no path flags needed.
+- Human-readable output by default, `--json` for scripts. Exit 0 = done, 1 = failed, 2 = needs a human.
+- Never deletes user data directly; removal goes through `trash/`.
+
+**Subcommands**
+
+| Command | Job |
+| --- | --- |
+| `scan` | Find videos in `raw/`, group each with its loose subs/nfo files, create one `work/<job>` per title or episode, compute the file hash and keep the release name |
+| `identify` | `NameParser` + `Matcher` brains over the metadata providers. Hard hints win (`tt…` id, `{tmdb-…}`, `.nfo`). Ambiguous → asks you interactively (exit 2 when not interactive). Already in the library → asks which to keep, showing both side by side: resolution, HDR, codec, size, audio tracks, subtitles |
+| `probe` | Check a video against the media spec, report what fails. Dolby Vision profile 5 (no HDR10 fallback) → `failed/` |
+| `encode` | Check free disk space first, then re-encode or remux only what `probe` rejected (HDR10 metadata passed through explicitly); extract text subs |
+| `meta` | Fetch title metadata, poster, backdrop, cast, crew, companies into `meta.json`, in the configured metadata languages |
+| `people` | Fetch missing bios and photos into `people/`, logos into `companies/` |
+| `images` | Make resized JPEG copies |
+| `subs fetch` | Search and download subtitle candidates (see Subtitles) |
+| `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
+| `subs pick` | `SubtitleScorer` brain ranks candidates into `meta.json`; the best becomes the default in `state.db` |
+| `subs export` | Bake a title's sync map into its `.vtt` file |
+| `place` | Verify the job, write the final `meta.json`, move it into `library/`, delete the source from `raw/` |
+| `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
+| `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
+| `gc` | Clean up (see below) |
+| `serve` | Run the server |
+| `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
+
+**Series naming.** `Series Name/S01/…`, `s01`, `Season 01` and similar are all accepted; episode files directly under the series folder are season 1.
+
+**`ingest.sh`** (bash) runs in two phases, so every question comes first and the long work runs unattended overnight, one job at a time:
+
+1. **Plan:** `scan`, then `identify` for every job; ambiguous matches and duplicates are asked right away, one after another.
+2. **Process**, per job: free-space check → `probe` → `encode` if needed → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`.
+3. `build` once at the end, then a summary: added, failed, why.
+
+**`gc` cleans**
+
+- Subtitle candidates that were not chosen, once a title has a confirmed choice and is older than 30 days.
+- Empty or orphan folders, half-finished `work/` jobs older than 30 days, temp files.
+- `people/` and `companies/` no title refers to.
+- Everything goes to `trash/<date>/` first; `gc --purge` deletes trash older than 30 days (configurable); --purge --now empties it at once. `--dry-run` lists what it would do.
+
+## Subtitles
+
+Subtitles are part of every title, not an add-on. For each language in the config (any number, in order of preference, e.g. \[he, en\]), ingest prepares ranked candidates and pre-selects the best; the perfect match is usually confirmed by a person in the UI, where anyone can switch candidates, fetch more and fix sync, and those choices are saved.
+
+**Sources, in order**
+
+1. Text subtitles inside the source file.
+2. Loose subtitle files that came with it in `raw/`.
+3. OpenSubtitles, searched by file hash first, then by TMDB/IMDb id, then by release name.
+
+**Picking the best match** (`subs pick`)
+
+- File-hash match on the original source wins outright. The hash is computed in `scan`, before any re-encode, and kept in the title's `meta.json`, so later searches from the UI can still use it.
+- Otherwise score by release-name similarity, frame rate, duration fit (last cue vs video length) and popularity.
+- Candidates and scores are recorded in `meta.json`; the top one per language becomes the default choice in `state.db`. Unchosen candidates stay until `gc` cleans them.
+
+**OpenSubtitles key pool**
+
+- `openkino.yaml` lists several accounts: API key, username, password, daily download limit.
+- Usage per account per day lives in `state.db`, written by both the CLI and the server; each download uses the account with the most remaining quota.
+- All accounts exhausted → the job keeps its other subtitles, is marked "subs pending", and the next run retries it.
+
+**In the UI**
+
+- **Choose:** all candidates with source and score; the choice is saved per title (or per series as the default for its episodes), shared by all profiles.
+- **Sync while watching:** a sync map of anchors, each a time and an offset, e.g. `00:00 → +1s`, `20:23 → +2s`. Between anchors the offset either holds (a jump, for a different cut) or slides to the next anchor (fixes drift). Pause where it's off, nudge ±0.1s or ±1s, and an anchor is added there. Shared by all profiles.
+- **Export:** bakes the sync map into the `.vtt` file and clears the map.
+- **Style, per profile:** size, colour, outline and font. openkino draws subtitles itself over the video rather than using the browser's built-in renderer, for full control and correct right-to-left text.
+- **Find more:** searches OpenSubtitles live when the server has internet; without it, the request is queued for the next `ingest.sh` run. Internet helps but is never required.
+- The chosen file and its sync map are what `gc` keeps; unchosen candidates are removed after 30 days.
+
+## Data model
+
+Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and rebuilt at any time; `state.db` holds what people did and is never rebuilt.
+
+**Ids.** Titles and episodes use their IMDb id (see Architecture), so a rebuilt catalog still lines up with existing state.
+
+**catalog.db** (read-only for the server)
+
+| Table | Holds |
+| --- | --- |
+| `titles` | Movies and series: id, kind, slug, title, original title, year, runtime, overview, folder, added date, images |
+| `episodes` | Id, series id, season, number, title, overview, runtime, folder |
+| `genres`, `title_genres` | Genre list and links |
+| `people`, `credits` | Person bio and photo; role per title (actor, director, producer, writer), character, billing order |
+| `companies`, `title_companies` | Production companies and logos |
+| `audio_tracks` | Per video: index, language, label, channels |
+| `subtitles` | Per video: candidates with language, file, source, score |
+| `id_mappings` | `ok-` ids → IMDb ids found later |
+| `search` | FTS5 index over titles, people and companies |
+
+**state.db** (written by the server)
+
+| Table | Holds |
+| --- | --- |
+| `profiles` | Name, colour, keep-history flag, subtitle style (size, colour, outline, font) |
+| `progress` | Profile, video id, position, duration, watched flag, updated time |
+| `subtitle_choice` | Video id (or series id as default) → chosen subtitle file |
+| `subtitle_sync` | Video id + subtitle file → sync map (anchors, each holding or sliding) |
+| `audio_choice` | Profile + video id → audio track |
+| `subtitle_requests` | "Find more" requests from the UI and their status |
+| `subtitle_account_usage` | OpenSubtitles account, day, downloads used |
+
+Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
+
+## Server & REST API
+
+`openkino serve` is one process serving the embedded web UI, a JSON API, and the media files with HTTP range requests; it reads `catalog.db` and the library, and writes only `state.db` (plus a subtitle file on export).
+
+- No login; the active profile is sent with each request (`X-Profile` header).
+- Listens on the LAN only. Its only outbound calls are subtitle searches and downloads asked for in the UI; everything else works with no internet.
+- Notices when `build` swaps in a new `catalog.db` and reopens it without a restart.
+- Video, subtitles and images are plain files served with ranges and cache headers; nothing is transcoded.
+
+| Method & path | Returns / does |
+| --- | --- |
+| `GET /api/profiles` | Profiles for the picker |
+| `PUT /api/profiles/{id}/subtitle-style` | Save size, colour, outline, font |
+| `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres |
+| `GET /api/titles?genre=&year=&decade=&person=&company=&kind=&status=&sublang=&sort=&page=` | Browse list |
+| `GET /api/titles/{id}` | Movie or series detail: credits, companies, audio, subtitles, up next |
+| `GET /api/titles/{id}/seasons/{n}` | Episodes with progress |
+| `GET /api/people/{id}` | Bio and their titles in the library, by role |
+| `GET /api/companies/{id}` | Company and its titles |
+| `GET /api/search?q=` | Titles, people, companies |
+| `GET /api/history` | This profile's watch history |
+| `PUT /api/progress/{videoId}` | Save position; marks watched past 90% |
+| `PUT /api/watched/{videoId}` | Mark or unmark watched |
+| `PUT /api/subtitles/{videoId}/choice` | Choose a subtitle (or set the series default) |
+| `PUT /api/subtitles/{videoId}/sync` | Save the sync map |
+| `POST /api/subtitles/{videoId}/export` | Bake the sync map into the file |
+| `POST /api/subtitles/{videoId}/requests` | Find more candidates (live if online, else queued) |
+| `GET /media/{videoId}/video` | The MP4, with range support |
+| `GET /media/{videoId}/subs/{file}` | A WebVTT file |
+| `GET /img/{kind}/{id}/{name}` | Posters, backdrops, photos, logos |
+
+## Web UI
+
+The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1tRiTSgpJp17y); they set the structure and will keep changing.
+
+| Screen | What it shows |
+| --- | --- |
+| Who's watching | Profile picker, no passwords; guest keeps no history |
+| Home | Resume card, "Surprise me" random pick, suggestion rows each with its reason, recently added, genre grid |
+| Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom |
+| Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
+| Person | Bio, photo, their titles in the library, filter by role |
+| Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
+| Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
+| Phone | Same screens in a single column with a bottom tab bar |
+
+**Behaviour**
+
+- Mouse first: every action is a visible click target of at least 44px; hover shows extra actions. Arrow keys and Enter work but are not required.
+- Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; the UI itself is English.
+- No library editing in the UI, except subtitle choice, sync, "find more" and marking watched.
+- Progress saves every few seconds and on pause or close; resume is the default action everywhere.
+
+## Suggestions (no ML)
+
+Suggestions are plain rules computed from the profile's own history and the library; every row and item says why it is there.
+
+| Rule | Example label |
+| --- | --- |
+| Same director as something watched recently | "More from Michael Mann" |
+| Same lead actor | "More with Robert De Niro" |
+| Unwatched in the profile's most-watched genre + decade | "Unwatched 90s crime" |
+| Next episode of a series in progress | "Next: S1 E5" |
+| Recently added to the library | "Recently added" |
+| Random unwatched pick, optional filters | "Surprise me" |
+
+- Watched titles are never suggested again, except in history.
+- Rows rotate on each visit so the home screen doesn't freeze.
+- `Suggester` is a brain: rules first; another implementation can replace it without touching the API or UI.
+
+## Tech stack & build
+
+One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web UI embedded; the drive needs nothing else except `ffmpeg`/`ffprobe` on `PATH` for ingest.
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Language | Go, latest stable | Static binary, simple concurrency |
+| SQLite | `modernc.org/sqlite` (pure Go) | Keeps the build CGO-free; FTS5 for search |
+| SQL | sqlc: typed Go generated from plain SQL; no ORM | Output is plain `database/sql`, no lock-in |
+| Migrations | Embedded in the binary (goose or a small runner) | Schema upgrades itself on start |
+| HTTP | Standard library `net/http` with method + path patterns | No framework needed |
+| Logging | `log/slog` | Standard library |
+| Config | YAML, one small file | Readable, few keys |
+| Web UI | Svelte 5 + Vite, client-only single-page app, embedded with `go:embed` | Small, fast bundles for weak TV browsers; Node only on the dev machine |
+| Video | `ffmpeg` with SVT-AV1 | Best available AV1 encoder |
+| Metadata | TMDB API v3 (first provider) | Movies, series, people, companies, IMDb ids |
+| Subtitles | OpenSubtitles REST API (first provider) | Hash search, multiple accounts |
+
+- Dependencies are kept to a minimum and pinned; versions are checked against the latest stable release when the project starts.
+- Every primitive has unit tests; an end-to-end suite in `e2e/` grows with each phase and must pass after every task.
+- Test data: start from the existing fixtures in `/home/david/work/my-projects/my-collection/testdata` and adapt them; providers are faked with local HTTP servers so all tests run offline.
+- `make` builds the UI, then the binary; the result is copied to the drive root.
+
+## Build plan
+
+Five phases, bottom up; every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+
+| # | Phase | Task | Done when |
+| --- | --- | --- | --- |
+| 1 | Infra | Repo skeleton: Go module, Makefile, linter, `openkino version` | Binary builds fully static |
+| 2 | Infra | Config: load and validate `openkino.yaml`, find the root | Bad configs fail with clear errors |
+| 3 | Infra | `openkino init`: create and verify the layout | e2e: a fresh root is initialised |
+| 4 | Infra | Test harness: adapt existing testdata, fake provider servers, `e2e/` runner | e2e runs offline |
+| 5 | Infra | `catalog.db` schema, migrations, `CatalogStore` (sqlc) | Round-trip tests pass |
+| 6 | Infra | `state.db` schema, migrations, `StateStore` | Round-trip tests pass |
+| 7 | Infra | `BlobStore` interface + local filesystem implementation | Seek, move, trash, symlinks tested |
+| 8 | Primitives | `meta.json` schema: read, write, validate | Round-trip and version tests |
+| 9 | Primitives | Provider interfaces, compile-time registry, priority/fallback chain | Fake providers prove the fallback order |
+| 10 | Primitives | TMDB v3 provider: metadata, artwork, people | Tests against recorded responses |
+| 11 | Primitives | OpenSubtitles provider + account pool, usage in `state.db` | Rotation and quota exhaustion tested |
+| 12 | Primitives | Tool: `Probe`, incl. Dolby Vision profile 5 detection | Fixtures classified correctly |
+| 13 | Primitives | Tool: `Encoder` (remux vs encode, HDR10 passthrough, AAC, faststart) | A 2s clip encodes and passes `Probe` |
+| 14 | Primitives | Tool: `SubtitleConverter` (SRT/ASS → WebVTT, encodings) | windows-1255 fixture converts correctly |
+| 15 | Primitives | Tools: `Hasher`, `ImageResizer` (JPEG), `DiskSpace` | Known hashes match; sizes correct |
+| 16 | Primitives | Brain: `NameParser` (movies, series conventions, hints) | Table tests over real-world names |
+| 17 | Primitives | Brain: `Matcher` | Ambiguous cases return low confidence + reason |
+| 18 | Primitives | Brain: `LanguageDetector` | Untagged and non-Unicode fixtures detected |
+| 19 | Primitives | Brain: `SubtitleScorer` | Hash match wins; ranking tests |
+| 20 | Primitives | Brain: `Suggester` | Rows and reasons for a fixture history |
+| 21 | Primitives | Sync map: apply and export (hold vs slide) | Exact cue times in tests |
+| 22 | Primitives | Job state: `job.json`, step markers | Resume after a simulated crash |
+| 23 | CLI | Subcommands over the primitives | Each runs alone on fixtures |
+| 24 | CLI | `ingest.sh` (plan + process), interactive match and duplicate prompts, `resolve`, `gc` | e2e: raw → library → catalog; a rerun changes nothing |
+| 25 | API | Read endpoints | e2e against a built fixture library |
+| 26 | API | Write endpoints: progress, subtitle choice, sync, export, style, requests | State persists across restarts |
+| 27 | API | Media and image serving with ranges | Seeking works in a real browser |
+| 28 | UI | Svelte shell, API client, profile picker | Smoke test passes |
+| 29 | UI | Home, movie, series pages | Smoke tests pass |
+| 30 | UI | Person, browse, search | Smoke tests pass |
+| 31 | UI | Player: subtitle renderer, sync panel, style | Sync anchors and export work end to end |
+| 32 | UI | Phone layout | Smoke tests at phone width |
+
+## Open questions & decision log
+
+**Open questions**
+
+None right now.
+
+**Decision log**
+
+| Date | Decision |
+| --- | --- |
+| 2026-11-22 | Name: openkino |
+| 2026-11-22 | Movies and series; profiles without passwords; no parental controls |
+| 2026-11-22 | AV1 only, MP4, AAC with source channels, 4K kept, HDR10 kept as is; Dolby Vision profile 5 → `failed/` |
+| 2026-11-22 | Subtitles as separate WebVTT; images as JPEG |
+| 2026-11-22 | IMDb ids as primary ids: titles `tt…`, episodes `tt…-s01e04`, people `nm…`. `ok-<hash>` fallback never changes; a later IMDb id is a mapping |
+| 2026-11-22 | Every video folder has a self-contained `meta.json` (incl. source hash, release name, subtitle candidates) |
+| 2026-11-22 | `state.db` holds all user state (choices, sync, style, progress, account usage); no `subs.json` |
+| 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |
+| 2026-11-22 | Brains: every judgment is an interface returning decision, confidence and reason |
+| 2026-11-22 | SQLite only, no ORM, sqlc; storage behind interfaces |
+| 2026-11-22 | Subtitles are first-class; languages from config, language detected when untagged. Metadata languages: a separate list, English by default |
+| 2026-11-22 | Subtitle choice and sync map per title, shared; subtitle style per profile; export bakes sync into the file |
+| 2026-11-22 | Config files YAML, data files JSON; job state in `job.json`, outside the DB |
+| 2026-11-22 | `ingest.sh` in bash, two phases (ask first, then process overnight), one job at a time, free space checked per job |
+| 2026-11-22 | Duplicates: ask which to keep, with both versions' specs side by side |
+| 2026-11-22 | Internet optional: admin CLI and UI subtitle search may use it; watching never needs it |
+| 2026-11-22 | `gc` keeps trash 30 days; manual purge any time |
+| 2026-11-22 | Single btrfs root, grown by adding disks |
+| 2026-11-22 | Go static binary; Svelte 5 UI embedded |
+| 2026-11-22 | Build bottom up: primitives → CLI → API → UI, e2e after every task |

@@ -1,0 +1,4 @@
+/bin/
+/.tools/
+/testdata/gen/
+/web/node_modules/
