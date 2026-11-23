@@ -20,8 +20,24 @@
 | 12 | Tool: `Probe`, incl. Dolby Vision profile 5 detection | done | `internal/tool/probe` (see below). All nine generated clips classified correctly with the real ffprobe; DV 5, DV 8.1, HLG and cover art from recorded ffprobe output |
 | 13 | Tool: `Encoder` (remux vs encode, HDR10 passthrough, AAC, faststart) | done | `internal/tool/encode` (see below). Every generated clip that needs work encodes (or remuxes) and then passes `probe.Check`; HDR10 metadata comes through exactly |
 | 14 | Tool: `SubtitleConverter` (SRT/ASS → WebVTT, encodings) | done | `internal/tool/subconv` (see below). The windows-1255 fixture converts to exactly the same WebVTT as its UTF-8 twin, with or without the Hebrew hint first. New dependency: `golang.org/x/text` |
+| 15 | Tools: `Hasher`, `ImageResizer` (JPEG), `DiskSpace` | done | `internal/tool/hasher`, `imgresize`, `diskspace` (see below). Hashes match an independent implementation; resized sizes and `df` figures checked |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 15: Hasher, ImageResizer, DiskSpace
+
+- **Hasher**: the OpenSubtitles hash (file size + the first and last 64 KiB as little-endian 64-bit
+  words), 16 hex digits; files under 64 KiB are read whole for both ends. `OKID(hash)` gives
+  `ok-<hash>`. Expected values in the test come from a separate Python implementation.
+- **ImageResizer**: `Resize(src, dir, name, widths)` writes `<name>-<width>.jpg` (PNG stays PNG,
+  for logos with transparency), keeping the aspect ratio and never upscaling: a width larger than
+  the original gives the original size under that name, so the UI can always ask for the same
+  names. Area-averaging downscale in premultiplied colour (stdlib only: no resampling package
+  needed for shrinking). Default widths per kind: poster 200/400/800, backdrop 640/1280, still
+  400/800, photo 200/400, logo 200/400. JPEG quality 85. Atomic writes.
+- **DiskSpace**: free (excluding root-reserved blocks) and total bytes of the filesystem holding a
+  path, via `statfs`; `Check(path, need)` returns `ErrNotEnough` with both sizes in the message.
+  Linux only (the binary's target); other systems get a clear error.
 
 ### Task 14: SubtitleConverter
 
