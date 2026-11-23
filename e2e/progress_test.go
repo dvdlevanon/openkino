@@ -62,18 +62,6 @@ func TestJobsShowProgress(t *testing.T) {
 		t.Errorf("stopped job:\n%s", r.Stdout)
 	}
 
-	// A real encode reports as it goes and cleans up after itself.
-	r = e.Run("encode", id)
-	if r.Code != 0 || !strings.Contains(r.Stderr, id+" encode: 100% ") {
-		t.Errorf("encode: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "progress.json")); !os.IsNotExist(err) {
-		t.Errorf("progress.json left after the encode: %v", err)
-	}
-	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "waiting for meta") {
-		t.Errorf("after encode:\n%s", r.Stdout)
-	}
-
 	// Every line fits the width: cli.width in openkino.yaml, or --width.
 	e.WriteConfig(e.Config() + "cli: {width: 60}\n")
 	for _, args := range [][]string{{"jobs"}, {"jobs", "--width", "45"}} {
@@ -91,6 +79,39 @@ func TestJobsShowProgress(t *testing.T) {
 				t.Errorf("%v: line wider than %d: %q", args, max, l)
 			}
 		}
+	}
+	e.WriteConfig(e.Config())
+
+	// The job's encode step leaves the video encode for encode.sh.
+	r = e.Run("encode", id)
+	if r.Code != 0 || !strings.Contains(r.Stdout, "video encode left for encode.sh") {
+		t.Errorf("encode: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "progress.json")); !os.IsNotExist(err) {
+		t.Errorf("progress.json left after the encode step: %v", err)
+	}
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "waiting for meta") {
+		t.Errorf("after encode:\n%s", r.Stdout)
+	}
+
+	// In the library, the queue lists it; a real encode reports as it goes
+	// and cleans up after itself.
+	e.runSteps("place")
+	if r := e.Run("queue"); !strings.Contains(r.Stdout, "1 video(s) wait for their encode") || !strings.Contains(r.Stdout, "Heat (1995)") {
+		t.Errorf("queue:\n%s", r.Stdout)
+	}
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "1 video(s) in the library wait for their encode") {
+		t.Errorf("jobs does not point to the queue:\n%s", r.Stdout)
+	}
+	r = e.Run("encode", "tt0113277")
+	if r.Code != 0 || !strings.Contains(r.Stderr, "tt0113277 encode: 100% ") {
+		t.Errorf("library encode: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if _, err := os.Stat(e.Path("work", ".encode", "progress.json")); !os.IsNotExist(err) {
+		t.Errorf("progress.json left after the library encode: %v", err)
+	}
+	if r := e.Run("queue"); !strings.Contains(r.Stdout, "nothing waits for its encode") {
+		t.Errorf("queue after the encode:\n%s", r.Stdout)
 	}
 }
 

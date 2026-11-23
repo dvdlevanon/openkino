@@ -10,6 +10,11 @@ type AudioChoice struct {
 	TrackIdx  int64
 }
 
+type EncodeQueue struct {
+	VideoID  string
+	Position int64
+}
+
 type Lookup struct {
 	ItemID   string
 	Kind     string

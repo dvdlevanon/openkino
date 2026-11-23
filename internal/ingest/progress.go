@@ -14,6 +14,7 @@ const ProgressFile = "progress.json"
 // StepProgress is how far a long step (encode) has got.
 type StepProgress struct {
 	Step      string    `json:"step"`
+	Item      string    `json:"item,omitempty"` // the job or video it is for
 	PID       int       `json:"pid"`
 	StartedAt time.Time `json:"started_at"`
 	UpdatedAt time.Time `json:"updated_at"`

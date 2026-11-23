@@ -106,11 +106,12 @@ func TestMoviePipeline(t *testing.T) {
 	if err := meta.Complete(m); err != nil {
 		t.Error(err)
 	}
-	if m.Video.Probe.Video.Codec != "av1" || m.Video.Probe.Container != "mp4" || m.Video.Source.OSHash == "" ||
+	// The encode is left for encode.sh: the source itself is in the library.
+	if m.Video.File != "video.mkv" || m.Video.Probe.Video.Codec != "h264" || m.Video.Probe.Container != "matroska" || m.Video.Source.OSHash == "" ||
 		m.Video.Source.ReleaseName != heatRelease || len(m.Credits) != 5 || m.Poster != "poster.jpg" {
 		t.Errorf("meta.json: %+v %+v", m.TitleInfo, m.Video)
 	}
-	for _, f := range []string{"video.mp4", "poster.jpg", "backdrop.jpg", "img/poster-200.jpg", "img/backdrop-1280.jpg"} {
+	for _, f := range []string{"video.mkv", "poster.jpg", "backdrop.jpg", "img/poster-200.jpg", "img/backdrop-1280.jpg"} {
 		if !e.Exists("library", "movies", "heat-1995-tt0113277", f) {
 			t.Errorf("missing %s", f)
 		}
@@ -206,6 +207,32 @@ func TestMoviePipeline(t *testing.T) {
 	}
 	if after := snapshot(t, e.Root); !slices.Equal(before, after) {
 		t.Errorf("the rerun changed files:\n%s", diffLists(before, after))
+	}
+
+	// The encode: AV1 in video.mp4, the source deleted (not trashed), the rest kept.
+	if q := e.Run("queue", "--ids"); q.Stdout != "tt0113277\n" {
+		t.Fatalf("queue: %q", q.Stdout)
+	}
+	enc := only(t, e.step(0, "encode", "tt0113277"), "done")
+	if !strings.Contains(enc.Message, "encoded") {
+		t.Errorf("encode: %+v", enc)
+	}
+	m, err = meta.LoadAs[*meta.Movie](filepath.Join(dir, "meta.json"))
+	if err != nil || m.Video.File != "video.mp4" || m.Video.Probe.Video.Codec != "av1" || m.Video.Probe.Container != "mp4" ||
+		len(m.Video.Subtitles) != 2 || m.Video.Source.OSHash == "" {
+		t.Errorf("meta.json after the encode: %+v %v", m.Video, err)
+	}
+	if e.Exists("library", "movies", "heat-1995-tt0113277", "video.mkv") || !e.Exists("library", "movies", "heat-1995-tt0113277", "video.mp4") {
+		t.Error("after the encode the folder does not hold just video.mp4")
+	}
+	if trashed, _ := filepath.Glob(e.Path("trash", "*", "library", "movies", "*", "video.mkv")); len(trashed) != 0 {
+		t.Errorf("the source went to the trash: %v", trashed)
+	}
+	if q := e.Run("queue", "--ids"); q.Code != 0 || q.Stdout != "" {
+		t.Errorf("queue after the encode: %q", q.Stdout)
+	}
+	if again := only(t, e.step(0, "encode", "tt0113277"), "done"); again.Message != "already meets the media spec" {
+		t.Errorf("encode again: %+v", again)
 	}
 }
 
@@ -399,7 +426,7 @@ func TestDuplicate(t *testing.T) {
 
 	// Asked side by side, keep the old one: the new source goes to the trash.
 	a := e.Answer("k\n", "identify", "--json")
-	if a.Code != 0 || !strings.Contains(a.Stderr, "in the library: 320x180 av1 sdr") || !strings.Contains(a.Stderr, "this file:      320x180 av1 sdr") {
+	if a.Code != 0 || !strings.Contains(a.Stderr, "in the library: 320x180 h264 sdr") || !strings.Contains(a.Stderr, "this file:      320x180 av1 sdr") {
 		t.Fatalf("keep: %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
 	}
 	if e.Exists("raw", "Heat.1995.2160p.WEB-DL", "Heat.1995.2160p.WEB-DL.mkv") {
@@ -556,8 +583,8 @@ func TestIngestScript(t *testing.T) {
 	if !strings.Contains(r.Stdout, "== job 1 of 2: ") || !strings.Contains(r.Stdout, "== job 2 of 2: ") {
 		t.Errorf("ingest.sh does not count the jobs:\n%s", r.Stdout)
 	}
-	if !strings.Contains(r.Stderr, " encode: 100% ") { // not a terminal: a line every 10%
-		t.Errorf("ingest.sh shows no encode progress:\n%s", r.Stderr)
+	if strings.Contains(r.Stderr, " encode: 100% ") {
+		t.Errorf("ingest.sh encoded a video:\n%s", r.Stderr)
 	}
 	ctx := context.Background()
 	cat, err := catalogsqlite.Open(ctx, e.Path("db", "catalog.db"), catalogsqlite.Options{ReadOnly: true})
@@ -593,6 +620,21 @@ func TestIngestScript(t *testing.T) {
 	}
 }
 
+// encodeAll encodes every library video waiting for its encode, as
+// encode.sh does.
+func (e *env) encodeAll() {
+	e.t.Helper()
+	ids := strings.Fields(e.Run("queue", "--ids").Stdout)
+	if len(ids) == 0 {
+		return
+	}
+	for _, r := range e.step(0, append([]string{"encode"}, ids...)...).Results {
+		if r.Status != "done" {
+			e.t.Fatalf("encode %s: %+v", r.Item, r)
+		}
+	}
+}
+
 // installBinary puts openkino next to ingest.sh, as on a real drive.
 func (e *env) installBinary() {
 	e.t.Helper()
@@ -619,7 +661,7 @@ func TestResolve(t *testing.T) {
 		t.Errorf("resolve: %s", r.Message)
 	}
 	e.runSteps("place")
-	if !e.Exists("library", "movies", "heat-1995-tt0113277", "video.mp4") {
+	if !e.Exists("library", "movies", "heat-1995-tt0113277", "video.mkv") {
 		t.Error("the resolved job did not continue into the library")
 	}
 	if f := only(t, e.step(1, "resolve", "nope", "tt0113277"), "failed"); !strings.Contains(f.Message, "no job") {

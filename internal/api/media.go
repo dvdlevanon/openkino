@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 )
@@ -49,7 +50,31 @@ func (s *Server) getVideoFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.serveFile(w, r, ref.video.File, "video/mp4", fileCache)
+	s.serveFile(w, r, ref.video.File, videoType(ref.video.File), fileCache)
+}
+
+// videoType is a video file's Content-Type: MP4 once encoded, else the
+// type of the source as it came (the browser may or may not play it).
+func videoType(file string) string {
+	switch strings.ToLower(path.Ext(file)) {
+	case ".mkv":
+		return "video/x-matroska"
+	case ".webm":
+		return "video/webm"
+	case ".mov":
+		return "video/quicktime"
+	case ".avi":
+		return "video/x-msvideo"
+	case ".ts", ".m2ts", ".mts":
+		return "video/mp2t"
+	case ".wmv":
+		return "video/x-ms-wmv"
+	case ".mpg", ".mpeg":
+		return "video/mpeg"
+	case ".flv":
+		return "video/x-flv"
+	}
+	return "video/mp4"
 }
 
 // getSubtitleFile is one of a video's WebVTT candidates.

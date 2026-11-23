@@ -173,7 +173,7 @@ type Company struct {
 
 // Video is the playable file of a movie or an episode.
 type Video struct {
-	File      string     `json:"file"` // in the folder, e.g. video.mp4
+	File      string     `json:"file"` // in the folder: video.mp4, or video.<ext> (the source as it came) until encoded
 	Source    *Source    `json:"source,omitempty"`
 	Probe     *Probe     `json:"probe,omitempty"`
 	Subtitles []Subtitle `json:"subtitles,omitempty"`
@@ -231,6 +231,10 @@ type Subtitle struct {
 	Score       float64 `json:"score,omitempty"`
 	Reason      string  `json:"reason,omitempty"`
 }
+
+// VideoExts are the video file extensions openkino takes in raw/, and that
+// a library video waiting for its encode may have.
+var VideoExts = []string{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mts", ".wmv", ".mpg", ".mpeg", ".webm", ".flv"}
 
 // SubtitleFile is where a candidate lives, relative to the video's folder:
 // subs/<lang>.<source>-<source id>.vtt.

@@ -12,11 +12,12 @@ import (
 	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/job"
+	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/tool/hasher"
 )
 
 var (
-	videoExts    = []string{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".ts", ".m2ts", ".mts", ".wmv", ".mpg", ".mpeg", ".webm", ".flv"}
+	videoExts    = meta.VideoExts
 	subtitleExts = []string{".srt", ".ass", ".ssa", ".sub", ".vtt"}
 	reSample     = regexp.MustCompile(`(?i)(^|[ ._\-\[(])sample([ ._\-\])]|$)`)
 )

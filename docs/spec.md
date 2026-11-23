@@ -68,7 +68,7 @@ One fixed layout under the drive root; every tool finds everything by convention
   failed/<job-id>/               # needs a human; reason.txt inside
   library/
     movies/<slug>/               # slug = title-year-id, e.g. heat-1995-tt0113277
-      video.mp4
+      video.mp4                  # video.<ext> (the source as it came) until encoded
       meta.json                  # everything about this video, incl. source hash and subtitle candidates
       poster.jpg  backdrop.jpg   # originals
       img/                       # resized JPEG copies for the UI
@@ -94,7 +94,7 @@ One fixed layout under the drive root; every tool finds everything by convention
 
 ## Media spec
 
-Every title in `library/` is one MP4 with AV1 video, all original audio tracks in one codec, and subtitles as separate WebVTT files.
+Every title in `library/` is one MP4 with AV1 video, all original audio tracks in one codec, and subtitles as separate WebVTT files, once it is encoded. Until then it holds its source file as it came (see **Deferred encode**).
 
 | Part | Spec | Notes |
 | --- | --- | --- |
@@ -108,6 +108,14 @@ Every title in `library/` is one MP4 with AV1 video, all original audio tracks i
 - **`probe` is the single source of truth** for compliance; `encode` touches only what `probe` rejects.
 - Image-based subtitles (PGS/VobSub) cannot become WebVTT without OCR; they are dropped for now.
 
+**Deferred encode.** Encoding takes hours per title, so it never holds up adding one:
+
+- `ingest.sh` places a title as soon as its fast steps are done. A source whose video is not AV1 is moved into the library as it is (`video.<its extension>`); one whose video is already AV1 but whose container or audio is not is remuxed or has its audio converted during ingest, which takes minutes.
+- A title waiting for its encode is listed and playable in the UI like any other; if the browser cannot play its file, the player shows the browser's error. Nothing is hidden.
+- There is one copy of a title at all times, except while it is being encoded: the AV1 file is written next to the source, verified (it passes `probe` and has the source's duration), swapped in, and the source is then deleted outright, not trashed.
+- Encodes run only when the admin runs `encode.sh` from a terminal, one title at a time, in the order of the encode queue (see Web UI). Never from the UI, never on a timer. It is meant to run when nobody is watching: the file is replaced in place.
+- The title keeps its id, folder, subtitles, choices, sync maps and history; the video's timeline does not change.
+
 ## CLI
 
 The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into finished library titles; it is a thin script over small `openkino` subcommands that can also be run alone.
@@ -118,7 +126,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 - Idempotent: running it twice changes nothing the second time. Steps record completion in `job.json`.
 - Finds the root by walking up from the current dir to `openkino.yaml`; no path flags needed.
 - Human-readable output by default, `--json` for scripts. Exit 0 = done, 1 = failed, 2 = needs a human.
-- Never deletes user data directly; removal goes through `trash/`.
+- Never deletes user data directly; removal goes through `trash/`. The one exception: a source replaced by its verified AV1 encode is deleted at once (see Deferred encode).
 
 **Subcommands**
 
@@ -127,7 +135,8 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `scan` | Find videos in `raw/`, group each with its loose subs/nfo files, create one `work/<job>` per title or episode, compute the file hash and keep the release name |
 | `identify` | `NameParser` + `Matcher` brains over the metadata providers. Hard hints win (`tt…` id, `{tmdb-…}`, `.nfo`). Ambiguous → asks you interactively (exit 2 when not interactive). Already in the library → asks which to keep, showing both side by side: resolution, HDR, codec, size, audio tracks, subtitles |
 | `probe` | Check a video against the media spec, report what fails. Dolby Vision profile 5 (no HDR10 fallback) → `failed/` |
-| `encode` | Check free disk space first, then re-encode or remux only what `probe` rejected (HDR10 metadata passed through explicitly); extract text subs |
+| `encode` | In a job: extract text subs; when the video is already AV1, remux or convert audio that `probe` rejected. Given library video ids (`encode tt0113277`): check free disk space, encode what `probe` rejected (HDR10 metadata passed through explicitly), verify, swap in, delete the source, update `meta.json`; one at a time |
+| `queue` | The encode queue: library videos waiting for their encode, in order, with estimates and the one encoding now; `--ids` for `encode.sh` |
 | `meta` | Fetch title metadata, poster, backdrop, cast, crew, companies into `meta.json`, in the configured metadata languages |
 | `people` | Fetch missing bios and photos into `people/`, logos into `companies/` |
 | `images` | Make resized JPEG copies |
@@ -135,7 +144,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
 | `subs pick` | `SubtitleScorer` brain ranks candidates into `meta.json`; the best becomes the default in `state.db` |
 | `subs export` | Bake a title's sync map into its `.vtt` file |
-| `place` | Verify the job, write the final `meta.json`, move it into `library/`, delete the source from `raw/` |
+| `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/` |
 | `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
 | `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
 | `gc` | Clean up (see below) |
@@ -150,8 +159,10 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 **`ingest.sh`** (bash) runs in two phases, so every question comes first and the long work runs unattended overnight, one job at a time:
 
 1. **Plan:** `scan`, then `identify` for every job; ambiguous matches and duplicates are asked right away, one after another.
-2. **Process**, per job: free-space check → `probe` → `encode` if needed → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`.
+2. **Process**, per job: `probe` → `encode` (subtitle extraction, and a remux only when the video is already AV1) → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`. Video encodes are left for `encode.sh`.
 3. `build` once at the end, then a summary: added, failed, why.
+
+**`encode.sh`** (bash) runs `encode` on the first video of `queue --ids` (read again before each, so a new order counts), then `build` after each title so the UI shows it encoded. It runs until the queue is empty, or for `--limit N` titles or `--hours H` (it finishes the title it is on); arguments are passed on. Ctrl-C drops the half-written file and keeps the source; the next run starts that title over. Run from a terminal (often on another machine, with the drive mounted); only one runs at a time.
 
 **`refresh.sh`** (bash) runs `refresh`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
 
@@ -236,6 +247,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `audio_choice` | Profile + video id → audio track |
 | `subtitle_requests` | "Find more" requests from the UI and their status |
 | `subtitle_account_usage` | OpenSubtitles account, day, downloads used |
+| `encode_queue` | Video id → position, as people ordered the encode queue; titles not in it come after, oldest first |
 | `lookups` | Item (video, title or person) + kind (subtitles, text, bio) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
@@ -276,6 +288,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/videos/{videoId}` | Everything the player needs for one video |
 | `PUT /api/audio/{videoId}` | Choose an audio track |
 | `GET /api/languages` | The configured subtitle languages, for the browse filter |
+| `GET /api/encode-queue` | Titles waiting for their encode, in queue order, with source size, duration and an estimate |
+| `PUT /api/encode-queue` | Save a new order (the full list of video ids) |
 
 ## Web UI
 
@@ -290,13 +304,14 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Person | Bio, photo, their titles in the library, filter by role |
 | Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
 | Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
+| Encode queue | Titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh` |
 | Phone | Same screens in a single column with a bottom tab bar |
 
 **Behaviour**
 
 - Mouse first: every action is a visible click target of at least 44px; hover shows extra actions. Arrow keys and Enter work but are not required.
 - Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; the UI itself is English.
-- No library editing in the UI, except subtitle choice, sync, "find more" and marking watched.
+- No library editing in the UI, except subtitle choice, sync, "find more", marking watched and ordering the encode queue.
 - Progress saves every few seconds and on pause or close; resume is the default action everywhere.
 
 ## Suggestions (no ML)
@@ -341,7 +356,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Six phases, bottom up (the sixth, Refresh, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Seven phases, bottom up (the last two, Refresh and Deferred encode, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -378,6 +393,9 @@ Six phases, bottom up (the sixth, Refresh, came after using it); every task ends
 | 31 | UI | Player: subtitle renderer, sync panel, style | Sync anchors and export work end to end |
 | 32 | UI | Phone layout | Smoke tests at phone width |
 | 33 | Refresh | `refresh` and `refresh.sh`, searches recorded in `lookups` | e2e: adding a language fills it in; a second run makes no network calls; a search that found nothing waits 30 days |
+| 34 | Deferred encode | Ingest without video encodes: subtitle extraction and probing in ingest, remux/audio only when the video is already AV1, `place` moves the source in as is; `check` does not count titles waiting for their encode as problems; `queue` lists them | e2e: after `ingest.sh` an H.264 MKV is in the library and served, with its subtitles, `raw/` is empty and there is one copy |
+| 35 | Deferred encode | `encode` on library titles, `encode_queue` order, `encode.sh` (`--limit`, `--hours`), verify, swap, delete the source, rebuild | e2e: the queue runs in order; Ctrl-C keeps the source; after an encode there is one AV1 file, `meta.json` updated, choices, sync and history kept |
+| 36 | Deferred encode | API and UI: encode queue page, reorder, "encode next" | Browser test: a new order is saved and `encode.sh` follows it |
 
 **Future phases** (not planned in detail yet)
 
@@ -406,6 +424,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-23 | Phase 6, deferred encode: ingest places titles with their source as is; `encode.sh`, run by hand from a terminal, encodes them one at a time in the order people set in the UI; one copy at all times except during an encode; the replaced source is deleted, not trashed; remux/audio-only fixes stay in ingest |
 | 2026-11-23 | Phase 5: `refresh.sh` brings library titles up to date with the config (metadata and subtitle languages only); searches that found nothing wait 30 days; re-encoding, per-profile settings and a multi-language UI are future phases |
 | 2026-11-23 | Phase 3 review: extra endpoints `POST /api/profiles`, `GET /api/genres`, `GET /api/videos/{videoId}`, `PUT /api/audio/{videoId}` |
 | 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |

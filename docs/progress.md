@@ -39,7 +39,10 @@
 | 32 | UI: phone layout | done | See below. Every screen at 390px (an emulated phone): one column, the bottom tab bar, the header's links hidden, nothing scrolling sideways, header and tab bar targets at least 44px; the tab bar and phone search work; the player's panel is a sheet under the video |
 | 33 | Refresh: `refresh` and `refresh.sh`, searches recorded in `lookups` | done | See below. e2e: with Hebrew metadata and English subtitles added to the config, `refresh.sh` adds Hebrew title, series, episode and bio texts and English subtitles, and the catalog shows the Hebrew titles; with nothing new, and on a second run, no network calls at all; searches that found nothing run again only once aged 31 days; with the quota used up it stops and the next run finishes |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 5 (Refresh) is waiting for review.
+| 34 | Deferred encode: ingest without video encodes | done | See below. e2e: after `ingest.sh` Heat's MKV is in the library as `video.mkv`, served as `video/x-matroska`, with its embedded subtitles extracted, nothing in `raw/` or the trash, and `check` clean |
+| 35 | Deferred encode: `encode <video id>`, `queue`, `encode.sh` | done | See below. e2e: the queue follows the order in `state.db`, `encode.sh --limit 1` encodes just the first, a half-written file is thrown away, a swap cut short is finished, the source is deleted (not trashed), the catalog is rebuilt, and an empty queue says so |
+
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 5 (Refresh) is waiting for review; phase 6 (Deferred encode) is in progress.
 
 ### Task 33: refresh
 
@@ -60,6 +63,28 @@
   details), never one per language.
 - Titles placed before this task have no lookups recorded, so the first refresh searches once
   what they lack (e.g. Black Creek's Hebrew subtitles), then waits 30 days.
+
+### Tasks 34-35: deferred encode
+
+- The job's `encode` step extracts the source's text subtitles and, when the video is already
+  AV1, remuxes or converts the audio as before. A video that needs encoding (`ingest.Deferred`:
+  probe rejected the video stream) is left alone: `place` moves the source itself into the library
+  as `video.<its extension>` (`meta.json` `video.file`; `meta.VideoExts` lists what is allowed).
+- A library video waits for its encode when `meta.json` says its video is not 10-bit AV1
+  (`ingest.Waiting`). `check` does not count it as a problem; `jobs` adds one line pointing to
+  `openkino queue`, which lists the queue (order from `state.db` `encode_queue`, migration 0004,
+  then oldest first) with an estimate from the last encode's speed (`work/.encode/speed.json`).
+- `openkino encode <video id…>` encodes library videos: one at a time (lock in `work/.encode/`),
+  free space checked, written to `.video.encoding.mp4` next to the source, verified (meets the
+  media spec, lasts as long within 2 s or 0.5%), renamed to `video.mp4`, `meta.json` updated, then
+  the source deleted outright. A `video.mp4` verified but not yet in `meta.json` (a crash mid-swap)
+  is kept and the swap finished; a half-written file is thrown away. Progress goes to
+  `work/.encode/progress.json`, and the live line as for the job encode.
+- `encode.sh` (written by `init`): before each video it reads `queue --ids` again, so a new order
+  in the UI counts; `build` after each; `--limit N`, `--hours H`; a video that fails is skipped for
+  the rest of the run and the script exits 1 at the end.
+- The server serves a waiting video with its own content type (`video/x-matroska`, …); the
+  browser plays it or shows its error.
 
 ### After phase 5: a readable `openkino jobs` (2026-11-23)
 

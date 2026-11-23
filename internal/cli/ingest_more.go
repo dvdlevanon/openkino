@@ -20,13 +20,15 @@ var (
 	ingestScript []byte
 	//go:embed refresh.sh
 	refreshScript []byte
+	//go:embed encode.sh
+	encodeScript []byte
 )
 
 // scripts are the root's scripts by file name.
 var scripts = []struct {
 	name string
 	data []byte
-}{{"ingest.sh", ingestScript}, {"refresh.sh", refreshScript}}
+}{{"ingest.sh", ingestScript}, {"encode.sh", encodeScript}, {"refresh.sh", refreshScript}}
 
 // managedMarker is the line that lets init keep the scripts up to date.
 const managedMarker = "# managed by openkino init"
@@ -55,6 +57,7 @@ func moreCommands() []command {
 		{name: "resolve", summary: "fix a job's match by hand: resolve <job> <imdb id | none>", run: runResolve},
 		{name: "jobs", summary: "list jobs (--ready: ids ready to process; --summary)", run: runJobs},
 		{name: "gc", summary: "clean up into trash/ (--purge deletes old trash; --dry-run)", run: runGC},
+		{name: "queue", summary: "list library videos waiting for their encode (encode.sh encodes them)", run: runQueue},
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
 	}
 }
@@ -97,7 +100,7 @@ func runRefresh(ctx context.Context, stdio *IO, args []string) error {
 	return report(stdio, *asJSON, "refresh", env.Refresh(ctx, pos, *dry))
 }
 
-func runJobs(_ context.Context, stdio *IO, args []string) error {
+func runJobs(ctx context.Context, stdio *IO, args []string) error {
 	fs, asJSON := newFlags(stdio, "jobs")
 	ready := fs.Bool("ready", false, "only the ids of jobs ready to process, one per line")
 	summary := fs.Bool("summary", false, "what was added and what is left")
@@ -163,6 +166,9 @@ func runJobs(_ context.Context, stdio *IO, args []string) error {
 		return errors.New("--width: at least 40")
 	}
 	printJobs(stdio.Stdout, jobs, env.Now(), w)
+	if q, err := env.EncodeQueue(ctx); err == nil && len(q) > 0 {
+		fmt.Fprintf(stdio.Stdout, "\n%d video(s) in the library wait for their encode: ./openkino queue, ./encode.sh\n", len(q))
+	}
 	return nil
 }
 

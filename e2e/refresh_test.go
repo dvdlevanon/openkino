@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"context"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -80,7 +81,7 @@ func TestRefresh(t *testing.T) {
 		Rows []homeRow `json:"rows"`
 	}
 	srv := e.serve()
-	srv.get("/api/home", guest, 200, &home)
+	srv.get("/api/home", guest, http.StatusOK, &home)
 	srv.stop()
 	if !strings.Contains(r.Stdout, "== catalog") || !hebrewTitle(home.Rows) {
 		t.Errorf("the catalog does not show the Hebrew titles: %+v\n%s", home.Rows, r.Stdout)

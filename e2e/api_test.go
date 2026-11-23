@@ -19,8 +19,8 @@ import (
 	"github.com/dvdlevanon/openkino/internal/testkit"
 )
 
-// libraryEnv is a root with Heat and Breaking Bad S01E04 in the library
-// and catalog.db built, as ingest.sh leaves it.
+// libraryEnv is a root with Heat and Breaking Bad S01E04 in the library,
+// encoded, and catalog.db built, as ingest.sh and encode.sh leave it.
 func libraryEnv(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
@@ -28,6 +28,7 @@ func libraryEnv(t *testing.T) *env {
 	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
 	e.step(0, "scan")
 	e.runSteps("place")
+	e.encodeAll()
 	if r := e.Run("build"); r.Code != 0 {
 		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
 	}

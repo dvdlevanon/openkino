@@ -34,8 +34,8 @@ func TestInitFreshRoot(t *testing.T) {
 		t.Fatalf("bad JSON: %v\n%s", err, r.Stdout)
 	}
 	n := len(got.Created)
-	if got.Root != root || n != len(layoutDirs)+5 || got.Created[n-4] != "db/catalog.db" || got.Created[n-3] != "db/state.db" ||
-		got.Created[n-2] != "ingest.sh" || got.Created[n-1] != "refresh.sh" {
+	if got.Root != root || n != len(layoutDirs)+6 || got.Created[n-5] != "db/catalog.db" || got.Created[n-4] != "db/state.db" ||
+		got.Created[n-3] != "ingest.sh" || got.Created[n-2] != "encode.sh" || got.Created[n-1] != "refresh.sh" {
 		t.Errorf("init result: %+v", got)
 	}
 	for _, d := range layoutDirs {
@@ -63,7 +63,7 @@ func TestInitFreshRoot(t *testing.T) {
 	}
 
 	// ingest.sh and refresh.sh are there and runnable.
-	for _, s := range []string{"ingest.sh", "refresh.sh"} {
+	for _, s := range []string{"ingest.sh", "encode.sh", "refresh.sh"} {
 		if fi, err := os.Stat(filepath.Join(root, s)); err != nil || fi.Mode().Perm()&0o100 == 0 {
 			t.Errorf("%s: %v %v", s, fi, err)
 		}

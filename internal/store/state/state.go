@@ -166,6 +166,14 @@ type Lookups interface {
 	LastLookup(ctx context.Context, itemID, kind, language string) (Lookup, error)
 }
 
+// EncodeQueue keeps the order people gave the encode queue.
+type EncodeQueue interface {
+	// EncodeOrder returns the ordered video ids, first to encode first.
+	EncodeOrder(ctx context.Context) ([]string, error)
+	// SetEncodeOrder replaces the order.
+	SetEncodeOrder(ctx context.Context, videoIDs []string) error
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
@@ -173,5 +181,6 @@ type Store interface {
 	Subtitles
 	AccountUsage
 	Lookups
+	EncodeQueue
 	Close() error
 }

@@ -49,8 +49,14 @@ func (e *Env) ProbeFile(ctx context.Context, path string) (*probe.Result, probe.
 	return r, probe.Check(r), nil
 }
 
+// Deferred reports whether a video's encode waits for encode.sh: its video
+// stream needs encoding (hours), as opposed to a remux or new audio
+// (minutes), which ingest does.
+func Deferred(rep probe.Report) bool { return rep.Fatal == "" && len(rep.Video) > 0 }
+
 // finalVideo is the file place will move into the library: the encoder's
-// output, or the source itself when it already met the spec.
+// output, or the source itself when it already met the spec or its encode
+// is deferred.
 func (e *Env) finalVideo(j *job.Job) string {
 	enc := filepath.Join(j.Dir(), EncodedName)
 	if _, err := os.Stat(enc); err == nil {
@@ -59,11 +65,13 @@ func (e *Env) finalVideo(j *job.Job) string {
 	return e.abs(j.Source.Path)
 }
 
-// Encode makes the source meet the media spec, touching only what probe
-// rejects: a compliant source is kept as is, one that needs a new
-// container is remuxed. Free space is checked first. Text subtitles inside
-// the source are extracted for the subtitle steps.
+// Encode is the job's encode step: it extracts the text subtitles inside the source for the
+// subtitle steps, and makes a source whose video is already AV1 meet the
+// media spec (a remux, or new audio), with free space checked first. A
+// source that needs its video encoded is left as it is: place moves it into
+// the library, and encode.sh encodes it later (see EncodeVideo).
 func (e *Env) Encode(ctx context.Context, j *job.Job) (string, error) {
+	clearProgress(j.Dir()) // left by a run that was stopped
 	src := e.abs(j.Source.Path)
 	r, err := e.Prober.Probe(ctx, src)
 	if err != nil {
@@ -86,6 +94,9 @@ func (e *Env) Encode(ctx context.Context, j *job.Job) (string, error) {
 	out := filepath.Join(j.Dir(), EncodedName)
 	if rep.Compliant() {
 		return "already meets the media spec: kept as is" + subs, nil
+	}
+	if Deferred(rep) {
+		return "video encode left for encode.sh (" + rep.String() + ")" + subs, nil
 	}
 	if _, err := os.Stat(out); err == nil {
 		// Done before a crash, after the rename: keep it if it is good.
@@ -163,21 +174,27 @@ func (e *Env) detectFile(path string) string {
 // reportProgress passes an encode's progress on: to the log (next), to
 // OnProgress, and every few seconds to the job's progress file.
 func (e *Env) reportProgress(j *job.Job, next func(encode.Progress)) func(encode.Progress) {
+	return e.progressTo(j.ID, j.Dir(), next)
+}
+
+// progressTo passes an encode's progress on to next, to OnProgress (as
+// item's) and every few seconds to dir's progress file.
+func (e *Env) progressTo(item, dir string, next func(encode.Progress)) func(encode.Progress) {
 	started := e.Now().UTC()
 	var saved time.Time
 	return func(p encode.Progress) {
 		if next != nil {
 			next(p)
 		}
-		sp := StepProgress{Step: job.StepEncode, PID: os.Getpid(), StartedAt: started, UpdatedAt: e.Now().UTC(),
+		sp := StepProgress{Step: job.StepEncode, Item: item, PID: os.Getpid(), StartedAt: started, UpdatedAt: e.Now().UTC(),
 			DoneMS: p.Done.Milliseconds(), TotalMS: p.Total.Milliseconds(), Speed: p.Speed, SizeBytes: p.SizeBytes}
 		if e.OnProgress != nil {
-			e.OnProgress(j.ID, sp)
+			e.OnProgress(item, sp)
 		}
 		if sp.UpdatedAt.Sub(saved) >= 2*time.Second {
 			saved = sp.UpdatedAt
-			if err := saveProgress(j.Dir(), sp); err != nil {
-				e.Log.Warn("progress file", "job", j.ID, "err", err)
+			if err := saveProgress(dir, sp); err != nil {
+				e.Log.Warn("progress file", "item", item, "err", err)
 			}
 		}
 	}

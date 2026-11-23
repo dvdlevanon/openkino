@@ -191,7 +191,7 @@ func (v *validator) video(field string, x *Video) {
 		return
 	}
 	v.required(field+".file", x.File)
-	v.fileName(field+".file", x.File, ".mp4")
+	v.fileName(field+".file", x.File, VideoExts...)
 	if s := x.Source; s != nil {
 		v.required(field+".source.file_name", s.FileName)
 		if s.SizeBytes <= 0 {

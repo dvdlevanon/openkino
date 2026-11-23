@@ -358,6 +358,28 @@ func TestLookups(t *testing.T) {
 	}
 }
 
+func TestEncodeOrder(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	if got, err := s.EncodeOrder(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("empty queue: %v %v", got, err)
+	}
+	for _, order := range [][]string{{"tt2", "tt1", "tt0903747-s01e04"}, {"tt1"}} {
+		if err := s.SetEncodeOrder(ctx, order); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.EncodeOrder(ctx); !reflect.DeepEqual(got, order) {
+			t.Errorf("order = %v, want %v", got, order)
+		}
+	}
+	if err := s.SetEncodeOrder(ctx, []string{"tt1", "tt1"}); err == nil {
+		t.Error("a video listed twice was accepted")
+	}
+	if got, _ := s.EncodeOrder(ctx); !reflect.DeepEqual(got, []string{"tt1"}) {
+		t.Errorf("a failed save changed the order: %v", got)
+	}
+}
+
 func TestReserveDownload(t *testing.T) {
 	s, c := newStore(t)
 	ctx := context.Background()

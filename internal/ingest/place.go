@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/meta"
@@ -30,7 +32,8 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 		return "already in the library at " + e.rel(dest), e.cleanRaw(j)
 	}
 
-	video := filepath.Join(stage, EncodedName)
+	name := e.videoName(j)
+	video := filepath.Join(stage, name)
 	if _, err := os.Stat(video); err != nil {
 		video = e.finalVideo(j)
 	}
@@ -38,7 +41,7 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the video to place: %w: %w", err, ErrFatal)
 	}
-	if rep := probe.Check(r); !rep.Compliant() {
+	if rep := probe.Check(r); !rep.Compliant() && !Deferred(rep) {
 		return "", fmt.Errorf("the video does not meet the media spec: %s: %w", rep, ErrFatal)
 	}
 
@@ -50,9 +53,9 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 	now := e.Now()
 	switch x := doc.(type) {
 	case *meta.Movie:
-		x.Video.Probe, x.AddedAt = &p, now
+		x.Video.File, x.Video.Probe, x.AddedAt = name, &p, now
 	case *meta.Episode:
-		x.Video.Probe, x.AddedAt = &p, now
+		x.Video.File, x.Video.Probe, x.AddedAt = name, &p, now
 	}
 	if err := meta.Complete(doc); err != nil {
 		return "", fmt.Errorf("meta.json is not complete: %w: %w", err, ErrFatal)
@@ -79,8 +82,8 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 	if _, err := meta.Save(filepath.Join(stage, meta.FileName), doc); err != nil {
 		return "", err
 	}
-	if video != filepath.Join(stage, EncodedName) {
-		if err := e.blob.Move(e.rel(video), e.rel(filepath.Join(stage, EncodedName))); err != nil {
+	if video != filepath.Join(stage, name) {
+		if err := e.blob.Move(e.rel(video), e.rel(filepath.Join(stage, name))); err != nil {
 			return "", err
 		}
 	}
@@ -97,6 +100,22 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 		return "", err
 	}
 	return "placed at " + e.rel(dest), nil
+}
+
+// videoName is the video's file name in the library: video.mp4 when the
+// job encoded it or the source is an MP4, else video.<the source's
+// extension> (a source whose encode is deferred).
+func (e *Env) videoName(j *job.Job) string {
+	for _, p := range []string{filepath.Join(j.Dir(), EncodedName), filepath.Join(j.Dir(), stageDir, EncodedName)} {
+		if _, err := os.Stat(p); err == nil {
+			return EncodedName
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(j.Source.Path))
+	if !slices.Contains(meta.VideoExts, ext) {
+		ext = ".mp4"
+	}
+	return "video" + ext
 }
 
 // destination is where the job's video goes: library/movies/<slug>, or

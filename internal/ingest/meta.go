@@ -73,7 +73,7 @@ func (e *Env) videoMeta(ctx context.Context, j *job.Job) (*meta.Video, error) {
 	}
 	p := r.Meta()
 	return &meta.Video{
-		File: EncodedName,
+		File: e.videoName(j),
 		Source: &meta.Source{
 			FileName: filepath.Base(j.Source.Path), ReleaseName: j.Source.ReleaseName,
 			SizeBytes: j.Source.SizeBytes, OSHash: j.Source.OSHash,

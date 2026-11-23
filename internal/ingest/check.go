@@ -184,13 +184,16 @@ func (c *checker) video(dir, id string, v *meta.Video) {
 		c.add(dir, v.File+" is missing")
 		return
 	}
-	if p := v.Probe; p != nil && (p.Container != "mp4" || p.Video.Codec != "av1") {
+	// A video waiting for its encode is not a problem: queue lists it.
+	switch p := v.Probe; {
+	case Waiting(v):
+	case p != nil && p.Container != "mp4":
 		c.add(dir, fmt.Sprintf("%s is %s/%s, not the media spec's mp4/av1", v.File, p.Container, p.Video.Codec))
 	}
 	if c.deep {
 		if r, err := c.e.Prober.Probe(c.ctx, path); err != nil {
 			c.add(dir, err.Error())
-		} else if rep := probe.Check(r); !rep.Compliant() {
+		} else if rep := probe.Check(r); !rep.Compliant() && !Deferred(rep) {
 			c.add(dir, v.File+": "+rep.String())
 		}
 	}

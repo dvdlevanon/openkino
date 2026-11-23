@@ -380,6 +380,39 @@ func (s *Store) LastLookup(ctx context.Context, itemID, kind, language string) (
 	return state.Lookup{ItemID: r.ItemID, Kind: r.Kind, Language: r.Language, Found: r.Found == 1, At: time.Unix(r.At, 0).UTC()}, nil
 }
 
+// EncodeOrder returns the encode queue's order, first to encode first.
+func (s *Store) EncodeOrder(ctx context.Context) ([]string, error) {
+	ids, err := s.q.ListEncodeQueue(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// SetEncodeOrder replaces the encode queue's order in one transaction.
+func (s *Store) SetEncodeOrder(ctx context.Context, videoIDs []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	q := s.q.WithTx(tx)
+	if err := q.ClearEncodeQueue(ctx); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for i, id := range videoIDs {
+		if seen[id] {
+			return fmt.Errorf("encode queue: %s is listed twice", id)
+		}
+		seen[id] = true
+		if err := q.AddEncodeQueue(ctx, db.AddEncodeQueueParams{VideoID: id, Position: int64(i)}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func notFound(err error, format string, args ...any) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf(format+": %w", append(args, state.ErrNotFound)...)
