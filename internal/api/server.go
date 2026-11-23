@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -34,6 +35,8 @@ type Server struct {
 	Now func() time.Time
 	// AllowRemote lets any address in (tests over a non-LAN interface).
 	AllowRemote bool
+	// UI is the built web UI; nil serves a page saying it is missing.
+	UI fs.FS
 }
 
 // New makes a server for a root.
@@ -76,7 +79,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("no such API endpoint"))
 	})
-	mux.Handle("/", uiHandler())
+	mux.Handle("/", uiHandler(s.UI))
 	return s.logRequests(s.recover(s.lanOnly(mux)))
 }
 

@@ -21,16 +21,31 @@ OFFLINE ?= scripts/offline.sh
 
 SQLC_OUT := internal/store/catalog/sqlite/db internal/store/state/sqlite/db
 
-.PHONY: all build ui static vet lint test e2e fixtures gen gen-check check install tools clean
+# The web UI is built with the first Node.js on PATH that is new enough.
+NODE_DIR = $(or $(shell scripts/node-dir.sh),$(error the web UI needs Node.js 20.19 or later on PATH))
+NPM       = PATH="$(NODE_DIR):$$PATH" npm --prefix web
+UI_SRC   := $(shell find web/src web/public -type f 2>/dev/null) web/index.html web/vite.config.js
+
+.PHONY: all build ui ui-test static vet lint test e2e fixtures gen gen-check check install tools clean
 
 all: build
 
-## build: the UI (once it exists), then the fully static binary
+## build: the UI, then the fully static binary with the UI embedded
 build: ui
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/openkino
 
-## ui: nothing to build until the web UI lands (phase 4)
-ui:
+## ui: build the Svelte web UI into web/dist (embedded by the binary)
+ui: web/dist/index.html
+
+web/dist/index.html: web/node_modules/.package-lock.json $(UI_SRC)
+	$(NPM) run build
+
+web/node_modules/.package-lock.json: web/package.json web/package-lock.json
+	$(NPM) ci --no-audit --no-fund
+
+## ui-test: the web UI's logic tests (node --test), offline
+ui-test: web/node_modules/.package-lock.json
+	$(OFFLINE) env PATH="$(NODE_DIR):$$PATH" npm --prefix web test
 
 ## static: prove the binary has no dynamic loader and no shared libraries
 static: build
@@ -65,7 +80,7 @@ gen: $(SQLC)
 gen-check: $(SQLC)
 	$(SQLC) diff
 
-check: vet lint gen-check static test e2e
+check: vet lint gen-check static test ui-test e2e
 
 ## install: copy the binary to a drive root, e.g. make install ROOT=/mnt/kino
 install: build
@@ -86,3 +101,4 @@ $(SQLC):
 
 clean:
 	rm -rf bin testdata/gen testdata/gen.tmp
+	find web/dist -mindepth 1 ! -name .gitkeep -delete

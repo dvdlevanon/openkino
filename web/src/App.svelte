@@ -1,0 +1,37 @@
+<script>
+  import Header from './components/Header.svelte';
+  import Profiles from './pages/Profiles.svelte';
+  import Home from './pages/Home.svelte';
+  import NotFound from './pages/NotFound.svelte';
+  import { match } from './lib/paths.js';
+  import { router, interceptLinks } from './lib/router.svelte.js';
+  import { session, refresh } from './lib/profile.svelte.js';
+
+  const routes = [
+    ['/', Home],
+  ];
+
+  const page = $derived.by(() => {
+    for (const [pattern, component] of routes) {
+      const params = match(pattern, router.path);
+      if (params) return { component, params };
+    }
+    return { component: NotFound, params: {} };
+  });
+  const bare = $derived(router.path.startsWith('/watch/'));
+
+  refresh();
+</script>
+
+<svelte:document onclick={interceptLinks} />
+
+{#if !session.profile || router.path === '/profiles'}
+  <Profiles />
+{:else}
+  {#if !bare}<Header />{/if}
+  <main id="main">
+    {#key router.path + router.search}
+      <page.component {...page.params} />
+    {/key}
+  </main>
+{/if}

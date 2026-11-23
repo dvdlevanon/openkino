@@ -121,16 +121,7 @@ func TestMediaRanges(t *testing.T) {
 // TestSeekInBrowser loads the video in headless Chromium, seeks, and
 // checks the browser got there through range requests.
 func TestSeekInBrowser(t *testing.T) {
-	browser := ""
-	for _, b := range []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome"} {
-		if p, err := exec.LookPath(b); err == nil {
-			browser = p
-			break
-		}
-	}
-	if browser == "" {
-		t.Skip("no Chromium or Chrome on PATH")
-	}
+	browser := findBrowser(t)
 	e := libraryEnv(t)
 	s := e.serve()
 

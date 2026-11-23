@@ -3,20 +3,26 @@ package api
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net"
 	"strconv"
 
 	"github.com/dvdlevanon/openkino/internal/cli"
 )
 
-// Command is "openkino serve", for main to hand to the CLI.
-var Command = cli.Command{
-	Name:    "serve",
-	Summary: "run the server: web UI, API and media on the local network",
-	Run:     runServe,
+// Command is "openkino serve" with the web UI in ui (nil: none), for main
+// to hand to the CLI. The UI comes from above so this layer never imports it.
+func Command(ui fs.FS) cli.Command {
+	return cli.Command{
+		Name:    "serve",
+		Summary: "run the server: web UI, API and media on the local network",
+		Run: func(ctx context.Context, stdio *cli.IO, args []string) error {
+			return runServe(ctx, stdio, args, ui)
+		},
+	}
 }
 
-func runServe(ctx context.Context, stdio *cli.IO, args []string) error {
+func runServe(ctx context.Context, stdio *cli.IO, args []string, ui fs.FS) error {
 	fs, _ := cli.NewFlags(stdio, "serve")
 	addr := fs.String("addr", "", "address to listen on (default: all interfaces, the port from openkino.yaml)")
 	verbose := fs.Bool("verbose", false, "log every request")
@@ -44,6 +50,7 @@ func runServe(ctx context.Context, stdio *cli.IO, args []string) error {
 		return err
 	}
 	s := New(env.L, env.Cfg, st, env, env.Log)
+	s.UI = ui
 	defer s.Close()
 	if _, err := s.catalog.get(ctx); err != nil {
 		// Serve anyway (profiles, state); the catalog may come with the next build.

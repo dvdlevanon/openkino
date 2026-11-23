@@ -32,9 +32,9 @@
 | 24 | CLI: `ingest.sh` (plan + process), prompts, `resolve`, `gc` | done | See below. e2e: `ingest.sh` takes a movie, an episode and an unknown title from `raw/` to `library/` and `catalog.db`, a second run changes nothing, and a run on a terminal answers the waiting question; `resolve` (from `work/` and `failed/`), `gc` (dry run, trash, purge) |
 | 25 | API: read endpoints | done | `internal/api` and `openkino serve` (see below). e2e against a library built by the real pipeline: profiles, browse with every filter, sort and paging, title and season detail, video (player) data, people, companies, search, home, history, errors, and a catalog swapped by `build` while serving |
 | 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
-| 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests |
+| 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests || 28 | UI: Svelte shell, API client, profile picker | done | `web/` (see below). Smoke test in a real Chromium: pick a profile, stay on it across a reload and a deep link, add one and switch to it; the server serves the embedded UI with a client-side-routing fallback |
 
-**Phases 0-3 complete, reviewed 2026-11-23.** Next: Phase 4 (web UI, tasks 28-32).
+**Phases 0-3 complete, reviewed 2026-11-23.** Phase 4 (web UI, tasks 28-32) in progress.
 
 ### TMDB checked against the live API (2026-11-23)
 
@@ -45,6 +45,26 @@
   falls back to the latest episode's. The `tv-1396` fixture now has it empty, as TMDB sends it.
 - The key lives only in `openkino.yaml` on the drive; nothing in the repo has it. The fixtures are
   still hand-written (shapes verified against the live answers).
+
+### Task 28: web UI shell
+
+- `web/` is a Svelte 5 + Vite app (plain JavaScript, no TypeScript): `svelte` 5.59.1, `vite` 8.3.8,
+  `@sveltejs/vite-plugin-svelte` 7.3.1, pinned exactly, dev dependencies only. `make` builds it into
+  `web/dist`, which `package web` embeds; `cmd/openkino` hands it to `openkino serve`, so the API
+  layer never imports the UI. `web/dist` is not committed; a `.gitkeep` keeps `go:embed` compiling
+  on a fresh clone, and a binary built without the UI serves a page saying so.
+- The build needs Node.js 20.19+. `scripts/node-dir.sh` picks the first new enough `node` on PATH
+  (this machine has a v10 in `/usr/local/bin` ahead of the system's v26). `npm ci` runs only when
+  the lock file changes; `go.mod` ignores `web/node_modules`.
+- The server serves the UI's files (`/assets/*` cached as immutable), and `index.html` (no-cache)
+  for any other path, so deep links work; the client routes with the History API through a small
+  router of our own (`src/lib/router.svelte.js`); plain `<a href>` links everywhere.
+- The active profile is remembered per browser (`localStorage`) and sent as `X-Profile`; it is
+  re-checked on load and forgotten if the profile is gone.
+- System fonts only: the mockups' Google Fonts would need the internet.
+- Tests: JavaScript logic with Node's own `node --test` (`make ui-test`, offline); smoke tests in
+  `e2e/` drive the system Chromium with chromedp v0.24.0 (test-only dependency; skips without a
+  browser) and fail on any console error or uncaught exception.
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

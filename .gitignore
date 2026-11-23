@@ -4,3 +4,5 @@
 /web/node_modules/
 /testdata/gen.tmp/
 /testdata/.gen.lock
+/web/dist/*
+!/web/dist/.gitkeep

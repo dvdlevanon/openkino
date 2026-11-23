@@ -9,6 +9,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/api"
 	"github.com/dvdlevanon/openkino/internal/cli"
+	"github.com/dvdlevanon/openkino/web"
 )
 
 func main() {
@@ -19,7 +20,7 @@ func main() {
 		Stderr:      os.Stderr,
 		Getwd:       os.Getwd,
 		Interactive: interactive(),
-	}, os.Args[1:], api.Command)
+	}, os.Args[1:], api.Command(web.Dist()))
 	stop()
 	os.Exit(code)
 }
