@@ -21,8 +21,30 @@
 | 13 | Tool: `Encoder` (remux vs encode, HDR10 passthrough, AAC, faststart) | done | `internal/tool/encode` (see below). Every generated clip that needs work encodes (or remuxes) and then passes `probe.Check`; HDR10 metadata comes through exactly |
 | 14 | Tool: `SubtitleConverter` (SRT/ASS → WebVTT, encodings) | done | `internal/tool/subconv` (see below). The windows-1255 fixture converts to exactly the same WebVTT as its UTF-8 twin, with or without the Hebrew hint first. New dependency: `golang.org/x/text` |
 | 15 | Tools: `Hasher`, `ImageResizer` (JPEG), `DiskSpace` | done | `internal/tool/hasher`, `imgresize`, `diskspace` (see below). Hashes match an independent implementation; resized sizes and `df` figures checked |
+| 16 | Brain: `NameParser` (movies, series conventions, hints) | done | `internal/brain/nameparse` (see below). Table tests over 50 real-world names: release names, folder layouts, multi-episode files, hints, .nfo |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 16: NameParser
+
+- `Parser` interface with `Rules` as the first implementation. `Parse(Input{Path under raw/, NFO
+  text, Siblings})` returns kind, title, year, season/episode (and the last episode of a
+  multi-episode file), episode title, IMDb/TMDB hints, release name and group, a confidence and a
+  reason.
+- **Hints** decide (confidence 1): `tt…` anywhere in the path, `{tmdb-949}`/`[tmdbid=949]`,
+  `[imdbid-tt…]`, and in an `.nfo` an IMDb URL or id, Kodi `<uniqueid type="tmdb">`, or a TMDB URL.
+  An `.nfo`'s title and year win over the name (a person wrote them).
+- **Movies**: the title ends at the last standalone year that is not the first word (`1917.2019`,
+  `2001.A.Space.Odyssey.1968`, `Blade.Runner.2049.2017`), or at the first release tag (`1080p`,
+  `BluRay`, `x265`…). Brackets (`[YTS.MX]`) are dropped. The file name is used first; the folder
+  only when the file name is generic (`movie.mkv`) or lacks the year the folder has.
+- **Series**: `S01E04`, `s01.e04`, `S01E01E02`, `S10E17-E18`, `1x04`, `Season 2 Episode 5`; inside a
+  season folder (`Season 01`, `S01`, `s2`, `Specials`, and the same word in several languages)
+  also `E04`, `Episode 4` and a bare leading number. Files right under a series folder are season 1.
+  The series name comes from the file name before the marker, else from the series folder (the
+  folder also gives the year when the file lacks it). `1920x1080` and `DDP5.1` are not episodes.
+- Confidence: hints 1; S/E markers 0.9; `1x04` 0.85; episode number with the season from the
+  folder 0.8; title and year 0.8; a bare number 0.6; a title without a year 0.5; nothing usable 0.
 
 ### Task 15: Hasher, ImageResizer, DiskSpace
 
