@@ -63,7 +63,9 @@ const (
 	Slide = "slide" // the offset slides linearly to the next anchor's (drift)
 )
 
-// Anchor is one point of a subtitle sync map.
+// Anchor is one point of a subtitle sync map: at At, in the subtitle
+// file's own timeline (before shifting), cues move by Offset. Mode says what
+// happens between this anchor and the next. internal/syncmap applies it.
 type Anchor struct {
 	At     time.Duration
 	Offset time.Duration

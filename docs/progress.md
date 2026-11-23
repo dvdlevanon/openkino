@@ -26,8 +26,23 @@
 | 18 | Brain: `LanguageDetector` | done | `internal/brain/langdetect` (see below). The untagged Hebrew fixture and the windows-1255 one (decoded with only the configured languages) come out Hebrew; English fixtures English; 20 languages in the table |
 | 19 | Brain: `SubtitleScorer` | done | `internal/brain/subscore` (see below). A hash match scores 1 and wins over a candidate perfect on every other count; ranking tests for group, frame rate, partial tracks, other cuts, popularity, embedded |
 | 20 | Brain: `Suggester` | done | `internal/brain/suggest` (see below). A fixture library and history give the expected rows, labels and per-item reasons; rows rotate across visits; Guest gets only recently added and a surprise |
+| 21 | Sync map: apply and export (hold vs slide) | done | `internal/syncmap` (see below). Exact cue times tested before, inside and after slides and holds, across a backward jump, at 0, and through export |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 21: Sync map
+
+- An anchor's time is in the **subtitle file's own timeline** (before shifting); see Spec questions.
+  Before the first anchor its offset applies, after the last the last one's. Between two anchors
+  the first one's mode decides: `hold` keeps its offset (a jump), `slide` moves linearly to the next
+  anchor's offset (drift). Offsets are computed to the millisecond.
+- `Apply` shifts each cue's start and end by the offset at that time, so a slide stretches cues the
+  way drift needs; a cue crossing a backward jump keeps its length; cues ending before 0 are
+  dropped, ones starting before 0 start at 0; the result is sorted by start.
+- `Export(vtt, anchors)` bakes the map into a WebVTT file (via `subconv`'s parser and writer).
+  Clearing the map in state.db afterwards is the caller's job (API, task 26).
+- `Validate`: increasing times from 0, a known mode, offsets within an hour; every problem is
+  reported.
 
 ### Task 20: Suggester
 
@@ -336,6 +351,12 @@ gc: {trash_days: 30}
 ```
 
 ## Spec questions
+
+- **Sync anchor times (task 21).** The spec's example ("00:00 → +1s, 20:23 → +2s") doesn't say in
+  which timeline an anchor's time is. I took the subtitle file's own timeline (before the shift):
+  the shift is then a plain piecewise-linear function of the cue time, the same in Go and in the
+  player. The player creates an anchor from the paused video time by subtracting the current
+  offset. OK?
 
 - **HLG (task 12).** The spec covers SDR and HDR10 only. Probe classifies HLG (and Dolby Vision
   8.4, whose base layer is HLG) and, for now, `Check` sends it to `failed/` with "HLG HDR is not
