@@ -1,0 +1,241 @@
+// Package provider defines the interfaces to outside sources of metadata,
+// artwork, people and subtitles, a compile-time registry of implementations,
+// and chains that try the configured providers in priority order, each the
+// fallback for the one before.
+//
+// Implementations live in their own packages (provider/tmdb, …). They are
+// registered by listing their Factory in one place in the code, never by
+// init side effects or plugins: if it doesn't compile together, it doesn't
+// run together.
+package provider
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/store/state"
+)
+
+// Capabilities, as named under "providers:" in openkino.yaml.
+const (
+	CapMetadata  = "metadata"
+	CapArtwork   = "artwork"
+	CapPeople    = "people"
+	CapSubtitles = "subtitles"
+)
+
+// Capabilities lists every capability in config order.
+var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles}
+
+// Errors a provider returns; anything else is treated as unavailable too.
+var (
+	// ErrNotFound means the provider answered and has nothing for the request.
+	ErrNotFound = errors.New("not found")
+	// ErrUnavailable means the provider could not answer now (network,
+	// server error, rate limit, bad credentials); a later run may succeed.
+	ErrUnavailable = errors.New("unavailable")
+	// ErrQuota means every account's daily quota is used up.
+	ErrQuota = errors.New("daily quota used up")
+	// ErrNoProviders means no provider is configured for a capability.
+	ErrNoProviders = errors.New("no provider configured")
+)
+
+// Provider is what every implementation has.
+type Provider interface {
+	// Name is the provider's name in openkino.yaml.
+	Name() string
+}
+
+// Query is a search for a title by name.
+type Query struct {
+	Title string
+	Year  int    // 0 if unknown
+	Kind  string // meta.KindMovie or meta.KindSeries; "" for either
+}
+
+// Candidate is a title a metadata provider offers for a query or a lookup.
+type Candidate struct {
+	Provider      string
+	IDs           meta.IDs
+	Kind          string // meta.KindMovie or meta.KindSeries
+	Title         string // in the provider's default language
+	OriginalTitle string
+	Year          int
+	Overview      string
+	Popularity    float64 // provider-specific scale; only compared within one provider
+}
+
+// Title is everything a metadata provider knows about a movie or a series.
+type Title struct {
+	IDs              meta.IDs
+	Kind             string
+	OriginalTitle    string
+	OriginalLanguage string
+	Year             int
+	RuntimeMin       int
+	Text             map[string]meta.Text // by requested language, where available
+	Genres           []meta.Genre
+	Credits          []Credit
+	Companies        []Company
+	Seasons          []Season // series only
+}
+
+// Season is one season of a series and how many episodes it has.
+type Season struct {
+	Number   int
+	Episodes int
+}
+
+// Episode is one episode of a series.
+type Episode struct {
+	IDs        meta.IDs // the episode's own ids
+	Season     int
+	Number     int
+	Text       map[string]meta.Text
+	RuntimeMin int
+}
+
+// Credit is a person's role in a title. The provider may not know the
+// person's IMDb id; PeopleProvider.Person fills it in.
+type Credit struct {
+	Person    meta.IDs
+	Name      string
+	Role      string // meta.Role…
+	Character string
+	Order     int
+}
+
+// Person is what a people provider knows about someone.
+type Person struct {
+	IDs         meta.IDs
+	Name        string
+	AlsoKnownAs []string
+	Bio         map[string]string // by requested language, where available
+	Photo       *Image
+}
+
+// Company is a production company. Logo is set only by a people provider.
+type Company struct {
+	IDs  meta.IDs
+	Name string
+	Logo *Image
+}
+
+// Image is a picture a provider can fetch.
+type Image struct {
+	Provider string
+	URL      string
+	Width    int // 0 if unknown
+	Height   int
+}
+
+// Artwork is a title's or an episode's pictures; nil when there is none.
+type Artwork struct {
+	Poster   *Image
+	Backdrop *Image
+	Still    *Image // episodes only
+}
+
+// ArtRef says whose artwork to fetch: a title, or one episode of a series
+// (Season and Number set, IDs being the series').
+type ArtRef struct {
+	IDs    meta.IDs
+	Kind   string
+	Season int
+	Number int // 0 for the title itself
+}
+
+// SubtitleQuery describes the video subtitles are wanted for. Providers use
+// what they can, best first: the file hash, then ids, then the release name.
+type SubtitleQuery struct {
+	Languages   []string // ISO 639-1
+	OSHash      string   // of the original source
+	SizeBytes   int64    // of the original source
+	IDs         meta.IDs // the movie's or the series'
+	Season      int      // episodes only
+	Number      int
+	Title       string
+	Year        int
+	ReleaseName string
+}
+
+// SubtitleResult is one subtitle a provider offers.
+type SubtitleResult struct {
+	Provider    string
+	ID          string // the provider's id, used as the candidate's source id
+	Language    string
+	ReleaseName string
+	FileName    string
+	FPS         float64
+	Downloads   int
+	HashMatch   bool // matched by the source file's hash
+}
+
+// MetadataProvider finds titles and describes them.
+type MetadataProvider interface {
+	Provider
+	// Lookup finds a title by ids another source gave (an IMDb id, or the
+	// provider's own). kind may be "" when unknown.
+	Lookup(ctx context.Context, ids meta.IDs, kind string) (Candidate, error)
+	// Search finds titles by name, best first; none is ErrNotFound.
+	Search(ctx context.Context, q Query) ([]Candidate, error)
+	// Title describes a title, with text in each of langs it has.
+	Title(ctx context.Context, ids meta.IDs, kind string, langs []string) (Title, error)
+	// Episode describes one episode of the series with ids.
+	Episode(ctx context.Context, series meta.IDs, season, number int, langs []string) (Episode, error)
+}
+
+// ImageFetcher downloads images a provider returned.
+type ImageFetcher interface {
+	Provider
+	// Fetch opens the image; the caller closes it.
+	Fetch(ctx context.Context, img Image) (io.ReadCloser, error)
+}
+
+// ArtworkProvider finds posters, backdrops and episode stills.
+type ArtworkProvider interface {
+	ImageFetcher
+	Artwork(ctx context.Context, ref ArtRef, langs []string) (Artwork, error)
+}
+
+// PeopleProvider describes people and companies.
+type PeopleProvider interface {
+	ImageFetcher
+	Person(ctx context.Context, ids meta.IDs, langs []string) (Person, error)
+	Company(ctx context.Context, ids meta.IDs) (Company, error)
+}
+
+// SubtitleProvider searches and downloads subtitles.
+type SubtitleProvider interface {
+	Provider
+	// SearchSubtitles finds subtitles in any of q.Languages; none is ErrNotFound.
+	SearchSubtitles(ctx context.Context, q SubtitleQuery) ([]SubtitleResult, error)
+	// DownloadSubtitle opens a subtitle file; the caller closes it.
+	DownloadSubtitle(ctx context.Context, r SubtitleResult) (io.ReadCloser, error)
+}
+
+// Settings is a provider's block from provider_settings in openkino.yaml.
+type Settings interface {
+	// Decode decodes the settings into v, rejecting unknown keys.
+	Decode(v any) error
+}
+
+// Deps is what a provider gets when it is created.
+type Deps struct {
+	Settings Settings
+	HTTP     *http.Client
+	Usage    state.AccountUsage // download counts, for providers with daily quotas
+	Logger   *slog.Logger
+}
+
+// Factory creates one kind of provider.
+type Factory struct {
+	Name string
+	// Caps are the capabilities the provider implements.
+	Caps []string
+	New  func(Deps) (Provider, error)
+}

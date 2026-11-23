@@ -14,8 +14,31 @@
 | 6 | `state.db` schema, migrations, `StateStore` | done | All seven spec tables; `state.Store` split into small interfaces (`Profiles`, `Watching`, `Subtitles`, `AccountUsage`) that consumers can depend on alone. Guest profile seeded (`keep_history = 0`). Injectable clock. `ReserveDownload` is check-and-increment in one `BEGIN IMMEDIATE` tx (tested racing 4 connections). Round trip + restart persistence tested. `openkino init` creates/migrates `db/state.db` |
 | 7 | `BlobStore` interface + local filesystem implementation | done | `blob.Store` = `Reader` (Open/Stat, seekable for `http.ServeContent`) + `Mover` (never replaces; across filesystems: copy to a partial name, fsync, verify size, rename, then remove the source) + `Trasher` (`trash/<UTC date>/<rel path>`, suffix on collision, symlinks trashed as links; `Purge` deletes only dated trash dirs). Root-relative paths only. Tested: HTTP ranges, forced and real (`/dev/shm`) cross-device moves, failed copy keeps the source, symlinked library dir on another disk, purge cut-off |
 | 8 | `meta.json` schema: read, write, validate | done | `internal/meta` (see below) and `internal/ids` (id shapes: `tt…`, `nm…`, `ok-<hex>`, `tmdb-<n>`, episode ids). Golden v1 files pin the format |
+| 9 | Provider interfaces, compile-time registry, priority/fallback chain | done | `internal/provider` (see below). Fake providers prove the order, the fallback on not-found/empty/errors, and that cancelling stops the chain |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 9: providers
+
+- **Interfaces** (one per capability, all in `internal/provider`): `MetadataProvider` (`Lookup` by
+  ids, `Search` by name, `Title`, `Episode`), `ArtworkProvider` (`Artwork` for a title or an
+  episode still), `PeopleProvider` (`Person`, `Company`), `SubtitleProvider` (`SearchSubtitles`,
+  `DownloadSubtitle`); artwork and people providers also `Fetch` the images they return. Ids travel
+  as `meta.IDs` (IMDb plus the provider's own), so the next provider in a chain can use the IMDb id.
+- **Registry**: a `Factory` (name, capabilities, `New(Deps)`) per provider, passed explicitly to
+  `NewRegistry`; no `init()` side effects, no global state. `Check` validates a `providers:` config
+  without creating anything; `Build` creates each provider once (even if it serves several
+  capabilities) and returns a `Set` with one chain per capability. `Deps` = its settings block,
+  an HTTP client, `state.AccountUsage` (for quotas) and a logger.
+- **Chains** implement the same interfaces, so callers never know there are several. Each call tries
+  providers in config order and returns the first result that is neither an error nor empty;
+  fallbacks are logged. If all fail, a `ChainError` lists each provider's error:
+  `errors.Is(err, ErrNotFound)` holds only when *every* provider said not found;
+  `ErrQuota`/`ErrUnavailable` hold when *any* did (a later run may do better, e.g. "subs pending").
+  Images and subtitle downloads go back to the provider that returned them, never to a fallback.
+  A cancelled context stops the chain at once.
+- `openkino config`/`init` will check provider names against the registry from task 11, once both
+  default providers (`tmdb`, `opensubtitles`) are compiled in.
 
 ### Task 8: `meta.json`
 
@@ -145,4 +168,5 @@ gc: {trash_days: 30}
 
 - `web/` and the embedded UI: phase 4 (task 28).
 - `init` does not install `ingest.sh` yet: task 24.
-- Checking that provider names in `providers:` are actually compiled in: task 9 (registry).
+- Checking that provider names in `providers:` are actually compiled in: the registry has `Check`
+  (task 9); wiring it into `openkino config`/`init` waits for task 11.
