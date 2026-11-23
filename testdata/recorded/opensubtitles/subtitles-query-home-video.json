@@ -1,0 +1,44 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Search by release name.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "query": "home.video.2019.1080p.web-dl"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 1,
+      "total_count": 1,
+      "per_page": 60,
+      "page": 1,
+      "data": [
+        {
+          "id": "7001",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "7001",
+            "language": "he",
+            "download_count": 120,
+            "hearing_impaired": false,
+            "fps": 25,
+            "votes": 1,
+            "ratings": 6.0,
+            "from_trusted": false,
+            "moviehash_match": false,
+            "release": "Home.Video.2019.1080p.WEB-DL",
+            "feature_details": {},
+            "files": [
+              {
+                "file_id": 301,
+                "cd_number": 1,
+                "file_name": "Home.Video.2019.heb.srt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

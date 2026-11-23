@@ -1,0 +1,19 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Nothing for this id.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "imdb_id": "9999999"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 1,
+      "total_count": 0,
+      "per_page": 60,
+      "page": 1,
+      "data": []
+    }
+  }
+}

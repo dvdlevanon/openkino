@@ -1,0 +1,80 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Search by the source file's OpenSubtitles hash.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "moviehash": "8e245d9679d31e12"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 1,
+      "total_count": 2,
+      "per_page": 60,
+      "page": 1,
+      "data": [
+        {
+          "id": "5001",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "5001",
+            "language": "en",
+            "download_count": 52000,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "votes": 1,
+            "ratings": 6.0,
+            "from_trusted": false,
+            "moviehash_match": true,
+            "release": "Heat.1995.1080p.BluRay.x264-AMIABLE",
+            "feature_details": {
+              "feature_type": "Movie",
+              "year": 1995,
+              "title": "Heat",
+              "imdb_id": 113277,
+              "tmdb_id": 949
+            },
+            "files": [
+              {
+                "file_id": 101,
+                "cd_number": 1,
+                "file_name": "Heat.1995.1080p.BluRay.x264-AMIABLE.srt"
+              }
+            ]
+          }
+        },
+        {
+          "id": "5003",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "5003",
+            "language": "pt-BR",
+            "download_count": 800,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "votes": 1,
+            "ratings": 6.0,
+            "from_trusted": false,
+            "moviehash_match": true,
+            "release": "Heat.1995.1080p.BluRay.x264-AMIABLE",
+            "feature_details": {
+              "feature_type": "Movie",
+              "year": 1995,
+              "title": "Heat",
+              "imdb_id": 113277,
+              "tmdb_id": 949
+            },
+            "files": [
+              {
+                "file_id": 103,
+                "cd_number": 1,
+                "file_name": "Heat.pt-BR.srt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

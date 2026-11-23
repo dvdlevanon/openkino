@@ -65,7 +65,7 @@ func runInit(ctx context.Context, stdio *IO, args []string) error {
 	for _, p := range l.Verify() {
 		problems = append(problems, p.Error())
 	}
-	if _, err := config.Load(l.Root); err != nil {
+	if _, err := loadConfig(l.Root); err != nil {
 		problems = append(problems, err.Error())
 	}
 	if len(problems) > 0 {

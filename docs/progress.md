@@ -16,8 +16,28 @@
 | 8 | `meta.json` schema: read, write, validate | done | `internal/meta` (see below) and `internal/ids` (id shapes: `tt…`, `nm…`, `ok-<hex>`, `tmdb-<n>`, episode ids). Golden v1 files pin the format |
 | 9 | Provider interfaces, compile-time registry, priority/fallback chain | done | `internal/provider` (see below). Fake providers prove the order, the fallback on not-found/empty/errors, and that cancelling stops the chain |
 | 10 | TMDB v3 provider: metadata, artwork, people | done | `internal/provider/tmdb` (see below). Tested against hand-written recorded responses for Heat, Breaking Bad and its episode, De Niro and Regency |
+| 11 | OpenSubtitles provider + account pool, usage in `state.db` | done | `internal/provider/opensubtitles` (see below). `internal/provider/all` lists the compiled-in providers; every command now rejects unknown providers in `openkino.yaml` (e2e) |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 11: OpenSubtitles
+
+- Settings `base_url` and `accounts: [{api_key, username, password, daily_limit}]` (at least one;
+  all fields required; usernames unique). It needs `state.AccountUsage` (state.db) to count.
+- **Search**: by the source's OpenSubtitles hash and by the title's IMDb id (TMDB id if no IMDb
+  id; series id + season + episode for episodes), merged (a file found both ways keeps the hash
+  match); only if both find nothing, by release name. Hash matches first, then most downloaded.
+  Regional codes (`pt-BR`) count as their language; multi-part (CD1/CD2) subtitles are skipped.
+- **Download**: the account with the most quota left today (state.db count; ties go to config
+  order) is reserved atomically, then used. A reservation lost to another process moves on to the
+  next account. Login once per account per process; a rejected token is renewed once. If the
+  server says an account is used up (406, or `remaining: 0`) or its login fails, that account is
+  skipped for the rest of the process. Nothing left: `ErrQuota` when every account is out of
+  quota, `ErrUnavailable` when some failed for another reason (bad password: fix the config).
+  A counted download whose request then fails stays counted (never over the limit).
+- 429/5xx retried 3 times; API keys and passwords never appear in errors.
+- `internal/provider/all` is the one list of providers in the build. `openkino config`, `init` and
+  every later command check `providers:` against it.
 
 ### Task 10: TMDB
 
@@ -189,5 +209,8 @@ gc: {trash_days: 30}
 
 - `web/` and the embedded UI: phase 4 (task 28).
 - `init` does not install `ingest.sh` yet: task 24.
-- Checking that provider names in `providers:` are actually compiled in: the registry has `Check`
-  (task 9); wiring it into `openkino config`/`init` waits for task 11.
+- The login response's `base_url` (VIP accounts get `vip-api.opensubtitles.com`) is ignored; all
+  requests go to the configured `base_url`.
+- A fresh `openkino.yaml` has no TMDB key and no OpenSubtitles accounts, so creating those providers
+  fails with a clear message. Commands (task 23) should create only the capabilities they need, so
+  e.g. `meta` works before any subtitle account is set up.

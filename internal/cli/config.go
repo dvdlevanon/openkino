@@ -3,9 +3,11 @@ package cli
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/config"
+	"github.com/dvdlevanon/openkino/internal/provider/all"
 )
 
 // loadRoot finds the drive root from the current directory and loads its config.
@@ -18,11 +20,24 @@ func loadRoot(stdio *IO) (string, *config.Config, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	cfg, err := config.Load(root)
+	cfg, err := loadConfig(root)
 	if err != nil {
 		return "", nil, err
 	}
 	return root, cfg, nil
+}
+
+// loadConfig loads and validates openkino.yaml, including that every provider
+// it names is compiled into this build and has the capability it is listed for.
+func loadConfig(root string) (*config.Config, error) {
+	cfg, err := config.Load(root)
+	if err != nil {
+		return nil, err
+	}
+	if problems := all.Registry().Check(cfg.Providers); len(problems) > 0 {
+		return nil, &config.Error{File: filepath.Join(root, config.FileName), Problems: problems}
+	}
+	return cfg, nil
 }
 
 func runConfig(_ context.Context, stdio *IO, args []string) error {

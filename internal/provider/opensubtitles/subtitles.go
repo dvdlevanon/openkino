@@ -1,0 +1,327 @@
+package opensubtitles
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/provider"
+)
+
+type searchResponse struct {
+	Data []struct {
+		ID         string `json:"id"`
+		Attributes struct {
+			Language       string  `json:"language"`
+			DownloadCount  int     `json:"download_count"`
+			FPS            float64 `json:"fps"`
+			MoviehashMatch bool    `json:"moviehash_match"`
+			Release        string  `json:"release"`
+			Files          []struct {
+				FileID   int64  `json:"file_id"`
+				FileName string `json:"file_name"`
+			} `json:"files"`
+		} `json:"attributes"`
+	} `json:"data"`
+}
+
+// SearchSubtitles implements provider.SubtitleProvider. It searches by the
+// source file's hash and by the title's ids and merges both (a file found by
+// hash keeps HashMatch); only when neither finds anything does it search by
+// release name. Multi-part (CD1/CD2) subtitles are skipped: the library has
+// one file per video.
+func (c *Client) SearchSubtitles(ctx context.Context, q provider.SubtitleQuery) ([]provider.SubtitleResult, error) {
+	if len(q.Languages) == 0 {
+		return nil, errors.New("opensubtitles: search needs at least one language")
+	}
+	langs := slices.Sorted(slices.Values(q.Languages))
+	base := func() url.Values { return url.Values{"languages": {strings.Join(langs, ",")}} }
+
+	var searches []url.Values
+	if q.OSHash != "" {
+		v := base()
+		v.Set("moviehash", q.OSHash)
+		searches = append(searches, v)
+	}
+	if v := idQuery(q, base()); v != nil {
+		searches = append(searches, v)
+	}
+
+	var out []provider.SubtitleResult
+	for _, v := range searches {
+		if err := c.search(ctx, v, q.Languages, &out); err != nil {
+			return nil, err
+		}
+	}
+	if len(out) == 0 && q.ReleaseName != "" {
+		v := base()
+		v.Set("query", strings.ToLower(q.ReleaseName))
+		if err := c.search(ctx, v, q.Languages, &out); err != nil {
+			return nil, err
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("opensubtitles: no subtitles in %s: %w", strings.Join(langs, ", "), provider.ErrNotFound)
+	}
+	// Hash matches first, then the most downloaded.
+	slices.SortStableFunc(out, func(a, b provider.SubtitleResult) int {
+		if a.HashMatch != b.HashMatch {
+			if a.HashMatch {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(b.Downloads, a.Downloads)
+	})
+	return out, nil
+}
+
+// idQuery adds the title's (or, for an episode, the series') id to v, or
+// returns nil when there is none. The API takes IMDb ids as bare numbers.
+func idQuery(q provider.SubtitleQuery, v url.Values) url.Values {
+	imdb := ""
+	if ids.IsIMDbTitle(q.IDs.IMDb) {
+		imdb = strings.TrimLeft(strings.TrimPrefix(q.IDs.IMDb, "tt"), "0")
+	}
+	prefix := ""
+	if q.Number > 0 {
+		prefix = "parent_"
+		v.Set("season_number", strconv.Itoa(q.Season))
+		v.Set("episode_number", strconv.Itoa(q.Number))
+	}
+	switch {
+	case imdb != "":
+		v.Set(prefix+"imdb_id", imdb)
+	case q.IDs.TMDB != 0:
+		v.Set(prefix+"tmdb_id", strconv.FormatInt(q.IDs.TMDB, 10))
+	default:
+		return nil
+	}
+	return v
+}
+
+func (c *Client) search(ctx context.Context, v url.Values, want []string, out *[]provider.SubtitleResult) error {
+	var resp searchResponse
+	if err := c.call(ctx, http.MethodGet, "/api/v1/subtitles", v, nil, c.accounts[0].APIKey, "", &resp); err != nil {
+		return classify(err)
+	}
+	for _, d := range resp.Data {
+		a := d.Attributes
+		// "pt-BR" and "zh-CN" are regional variants of ISO 639-1 codes.
+		language, _, _ := strings.Cut(strings.ToLower(a.Language), "-")
+		if len(a.Files) != 1 || !slices.Contains(want, language) {
+			continue
+		}
+		r := provider.SubtitleResult{
+			Provider:    Name,
+			ID:          strconv.FormatInt(a.Files[0].FileID, 10),
+			Language:    language,
+			ReleaseName: a.Release,
+			FileName:    a.Files[0].FileName,
+			FPS:         a.FPS,
+			Downloads:   a.DownloadCount,
+			HashMatch:   a.MoviehashMatch,
+		}
+		if i := slices.IndexFunc(*out, func(x provider.SubtitleResult) bool { return x.ID == r.ID }); i >= 0 {
+			(*out)[i].HashMatch = (*out)[i].HashMatch || r.HashMatch
+			continue
+		}
+		*out = append(*out, r)
+	}
+	return nil
+}
+
+// DownloadSubtitle implements provider.SubtitleProvider. It counts the
+// download against the account with the most quota left today (in
+// state.db, so the CLI and the server share the count) and moves on to the
+// next account when the server says one is used up or its login fails.
+// A counted download whose request then fails stays counted, which errs on
+// the side of not going over the limit.
+func (c *Client) DownloadSubtitle(ctx context.Context, r provider.SubtitleResult) (io.ReadCloser, error) {
+	fileID, err := strconv.ParseInt(r.ID, 10, 64)
+	if err != nil || fileID <= 0 {
+		return nil, fmt.Errorf("opensubtitles: %q is not a file id", r.ID)
+	}
+	tried := map[string]bool{}
+	for {
+		acct, err := c.reserve(ctx, tried)
+		if err != nil {
+			return nil, err
+		}
+		tried[acct.Username] = true
+		link, err := c.requestLink(ctx, acct, fileID)
+		if err == nil {
+			return c.fetch(ctx, link)
+		}
+		switch status(err) {
+		case http.StatusNotAcceptable: // the server says this account's quota is used up
+			c.markSpent(acct, fmt.Errorf("%w: %w", err, provider.ErrQuota))
+		case http.StatusUnauthorized, http.StatusForbidden: // bad password or API key
+			c.markSpent(acct, classify(err))
+		default:
+			return nil, classify(err)
+		}
+		c.log.Warn("opensubtitles account unusable, trying the next", "account", acct.Username, "err", err)
+	}
+}
+
+// reserve picks the usable account with the most quota left and counts one
+// download against it. Another process may take the last download first,
+// so a failed reservation moves on to the next account.
+func (c *Client) reserve(ctx context.Context, tried map[string]bool) (Account, error) {
+	used, err := c.usage.UsageToday(ctx)
+	if err != nil {
+		return Account{}, fmt.Errorf("opensubtitles: reading download counts: %w", err)
+	}
+	c.mu.Lock()
+	var candidates []Account
+	var reasons []error
+	for _, a := range c.accounts {
+		switch {
+		case c.spent[a.Username] != nil:
+			reasons = append(reasons, fmt.Errorf("%s: %w", a.Username, c.spent[a.Username]))
+		case tried[a.Username]:
+		case used[a.Username] >= a.DailyLimit:
+			reasons = append(reasons, fmt.Errorf("%s: %d of %d downloads used today: %w", a.Username, used[a.Username], a.DailyLimit, provider.ErrQuota))
+		default:
+			candidates = append(candidates, a)
+		}
+	}
+	c.mu.Unlock()
+	slices.SortStableFunc(candidates, func(a, b Account) int {
+		return cmp.Compare(b.DailyLimit-used[b.Username], a.DailyLimit-used[a.Username])
+	})
+	for _, a := range candidates {
+		ok, err := c.usage.ReserveDownload(ctx, a.Username, a.DailyLimit)
+		if err != nil {
+			return Account{}, fmt.Errorf("opensubtitles: counting a download: %w", err)
+		}
+		if ok {
+			return a, nil
+		}
+		reasons = append(reasons, fmt.Errorf("%s: daily limit of %d reached: %w", a.Username, a.DailyLimit, provider.ErrQuota))
+	}
+	return Account{}, &noAccountError{reasons: reasons}
+}
+
+// noAccountError means no account can download now. It is ErrQuota when
+// every account is out of quota, and ErrUnavailable when some failed for
+// another reason (such as a bad password).
+type noAccountError struct {
+	reasons []error
+}
+
+func (e *noAccountError) Error() string {
+	parts := make([]string, len(e.reasons))
+	for i, r := range e.reasons {
+		parts[i] = r.Error()
+	}
+	return "opensubtitles: no account can download: " + strings.Join(parts, "; ")
+}
+
+func (e *noAccountError) Is(target error) bool {
+	switch target {
+	case provider.ErrQuota:
+		return len(e.reasons) > 0 && !e.Is(provider.ErrUnavailable)
+	case provider.ErrUnavailable:
+		for _, r := range e.reasons {
+			if !errors.Is(r, provider.ErrQuota) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c *Client) markSpent(a Account, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.spent[a.Username] = err
+	delete(c.tokens, a.Username)
+}
+
+// requestLink asks for a download link. A rejected token is renewed once.
+func (c *Client) requestLink(ctx context.Context, a Account, fileID int64) (string, error) {
+	for attempt := 1; ; attempt++ {
+		token, err := c.token(ctx, a)
+		if err != nil {
+			return "", err
+		}
+		var resp struct {
+			Link      string `json:"link"`
+			Remaining int    `json:"remaining"`
+		}
+		err = c.call(ctx, http.MethodPost, "/api/v1/download", nil, map[string]int64{"file_id": fileID}, a.APIKey, token, &resp)
+		if status(err) == http.StatusUnauthorized && attempt == 1 {
+			c.mu.Lock()
+			delete(c.tokens, a.Username)
+			c.mu.Unlock()
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if resp.Link == "" {
+			return "", fmt.Errorf("opensubtitles: no download link for file %d: %w", fileID, provider.ErrUnavailable)
+		}
+		if resp.Remaining <= 0 {
+			// That was the account's last download for today, by the server's count.
+			c.markSpent(a, fmt.Errorf("the server says no downloads are left today: %w", provider.ErrQuota))
+		}
+		return resp.Link, nil
+	}
+}
+
+// token logs in once per account and keeps the token for the process.
+func (c *Client) token(ctx context.Context, a Account) (string, error) {
+	c.mu.Lock()
+	t := c.tokens[a.Username]
+	c.mu.Unlock()
+	if t != "" {
+		return t, nil
+	}
+	var resp struct {
+		Token string `json:"token"`
+	}
+	err := c.call(ctx, http.MethodPost, "/api/v1/login", nil,
+		map[string]string{"username": a.Username, "password": a.Password}, a.APIKey, "", &resp)
+	if err != nil {
+		return "", fmt.Errorf("logging in as %s: %w", a.Username, err)
+	}
+	if resp.Token == "" {
+		return "", fmt.Errorf("opensubtitles: logging in as %s: no token: %w", a.Username, provider.ErrUnavailable)
+	}
+	c.mu.Lock()
+	c.tokens[a.Username] = resp.Token
+	c.mu.Unlock()
+	return resp.Token, nil
+}
+
+// fetch downloads the subtitle file from the link the API gave.
+func (c *Client) fetch(ctx context.Context, link string) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("opensubtitles: fetching %s: %w: %w", link, err, provider.ErrUnavailable)
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, classify(fmt.Errorf("opensubtitles: fetching %s: %w", link, &apiError{status: resp.StatusCode, text: resp.Status}))
+	}
+	return resp.Body, nil
+}

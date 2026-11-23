@@ -1,0 +1,93 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Episodes are searched by the series' IMDb id plus season and episode. 6002 is in two parts (CD1/CD2).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "parent_imdb_id": "903747",
+      "season_number": "1",
+      "episode_number": "4"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 1,
+      "total_count": 2,
+      "per_page": 60,
+      "page": 1,
+      "data": [
+        {
+          "id": "6001",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "6001",
+            "language": "he",
+            "download_count": 3100,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "votes": 1,
+            "ratings": 6.0,
+            "from_trusted": false,
+            "moviehash_match": false,
+            "release": "Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND",
+            "feature_details": {
+              "feature_type": "Episode",
+              "year": 2008,
+              "title": "Cancer Man",
+              "parent_title": "Breaking Bad",
+              "season_number": 1,
+              "episode_number": 4,
+              "imdb_id": 1054726,
+              "parent_imdb_id": 903747
+            },
+            "files": [
+              {
+                "file_id": 201,
+                "cd_number": 1,
+                "file_name": "Breaking.Bad.S01E04.heb.srt"
+              }
+            ]
+          }
+        },
+        {
+          "id": "6002",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "6002",
+            "language": "en",
+            "download_count": 900,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "votes": 1,
+            "ratings": 6.0,
+            "from_trusted": false,
+            "moviehash_match": false,
+            "release": "Breaking.Bad.S01E04.DVDRip",
+            "feature_details": {
+              "feature_type": "Episode",
+              "year": 2008,
+              "title": "Cancer Man",
+              "parent_title": "Breaking Bad",
+              "season_number": 1,
+              "episode_number": 4,
+              "imdb_id": 1054726,
+              "parent_imdb_id": 903747
+            },
+            "files": [
+              {
+                "file_id": 202,
+                "cd_number": 1,
+                "file_name": "Breaking.Bad.S01E04.CD1.srt"
+              },
+              {
+                "file_id": 203,
+                "cd_number": 2,
+                "file_name": "Breaking.Bad.S01E04.CD1.srt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

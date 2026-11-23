@@ -53,6 +53,11 @@ func TestBadConfigFailsClearly(t *testing.T) {
 	}{
 		{"three-letter language", "languages: {subtitles: [heb]}\n", []string{`"heb" is not an ISO 639-1 language code (did you mean "he"?)`}},
 		{"typo in key", "languages: {subtitles: [he]}\nprot: 80\n", []string{`line 2: unknown key "prot"`}},
+		{"unknown provider", "languages: {subtitles: [he]}\nproviders: {metadata: [imdb-scraper, tmdb], subtitles: [tmdb]}\n", []string{
+			"2 problems",
+			`providers.metadata[0]: unknown provider "imdb-scraper" (this build has: opensubtitles, tmdb)`,
+			`providers.subtitles[0]: "tmdb" has no subtitles (it has: metadata, artwork, people)`,
+		}},
 		{"several problems", "languages: {subtitles: [he]}\nport: 0\nsubtitle_lang: en\n", []string{"2 problems", "port: 0 is out of range", `subtitle_lang: "en" must be one of`}},
 	}
 	for _, tt := range tests {
