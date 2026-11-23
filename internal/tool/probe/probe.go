@@ -326,7 +326,7 @@ func parse(data []byte) (*Result, error) {
 				Channels:      s.Channels,
 				ChannelLayout: s.ChannelLayout,
 				Language:      language(s.Tags),
-				Title:         tag(s.Tags, "title"),
+				Title:         title(s.Tags),
 				Default:       s.Disposition["default"] == 1,
 			})
 		case "subtitle":
@@ -336,7 +336,7 @@ func parse(data []byte) (*Result, error) {
 				Codec:       s.CodecName,
 				Text:        textSubtitle(s.CodecName),
 				Language:    language(s.Tags),
-				Title:       tag(s.Tags, "title"),
+				Title:       title(s.Tags),
 				Forced:      s.Disposition["forced"] == 1,
 			})
 		default:
@@ -523,6 +523,11 @@ func tag(tags map[string]string, key string) string {
 		}
 	}
 	return ""
+}
+
+// title is a stream's title: "title" in Matroska, "name" in MP4.
+func title(tags map[string]string) string {
+	return firstNonEmpty(tag(tags, "title"), tag(tags, "name"))
 }
 
 // language maps a stream's language tag (ISO 639-2 like "heb", or already

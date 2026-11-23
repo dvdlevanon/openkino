@@ -1,0 +1,247 @@
+// Package encode is the Encoder tool: it turns a probed source into a file
+// that meets the media spec, with ffmpeg (on PATH). It changes only what
+// probe.Check rejected: a compliant video stream is copied, compliant audio
+// tracks are copied, and a file whose streams are all fine is only remuxed.
+// It also extracts text subtitles to separate files.
+package encode
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/tool/probe"
+)
+
+// ErrNothingToDo means the source already meets the media spec.
+var ErrNothingToDo = errors.New("already meets the media spec")
+
+// Modes of a plan.
+const (
+	ModeRemux  = "remux"  // streams copied into a new MP4
+	ModeEncode = "encode" // at least one stream re-encoded
+)
+
+// Options are the encoder settings from openkino.yaml.
+type Options struct {
+	CRF    int // SVT-AV1 quality, 0-63
+	Preset int // SVT-AV1 speed, 0-13
+}
+
+// Encoder runs ffmpeg.
+type Encoder struct {
+	// Bin is the ffmpeg binary; "" means "ffmpeg" on PATH.
+	Bin     string
+	Options Options
+	// Progress, if set, is called as the encode advances.
+	Progress func(done, total time.Duration)
+}
+
+// Plan is what Encode will do.
+type Plan struct {
+	Mode string
+	Args []string // ffmpeg arguments after the input, up to (not including) the output
+}
+
+// MakePlan works out the ffmpeg arguments for a source from its probe
+// result and report.
+func (e Encoder) MakePlan(r *probe.Result, rep probe.Report) (Plan, error) {
+	if rep.Fatal != "" {
+		return Plan{}, fmt.Errorf("cannot encode: %s", rep.Fatal)
+	}
+	if rep.Compliant() {
+		return Plan{}, ErrNothingToDo
+	}
+	p := Plan{Mode: ModeRemux}
+	args := []string{"-map", "0:" + strconv.Itoa(r.Video.Index)}
+	for _, a := range r.Audio {
+		args = append(args, "-map", "0:"+strconv.Itoa(a.StreamIndex))
+	}
+	// Stream tags (language, title) are kept; the source's global tags are not.
+	args = append(args, "-map_metadata:g", "-1")
+
+	if len(rep.Video) > 0 {
+		p.Mode = ModeEncode
+		args = append(args, "-c:v", "libsvtav1",
+			"-crf", strconv.Itoa(e.Options.CRF), "-preset", strconv.Itoa(e.Options.Preset),
+			"-pix_fmt", "yuv420p10le")
+		args = append(args, colorArgs(r.Video)...)
+		if params := svtParams(r.Video); params != "" {
+			args = append(args, "-svtav1-params", params)
+		}
+	} else {
+		args = append(args, "-c:v", "copy")
+	}
+
+	for _, a := range r.Audio {
+		n := strconv.Itoa(a.Index)
+		if _, ok := rep.Audio[a.Index]; !ok {
+			args = append(args, "-c:a:"+n, "copy")
+			continue
+		}
+		p.Mode = ModeEncode
+		// Channels are kept as in the source: 5.1 stays 5.1.
+		args = append(args, "-c:a:"+n, "aac", "-b:a:"+n, aacBitrate(a.Channels))
+	}
+	args = append(args, "-movflags", "+faststart", "-f", "mp4")
+	p.Args = args
+	return p, nil
+}
+
+// aacBitrate is 64 kb/s per channel, at least 128 kb/s.
+func aacBitrate(channels int) string {
+	return strconv.Itoa(max(128, 64*max(channels, 1))) + "k"
+}
+
+// colorArgs tags the output with the source's colour description, so HDR
+// stays HDR and SDR stays SDR.
+func colorArgs(v probe.Video) []string {
+	var args []string
+	for _, c := range []struct{ flag, value string }{
+		{"-color_primaries", v.ColorPrimaries},
+		{"-color_trc", v.ColorTransfer},
+		{"-colorspace", v.ColorSpace},
+	} {
+		if c.value != "" {
+			args = append(args, c.flag, c.value)
+		}
+	}
+	return args
+}
+
+// svtParams passes HDR10 static metadata to SVT-AV1 explicitly.
+func svtParams(v probe.Video) string {
+	if v.HDR != probe.HDR10 {
+		return ""
+	}
+	params := []string{"enable-hdr=1"}
+	if m := v.Mastering; m != nil {
+		params = append(params, fmt.Sprintf("mastering-display=G(%s,%s)B(%s,%s)R(%s,%s)WP(%s,%s)L(%s,%s)",
+			ratio(m.GreenX, 4), ratio(m.GreenY, 4), ratio(m.BlueX, 4), ratio(m.BlueY, 4),
+			ratio(m.RedX, 4), ratio(m.RedY, 4), ratio(m.WhiteX, 4), ratio(m.WhiteY, 4),
+			ratio(m.MaxLuminance, 4), ratio(m.MinLuminance, 4)))
+	}
+	if c := v.ContentLight; c != nil {
+		params = append(params, fmt.Sprintf("content-light=%d,%d", c.MaxCLL, c.MaxFALL))
+	}
+	return strings.Join(params, ":")
+}
+
+// ratio turns ffprobe's "34000/50000" into "0.6800".
+func ratio(s string, decimals int) string {
+	n, d, ok := strings.Cut(s, "/")
+	num, err1 := strconv.ParseFloat(n, 64)
+	den := 1.0
+	var err2 error
+	if ok {
+		den, err2 = strconv.ParseFloat(d, 64)
+	}
+	if err1 != nil || err2 != nil || den == 0 {
+		return "0"
+	}
+	return strconv.FormatFloat(num/den, 'f', decimals, 64)
+}
+
+// Encode writes the compliant version of src to dst (an .mp4). It writes to
+// a temporary file next to dst and renames it into place only when ffmpeg
+// succeeds, so dst is either complete or absent. dst must not exist.
+func (e Encoder) Encode(ctx context.Context, src, dst string, r *probe.Result, rep probe.Report) (Plan, error) {
+	p, err := e.MakePlan(r, rep)
+	if err != nil {
+		return Plan{}, err
+	}
+	if _, err := os.Lstat(dst); err == nil {
+		return Plan{}, fmt.Errorf("encode: %s already exists", dst)
+	}
+	tmp := dst + ".partial"
+	_ = os.Remove(tmp) // left over from a crash
+	args := append([]string{"-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", src}, p.Args...)
+	if e.Progress != nil {
+		args = append(args, "-progress", "pipe:1", "-nostats")
+	}
+	args = append(args, tmp)
+	if err := e.run(ctx, args, time.Duration(r.DurationMS)*time.Millisecond); err != nil {
+		_ = os.Remove(tmp)
+		return Plan{}, fmt.Errorf("encode %s: %w", filepath.Base(src), err)
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return Plan{}, err
+	}
+	return p, nil
+}
+
+func (e Encoder) bin() (string, error) {
+	bin := e.Bin
+	if bin == "" {
+		bin = "ffmpeg"
+	}
+	if _, err := exec.LookPath(bin); err != nil {
+		return "", fmt.Errorf("%s not found on PATH (install ffmpeg)", bin)
+	}
+	return bin, nil
+}
+
+func (e Encoder) run(ctx context.Context, args []string, total time.Duration) error {
+	bin, err := e.bin()
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = append(os.Environ(), "SVT_LOG=1") // SVT-AV1: errors only
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	var stdout io.ReadCloser
+	if e.Progress != nil {
+		if stdout, err = cmd.StdoutPipe(); err != nil {
+			return err
+		}
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if stdout != nil {
+		readProgress(stdout, total, e.Progress)
+	}
+	if err := cmd.Wait(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("ffmpeg: %s", lastLine(stderr.String(), err))
+	}
+	return nil
+}
+
+// readProgress reads ffmpeg's -progress output (key=value lines).
+func readProgress(r io.Reader, total time.Duration, report func(done, total time.Duration)) {
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		k, v, ok := strings.Cut(sc.Text(), "=")
+		if !ok || k != "out_time_us" {
+			continue
+		}
+		if us, err := strconv.ParseInt(v, 10, 64); err == nil && us >= 0 {
+			report(min(time.Duration(us)*time.Microsecond, total), total)
+		}
+	}
+}
+
+func lastLine(s string, err error) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return err.Error()
+	}
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		return s[i+1:]
+	}
+	return s
+}

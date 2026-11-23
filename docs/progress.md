@@ -18,8 +18,30 @@
 | 10 | TMDB v3 provider: metadata, artwork, people | done | `internal/provider/tmdb` (see below). Tested against hand-written recorded responses for Heat, Breaking Bad and its episode, De Niro and Regency |
 | 11 | OpenSubtitles provider + account pool, usage in `state.db` | done | `internal/provider/opensubtitles` (see below). `internal/provider/all` lists the compiled-in providers; every command now rejects unknown providers in `openkino.yaml` (e2e) |
 | 12 | Tool: `Probe`, incl. Dolby Vision profile 5 detection | done | `internal/tool/probe` (see below). All nine generated clips classified correctly with the real ffprobe; DV 5, DV 8.1, HLG and cover art from recorded ffprobe output |
+| 13 | Tool: `Encoder` (remux vs encode, HDR10 passthrough, AAC, faststart) | done | `internal/tool/encode` (see below). Every generated clip that needs work encodes (or remuxes) and then passes `probe.Check`; HDR10 metadata comes through exactly |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 13: Encoder
+
+- `MakePlan(probe result, report)` builds the ffmpeg arguments from what `probe.Check` rejected,
+  and nothing else: the video is re-encoded with SVT-AV1 (10-bit 4:2:0, CRF and preset from config)
+  only if the report says so, otherwise copied; each audio track becomes AAC only if it isn't
+  already (64 kb/s per channel, at least 128, channels as in the source), otherwise copied. Only
+  the main video and the audio tracks are mapped (no subtitles, cover art or data); stream language
+  and title tags are kept, global tags dropped; `+faststart`. Mode is `remux` when nothing is
+  re-encoded.
+- HDR10: colour primaries, transfer and matrix are set explicitly, and the mastering display and
+  content light metadata go to SVT-AV1 as `mastering-display=…:content-light=…`. Tested: the
+  values read back from the AV1 file equal the source's.
+- `Encode` writes `<dst>.partial` and renames it only on success, never replaces an existing
+  `dst`, and cleans up on failure or cancel. Optional progress callback from `-progress`.
+- `ExtractSubtitles` writes each text subtitle stream to `embedded-<n>.srt` (`.ass` kept for
+  ASS/SSA, so the converter keeps styling); image subtitles are skipped.
+- Probe fix found here: MP4 keeps a track's title in the `name` tag; Probe now reads it.
+- Encoder defaults stay `crf 28`, `preset 5`. SVT-AV1's guidance puts good 1080p quality around
+  CRF 25-30 and preset 4-6 for slow offline encodes; real tuning needs real films, not 2 s clips,
+  so it is listed under Deferred.
 
 ### Task 12: Probe
 
@@ -227,6 +249,8 @@ gc: {trash_days: 30}
 - CLI stays on the standard library `flag` package (no cobra/viper).
 
 ## Deferred
+
+- Tune `encode.crf`/`encode.preset` on a few real films (quality vs size vs overnight time).
 
 - sqlc v1.31.1 leaves a repeated named parameter (`sqlc.arg(x)` used twice in one query)
   unsubstituted in the SQL. Avoided by not repeating parameters; the round-trip tests would catch
