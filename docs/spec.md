@@ -304,7 +304,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Person | Bio, photo, their titles in the library, filter by role |
 | Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
 | Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
-| Encode queue | Titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh` |
+| Encode queue | Titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. Reached from a footer link, not the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar |
 
 **Behaviour**

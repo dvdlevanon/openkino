@@ -13,7 +13,6 @@
     { label: 'Series', href: links.browse({ kind: 'series' }), on: () => router.path === '/browse' && router.query.get('kind') === 'series' },
     { label: 'Browse', href: links.browse(), on: () => router.path === '/browse' && !router.query.get('kind') },
     { label: 'History', href: links.history(), on: () => router.path === '/history' },
-    { label: 'Queue', href: links.queue(), on: () => router.path === '/queue' },
   ];
 
   // Results follow the typing; the search page replaces itself as it goes.

@@ -82,7 +82,7 @@ func TestUIEncodeQueue(t *testing.T) {
 
 	b := s.browser(desktop)
 	b.as("Guest")
-	b.clickText("Queue")
+	b.clickText("Encode queue")
 	b.wait(`location.pathname === "/queue"`)
 	b.see("Encode queue")
 	b.see("2 waiting")

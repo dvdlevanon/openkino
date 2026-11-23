@@ -93,7 +93,7 @@
   percent and time left) and `PUT /api/encode-queue` (`{"video_ids": [...]}`, the full new order).
   The server reads the queue from the library's `meta.json` files, through the ingest code, so it
   is right even before `build`.
-- A "Queue" page (header link; not on the phone's tab bar, which has five places) with "Top", "↑"
+- A "Queue" page (a muted footer link on every page, phones included; not in the main navigation) with "Top", "↑"
   and "↓" per video, and on movie and series pages a note that the video waits for its encode,
   with "Encode next" (all of a series' waiting episodes go first, in their order). Ordering logic
   in `web/src/lib/queue.js`, tested with `node --test`.
