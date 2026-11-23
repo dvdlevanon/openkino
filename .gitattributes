@@ -1,2 +1,3 @@
 testdata/subs/** -text -diff
 testdata/media/** binary
+internal/meta/testdata/** -text

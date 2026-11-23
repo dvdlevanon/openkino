@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "person",
+  "id": "nm0000134",
+  "ids": {
+    "imdb": "nm0000134",
+    "tmdb": 380
+  },
+  "name": "Robert De Niro",
+  "also_known_as": [
+    "רוברט דה נירו"
+  ],
+  "bio": {
+    "en": "Robert Anthony De Niro is an American actor."
+  },
+  "photo": "photo.jpg"
+}

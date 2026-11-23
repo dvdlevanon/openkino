@@ -13,8 +13,32 @@
 | 5 | `catalog.db` schema, migrations, `CatalogStore` (sqlc) | done | All spec tables plus `videos` and `search_docs` (see Spec questions). `internal/store/sqlitedb`: open (FKs, WAL, busy timeout, immediate tx, retry on busy at creation) + embedded migration runner on `user_version` (one tx, refuses newer schemas). `catalog.Store` interface with aggregate writes (`PutTitle` replaces a title atomically) and reads; SQLite impl over sqlc code. Read-only open refuses stale/newer schemas. `openkino init` now creates/migrates `db/catalog.db`. `make gen` / `make gen-check` (`sqlc diff`, part of `check`) |
 | 6 | `state.db` schema, migrations, `StateStore` | done | All seven spec tables; `state.Store` split into small interfaces (`Profiles`, `Watching`, `Subtitles`, `AccountUsage`) that consumers can depend on alone. Guest profile seeded (`keep_history = 0`). Injectable clock. `ReserveDownload` is check-and-increment in one `BEGIN IMMEDIATE` tx (tested racing 4 connections). Round trip + restart persistence tested. `openkino init` creates/migrates `db/state.db` |
 | 7 | `BlobStore` interface + local filesystem implementation | done | `blob.Store` = `Reader` (Open/Stat, seekable for `http.ServeContent`) + `Mover` (never replaces; across filesystems: copy to a partial name, fsync, verify size, rename, then remove the source) + `Trasher` (`trash/<UTC date>/<rel path>`, suffix on collision, symlinks trashed as links; `Purge` deletes only dated trash dirs). Root-relative paths only. Tested: HTTP ranges, forced and real (`/dev/shm`) cross-device moves, failed copy keeps the source, symlinked library dir on another disk, purge cut-off |
+| 8 | `meta.json` schema: read, write, validate | done | `internal/meta` (see below) and `internal/ids` (id shapes: `tt…`, `nm…`, `ok-<hex>`, `tmdb-<n>`, episode ids). Golden v1 files pin the format |
 
-**Phase 0 complete: waiting for review.**
+**Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 8: `meta.json`
+
+- One format with five kinds, each file starting with `"schema": 1` and `"kind"`: `movie`, `series`
+  (no episode list; each episode folder has its own file), `episode`, `person`, `company`.
+- **Versions:** a file with a newer `schema` is refused with "upgrade openkino" (`ErrTooNew`), never
+  half-read; a missing or non-integer schema is an error. Unknown fields are errors, so a typo
+  never silently drops data. `internal/meta/testdata/v1/*.json` are golden files: they must load and
+  re-encode byte for byte forever, so a format change needs a new version and an upgrade path.
+- **Writing:** `Marshal` always gives the same bytes for the same document (fixed field order, sorted
+  language keys, two-space indent, no HTML escaping). `Save` is atomic (temp file, fsync, rename,
+  fsync dir) and leaves the file untouched when nothing changed, so a rerun changes nothing.
+- **Validation:** `Validate` checks the shape of whatever is present and reports every problem with
+  its path (`video.subtitles[1].language: "iw" is not an ISO 639-1 language code`). `Complete`
+  also checks what a library folder needs (slug, a title, `added_at`, video with source hash and
+  probe), for `place` and `check`. Derived checks (slug ends in the id, subtitle file name, episode
+  id) are skipped when their inputs are already wrong, so one mistake gives one message.
+- **Shape choices** (see Spec questions): translated text lives in `text: {<lang>: {title, overview,
+  tagline}}`, and `PickText(texts, metadata_langs)` picks per field with fallback; other providers'
+  ids in `ids: {imdb, tmdb}` (`ids.imdb` on an `ok-` item is the later-found mapping); the source
+  file's hash is the OpenSubtitles hash (`video.source.oshash`); subtitle files are named
+  `subs/<lang>.<source>-<source id>.vtt`; the scorer's inputs (release name, fps, downloads, hash
+  match) and its output (score, reason) are kept per candidate.
 
 ### Task 4: test harness
 
@@ -89,32 +113,29 @@ gc: {trash_days: 30}
 
 ## Spec questions
 
-- **`openkino config` (added in task 2, not in the spec's subcommand table):** validates
-  `openkino.yaml` and prints the effective settings (secrets masked; `--json`). It gives the e2e
-  suite something to run for task 2, and lets `ingest.sh` fail early on a bad config. Keep it?
-- **Catalog schema additions (task 5).** Two tables beyond the spec's list:
-  - `videos`: one row per playable file (a movie, or an episode), id = the movie's/episode's id.
-    `audio_tracks` and `subtitles` are "per video" and need one table to reference; it also holds
-    duration, resolution, HDR and size for the UI and the duplicate prompt.
-  - `search_docs`: the content table behind the FTS5 `search` index (kept in sync by triggers), so
-    a title/person can be replaced by id without scanning the index.
-  Since `catalog.db` is rebuildable, changing either later is cheap. OK?
-- **state.db design choices (task 6)**, please confirm:
-  - `subtitle_choice` is keyed by (video or series id, **language**) with a `confirmed` flag:
-    `subs pick` *suggests* (never overwrites a person's choice); the UI *confirms*. `gc` can use
-    `confirmed` for "once a title has a confirmed choice".
-  - Sync map = one row per anchor (`at`, `offset`, `hold`/`slide`); a save replaces the whole map.
-  - Subtitle style: size as percent (50-300, default 100), colour, outline width in px (0-10,
-    default 2), font (default `sans-serif`).
-  - A `Guest` profile is seeded by the migration; enforcing "guest keeps no history" is left to
-    the API (task 26), the store just stores.
-  - Account usage is keyed by OpenSubtitles username and UTC day.
-- **Catalog swap with WAL (for task 23 `build`).** Both databases use WAL. Renaming a new
-  `catalog.db` over an open one while an old `-wal` file exists is a known corruption risk, so
-  `build` must checkpoint and use `journal_mode=DELETE` on the temp file before the rename, and the
-  server must reopen on swap. Flagging now so the build design accounts for it.
-- **Encoder defaults** (`crf 28`, `preset 5`) are my guess for good-quality overnight encodes;
-  tune them when task 13 lands.
+- **`meta.json` shape (task 8)**, please confirm:
+  - Metadata in several languages: each title keeps `text` per configured metadata language.
+    `catalog.db` has one title/overview column, so `build` stores the text picked by
+    `languages.metadata` order, and puts the other languages' titles into the search index (so a
+    Hebrew title finds the movie even when English is first).
+  - The file hash kept in `meta.json` (and used for `ok-<hash>`) is the 64-bit OpenSubtitles hash:
+    cheap on huge files, and what subtitle hash matching needs anyway.
+  - Subtitle file names are `subs/<lang>.<source>-<source id>.vtt` (e.g. `he.opensubtitles-101.vtt`,
+    `en.embedded-2.vtt`), so ids from different sources cannot collide.
+
+### Accepted at the Phase 0 review (2026-11-23)
+
+- `openkino config` stays: validates `openkino.yaml` and prints the effective settings (secrets
+  masked; `--json`).
+- Catalog tables beyond the spec: `videos` (one row per playable file; audio tracks and subtitles
+  hang off it) and `search_docs` (content table behind the FTS5 `search` index).
+- state.db: `subtitle_choice` keyed by (video or series id, language) with a `confirmed` flag
+  (`subs pick` suggests, the UI confirms); one row per sync anchor; style size in percent (50-300),
+  outline in px (0-10); `Guest` seeded by the migration; account usage keyed by username + UTC day.
+- Encoder defaults `crf 28`, `preset 5`, to be tuned in task 13.
+- `build` (task 23) must checkpoint and switch the temp catalog to `journal_mode=DELETE` before
+  renaming it over the live one; the server reopens on swap.
+- CLI stays on the standard library `flag` package (no cobra/viper).
 
 ## Deferred
 

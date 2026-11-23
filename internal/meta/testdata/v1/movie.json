@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "kind": "movie",
+  "id": "tt0113277",
+  "ids": {
+    "imdb": "tt0113277",
+    "tmdb": 949
+  },
+  "slug": "heat-1995-tt0113277",
+  "original_title": "Heat",
+  "original_language": "en",
+  "year": 1995,
+  "runtime_min": 170,
+  "text": {
+    "en": {
+      "title": "Heat",
+      "overview": "Obsessive master thief Neil McCauley leads a crew & a heist.",
+      "tagline": "A Los Angeles crime saga"
+    },
+    "he": {
+      "title": "היט"
+    }
+  },
+  "genres": [
+    {
+      "id": "crime",
+      "name": "Crime"
+    },
+    {
+      "id": "drama",
+      "name": "Drama"
+    }
+  ],
+  "credits": [
+    {
+      "person": "nm0000199",
+      "name": "Al Pacino",
+      "role": "actor",
+      "character": "Lt. Vincent Hanna",
+      "order": 0
+    },
+    {
+      "person": "nm0000134",
+      "name": "Robert De Niro",
+      "role": "actor",
+      "character": "Neil McCauley",
+      "order": 1
+    },
+    {
+      "person": "nm0000520",
+      "name": "Michael Mann",
+      "role": "director",
+      "order": 0
+    },
+    {
+      "person": "nm0000520",
+      "name": "Michael Mann",
+      "role": "writer",
+      "order": 0
+    }
+  ],
+  "companies": [
+    {
+      "id": "tmdb-508",
+      "name": "Regency Enterprises"
+    }
+  ],
+  "poster": "poster.jpg",
+  "backdrop": "backdrop.jpg",
+  "added_at": "2026-11-22T21:30:00Z",
+  "video": {
+    "file": "video.mp4",
+    "source": {
+      "file_name": "Heat.1995.1080p.BluRay.x264-GROUP.mkv",
+      "release_name": "Heat.1995.1080p.BluRay.x264-GROUP",
+      "size_bytes": 12884901888,
+      "oshash": "8e245d9679d31e12"
+    },
+    "probe": {
+      "container": "mp4",
+      "duration_ms": 10237000,
+      "size_bytes": 6442450944,
+      "video": {
+        "codec": "av1",
+        "width": 1920,
+        "height": 800,
+        "bit_depth": 10,
+        "hdr": "sdr",
+        "fps": 23.976
+      },
+      "audio": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "en",
+          "label": "English 5.1",
+          "channels": 6
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "he",
+          "channels": 2
+        }
+      ]
+    },
+    "subtitles": [
+      {
+        "file": "subs/he.opensubtitles-101.vtt",
+        "language": "he",
+        "source": "opensubtitles",
+        "source_id": "101",
+        "release_name": "Heat.1995.1080p.BluRay.x264-GROUP",
+        "fps": 23.976,
+        "downloads": 5120,
+        "hash_match": true,
+        "score": 1,
+        "reason": "file hash match"
+      },
+      {
+        "file": "subs/en.embedded-2.vtt",
+        "language": "en",
+        "source": "embedded",
+        "source_id": "2",
+        "score": 0.8,
+        "reason": "from the source file"
+      }
+    ]
+  }
+}

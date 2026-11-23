@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "kind": "movie",
+  "id": "ok-8e245d9679d31e12",
+  "ids": {
+    "imdb": "tt0113277"
+  },
+  "slug": "home-video-ok-8e245d9679d31e12",
+  "text": {
+    "he": {
+      "title": "סרט ביתי"
+    }
+  }
+}

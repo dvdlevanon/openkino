@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "kind": "series",
+  "id": "tt0903747",
+  "ids": {
+    "tmdb": 1396
+  },
+  "slug": "breaking-bad-2008-tt0903747",
+  "year": 2008,
+  "text": {
+    "en": {
+      "title": "Breaking Bad"
+    }
+  },
+  "genres": [
+    {
+      "id": "drama",
+      "name": "Drama"
+    }
+  ],
+  "poster": "poster.jpg",
+  "added_at": "2026-11-22T21:30:00Z"
+}

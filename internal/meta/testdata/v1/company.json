@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "kind": "company",
+  "id": "tmdb-508",
+  "ids": {
+    "tmdb": 508
+  },
+  "name": "Regency Enterprises",
+  "logo": "logo.png"
+}

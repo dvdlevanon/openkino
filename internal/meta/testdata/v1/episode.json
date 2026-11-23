@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "episode",
+  "id": "tt0903747-s01e04",
+  "series_id": "tt0903747",
+  "season": 1,
+  "number": 4,
+  "ids": {
+    "imdb": "tt1054726",
+    "tmdb": 62088
+  },
+  "text": {
+    "en": {
+      "title": "Cancer Man",
+      "overview": "Walt tells the rest of his family."
+    }
+  },
+  "runtime_min": 48,
+  "still": "still.jpg",
+  "added_at": "2026-11-22T21:30:00Z",
+  "video": {
+    "file": "video.mp4",
+    "source": {
+      "file_name": "Heat.1995.1080p.BluRay.x264-GROUP.mkv",
+      "release_name": "Heat.1995.1080p.BluRay.x264-GROUP",
+      "size_bytes": 12884901888,
+      "oshash": "8e245d9679d31e12"
+    },
+    "probe": {
+      "container": "mp4",
+      "duration_ms": 10237000,
+      "size_bytes": 6442450944,
+      "video": {
+        "codec": "av1",
+        "width": 1920,
+        "height": 800,
+        "bit_depth": 10,
+        "hdr": "sdr",
+        "fps": 23.976
+      },
+      "audio": [
+        {
+          "index": 0,
+          "codec": "aac",
+          "language": "en",
+          "label": "English 5.1",
+          "channels": 6
+        },
+        {
+          "index": 1,
+          "codec": "aac",
+          "language": "he",
+          "channels": 2
+        }
+      ]
+    }
+  }
+}

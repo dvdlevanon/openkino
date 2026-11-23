@@ -370,6 +370,7 @@ None right now.
 | 2026-11-22 | IMDb ids as primary ids: titles `tt…`, episodes `tt…-s01e04`, people `nm…`. `ok-<hash>` fallback never changes; a later IMDb id is a mapping |
 | 2026-11-22 | Every video folder has a self-contained `meta.json` (incl. source hash, release name, subtitle candidates) |
 | 2026-11-22 | `state.db` holds all user state (choices, sync, style, progress, account usage); no `subs.json` |
+| 2026-11-23 | Phase 0 review: keep `openkino config`; extra catalog tables `videos` and `search_docs`; subtitle choice per video (or series) and language with a confirmed flag; CLI on the standard library, no cobra/viper |
 | 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |
 | 2026-11-22 | Brains: every judgment is an interface returning decision, confidence and reason |
 | 2026-11-22 | SQLite only, no ORM, sqlc; storage behind interfaces |
