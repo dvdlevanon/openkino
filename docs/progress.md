@@ -23,8 +23,20 @@
 | 15 | Tools: `Hasher`, `ImageResizer` (JPEG), `DiskSpace` | done | `internal/tool/hasher`, `imgresize`, `diskspace` (see below). Hashes match an independent implementation; resized sizes and `df` figures checked |
 | 16 | Brain: `NameParser` (movies, series conventions, hints) | done | `internal/brain/nameparse` (see below). Table tests over 50 real-world names: release names, folder layouts, multi-episode files, hints, .nfo |
 | 17 | Brain: `Matcher` | done | `internal/brain/match` (see below). Ambiguous cases (same title without a year, remakes, a wrong year) stay at confidence ≤ 0.5 with a reason naming both candidates |
+| 18 | Brain: `LanguageDetector` | done | `internal/brain/langdetect` (see below). The untagged Hebrew fixture and the windows-1255 one (decoded with only the configured languages) come out Hebrew; English fixtures English; 20 languages in the table |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 18: LanguageDetector
+
+- `Detector` interface, `Rules` first. `Detect(text)` → ISO 639-1 code, confidence, reason.
+- Scripts used mainly by one language decide it (Hebrew, Greek, Thai, Korean, Georgian, Armenian,
+  Devanagari → Hindi; kana → Japanese; Han alone → Chinese). Arabic script: Urdu or Persian by the
+  letters only they use, else Arabic. Cyrillic: Ukrainian (і ї є ґ), Serbian (ђ ј љ њ ћ џ),
+  Bulgarian (ъ without ы/э), else Russian.
+- Latin script: counts each language's ~25 most common short words (17 languages); the margin over
+  the runner-up and the amount of text set the confidence. Danish and Norwegian can tie (unsure).
+- Fewer than 20 letters caps the confidence at 0.5. Tags and timings in the text are just noise.
 
 ### Task 17: Matcher
 
