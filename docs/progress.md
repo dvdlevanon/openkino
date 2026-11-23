@@ -35,6 +35,7 @@
 | 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests || 28 | UI: Svelte shell, API client, profile picker | done | `web/` (see below). Smoke test in a real Chromium: pick a profile, stay on it across a reload and a deep link, add one and switch to it; the server serves the embedded UI with a client-side-routing fallback |
 | 29 | UI: home, movie, series pages | done | See below. Smoke tests: home as a new and a returning profile (resume card, rows with reasons, genres, "Surprise me", a card opening a title without reloading the app), the movie page (facts, credits, companies, up next, audio and subtitle choice, mark watched) and the series page (play next, seasons, episodes, series-wide subtitles, mark an episode watched) |
 | 30 | UI: person, browse, search | done | See below. Smoke tests: a person (bio, photo, roles, role filter), a company, a missing company, search from the header (people, titles, nothing found), browse by type, genre, decade, person (found by name), status, subtitle language and sort, the header's Series link, and history (and the guest's lack of it) |
+| 31 | UI: player: subtitle renderer, sync panel, style | done | See below. End to end in Chromium: Hebrew drawn right to left by openkino, a +1 s nudge adds an anchor that the server saves and that moves the cues, a fine nudge moves the same anchor, "save into the file" rewrites the `.vtt` with the shifted times and clears the map, the style is saved for the profile and resizes the text, another language, a live "find more", and the position saved on leaving and resumed on return |
 
 **Phases 0-3 complete, reviewed 2026-11-23.** Phase 4 (web UI, tasks 28-32) in progress.
 
@@ -102,6 +103,31 @@
   spec's API table; to confirm at the phase review.
 - The e2e browser harness fails a test on any console error; a test that expects one (a 404 page
   makes the browser log the failed request) says so with `allowError`.
+
+### Task 31: the player
+
+- `/watch/{videoId}` (`?t=` seconds to start elsewhere; otherwise it resumes where the profile
+  left off, unless that is in the last 10 s). Native `<video>` with our own controls: ±10 s,
+  timeline, play/pause, full screen, keys (space/k, arrows, f, Esc), controls hide after 3 s of
+  no mouse movement while playing. At the end of an episode it offers the next one.
+- **Subtitles are drawn by openkino** (`SubtitleOverlay`), never by the browser's track renderer:
+  the `.vtt` is fetched and parsed (`src/lib/vtt.js`: italic, bold and underline kept, other tags
+  dropped, entities decoded), the sync map applied (`src/lib/syncmap.js`, a port of
+  `internal/syncmap` tested with the same cases), and the cues showing are found on every frame.
+  Right-to-left languages get `dir="rtl"`; the text is raised while the controls show.
+- **Sync**: −1 s, −0.1 s, +0.1 s, +1 s at the current point. The point is turned into subtitle
+  time (the map's anchors are in the subtitle's own timeline); an anchor within 10 s there is
+  moved, else a new one is added, holding (so what was already in sync before it stays so). Each
+  anchor between two others can be switched between "holds" and "slides", or removed; Reset
+  clears them. The map is saved 0.6 s after the last change (and on leaving), for everyone.
+  "Save into the file" is export.
+- Panel also has: every candidate with its source and score, Off, "find more" for the language
+  (its live or queued message shown), audio tracks (the choice is saved; the browser switches
+  only where it supports `audioTracks`; Chrome plays the first track), and the profile's style:
+  size 50-300 %, outline 0-10 px, four colours, three font families, saved 0.4 s after a change.
+- Progress is saved every 5 s while playing, on pause, at the end and on leaving (`keepalive`).
+- Fixed on the way: `/media/...` and `/img/...` paths that match no route (e.g. an empty file
+  name) returned the UI's `index.html`; they are now 404.
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

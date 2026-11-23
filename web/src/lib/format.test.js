@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runtime, clock, percent, left, status, meta, srcset, src, tint, initials } from './format.js';
+import { runtime, clock, clockTenths, percent, left, status, meta, srcset, src, tint, initials } from './format.js';
 
 test('runtime and clock', () => {
   assert.equal(runtime(170), '2h 50m');
@@ -10,6 +10,8 @@ test('runtime and clock', () => {
   assert.equal(clock(6312000), '1:45:12');
   assert.equal(clock(247900), '4:07');
   assert.equal(clock(-5), '0:00');
+  assert.equal(clockTenths(500), '0:00.5');
+  assert.equal(clockTenths(6312999), '1:45:12.9');
 });
 
 test('progress', () => {

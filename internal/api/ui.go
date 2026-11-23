@@ -31,6 +31,13 @@ func uiHandler(ui fs.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		// Media, pictures and the API are never the app's pages.
+		for _, prefix := range []string{"api/", "media/", "img/"} {
+			if strings.HasPrefix(name+"/", prefix) {
+				http.NotFound(w, r)
+				return
+			}
+		}
 		if name != "" && name != "index.html" {
 			if data, err := fs.ReadFile(ui, name); err == nil {
 				if strings.HasPrefix(name, "assets/") {

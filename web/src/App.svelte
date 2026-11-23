@@ -8,6 +8,7 @@
   import Browse from './pages/Browse.svelte';
   import Search from './pages/Search.svelte';
   import History from './pages/History.svelte';
+  import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
@@ -21,6 +22,7 @@
     ['/browse', Browse],
     ['/search', Search],
     ['/history', History],
+    ['/watch/:videoId', Watch],
   ];
 
   const page = $derived.by(() => {

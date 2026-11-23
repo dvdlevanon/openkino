@@ -1,0 +1,26 @@
+// A profile's subtitle style as CSS. Pure, tested with `node --test`.
+
+// The base size is 5% of the player's height; size_percent scales it.
+export function fontSize(style) {
+  return `calc(5vh * ${(style.size_percent || 100) / 100})`;
+}
+
+// shadow draws an outline of px pixels around the text, in eight
+// directions plus a soft shadow, so it works in every browser.
+export function shadow(px) {
+  if (!px) return '0 1px 3px rgba(0, 0, 0, 0.8)';
+  const out = [];
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    out.push(`${x * px}px ${y * px}px 0 #000`);
+  }
+  out.push(`0 0 ${px + 2}px rgba(0, 0, 0, 0.8)`);
+  return out.join(', ');
+}
+
+export const fonts = [
+  { value: 'sans-serif', label: 'Sans' },
+  { value: 'serif', label: 'Serif' },
+  { value: 'monospace', label: 'Monospace' },
+];
+
+export const colors = ['#ffffff', '#ffe14d', '#a8e6ff', '#b4f0b4'];

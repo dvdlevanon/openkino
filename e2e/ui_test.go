@@ -25,7 +25,7 @@ func TestUIServed(t *testing.T) {
 		!strings.Contains(resp.Header.Get("Cache-Control"), "immutable") || len(js) == 0 {
 		t.Errorf("asset: %d %v", resp.StatusCode, resp.Header)
 	}
-	for _, p := range []string{"/assets/nope.js", "/nope.png"} {
+	for _, p := range []string{"/assets/nope.js", "/nope.png", "/media/tt0113277/subs/", "/media", "/img/title/tt0113277/"} {
 		if resp, _ := fetch(t, s.URL+p, nil); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("GET %s: %d", p, resp.StatusCode)
 		}

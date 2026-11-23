@@ -18,6 +18,11 @@ export function clock(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+// clockTenths is milliseconds as "1:45:12.3".
+export function clockTenths(ms) {
+  return clock(ms) + '.' + Math.floor((Math.max(0, ms || 0) % 1000) / 100);
+}
+
 // percent is how far into a video a progress is, 0-100.
 export function percent(p) {
   if (!p) return 0;

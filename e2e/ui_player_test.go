@@ -1,0 +1,151 @@
+package e2e
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// seekTo pauses the player's video and moves it to sec seconds.
+func (b *browser) seekTo(sec float64) {
+	b.t.Helper()
+	b.wait(`(() => { const v = document.querySelector('video'); return !!v && v.readyState >= 1 })()`)
+	b.eval(fmt.Sprintf(`new Promise(r => { const v = document.querySelector('video'); v.pause();
+		v.addEventListener('seeked', () => r(true), { once: true }); v.currentTime = %g; })`, sec))
+}
+
+// cue waits until the subtitle shown contains text ("" for none).
+func (b *browser) cue(text string) {
+	b.t.Helper()
+	if text == "" {
+		b.wait(`!document.querySelector('.cue')`)
+		return
+	}
+	b.wait(`[...document.querySelectorAll('.cue')].some(c => c.textContent.includes(` + jsString(text) + `))`)
+}
+
+type playerSub struct {
+	File     string `json:"file"`
+	Language string `json:"language"`
+	Sync     []struct {
+		AtMS     int64  `json:"at_ms"`
+		OffsetMS int64  `json:"offset_ms"`
+		Mode     string `json:"mode"`
+	} `json:"sync"`
+}
+
+type playerVideo struct {
+	Subtitles []playerSub `json:"subtitles"`
+	Progress  *struct {
+		PositionMS int64 `json:"position_ms"`
+	} `json:"progress"`
+}
+
+// until polls the server until ok, or fails the test.
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 100 {
+		if ok() {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func TestUIPlayer(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	he := func() playerSub {
+		var v playerVideo
+		s.get("/api/videos/tt0113277", dana, http.StatusOK, &v)
+		for _, sub := range v.Subtitles {
+			if sub.Language == "he" {
+				return sub
+			}
+		}
+		t.Fatal("no Hebrew subtitle")
+		return playerSub{}
+	}
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.open("/title/tt0113277")
+	b.click(`a.play`)
+	b.wait(`location.pathname === "/watch/tt0113277"`)
+	b.see("Heat")
+
+	// Drawn by openkino, right to left.
+	b.seekTo(0.5)
+	b.cue("אל תיקשר לשום דבר")
+	b.wait(`document.querySelector('.cue').dir === "rtl" && document.querySelector('.cue').lang === "he"`)
+
+	// Too early by a second: nudge +1s here. An anchor at this point holds +1s.
+	b.clickText("Audio & subtitles")
+	b.see("Sync")
+	b.click(`button[aria-label="Subtitles 1 second later"]`)
+	b.cue("") // at 0.5 s nothing shows now
+	b.wait(`document.querySelector('[aria-label="Offset here"]').textContent === "+1.0s"`)
+	b.wait(`document.querySelectorAll('[aria-label="Sync anchors"] li').length === 1`)
+	until(t, "the sync map saved", func() bool { return len(he().Sync) == 1 })
+	if a := he().Sync[0]; a.AtMS != 500 || a.OffsetMS != 1000 || a.Mode != "hold" {
+		t.Errorf("anchor %+v", a)
+	}
+	b.seekTo(1.5) // the first cue now runs 1.2-1.9 s
+	b.cue("אל תיקשר לשום דבר")
+
+	// A fine nudge near the anchor moves it rather than adding one.
+	b.click(`button[aria-label="Subtitles 0.1 seconds earlier"]`)
+	b.wait(`document.querySelector('[aria-label="Offset here"]').textContent === "+0.9s"`)
+	until(t, "the nudge saved", func() bool { sync := he().Sync; return len(sync) == 1 && sync[0].OffsetMS == 900 })
+
+	// Export: the times go into the file and the map is cleared.
+	b.clickText("Save into the file")
+	b.wait(`document.querySelectorAll('[aria-label="Sync anchors"] li').length === 0`)
+	if sync := he().Sync; len(sync) != 0 {
+		t.Errorf("sync after export: %+v", sync)
+	}
+	_, vtt := fetch(t, s.URL+"/media/tt0113277/subs/he.opensubtitles-102.vtt", nil)
+	if !strings.Contains(string(vtt), "00:00:01.100 --> 00:00:01.800") {
+		t.Errorf("exported file:\n%s", vtt)
+	}
+	b.seekTo(1.5)
+	b.cue("אל תיקשר לשום דבר") // from the rewritten file
+
+	// Style, saved for the profile.
+	b.eval(`(() => { const r = document.querySelector('input[name=size]'); r.value = 150;
+		r.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+	b.wait(`Math.abs(parseFloat(getComputedStyle(document.querySelector('.cue')).fontSize) - innerHeight * 0.075) < 1`) // 150% of 5vh
+	until(t, "the style saved", func() bool {
+		var ps []profileJSON
+		s.get("/api/profiles", 0, http.StatusOK, &ps)
+		for _, p := range ps {
+			if p.ID == dana {
+				return p.Style.SizePercent == 150
+			}
+		}
+		return false
+	})
+
+	// Another language.
+	b.clickText("English")
+	b.cue("I'm going to the coast.")
+	b.wait(`document.querySelector('.cue').dir !== "rtl"`)
+
+	// Find more, live against the fake OpenSubtitles.
+	b.clickText("Find more English subtitles")
+	b.wait(`(document.querySelector('.find .msg')?.textContent || "").length > 0`)
+
+	// Leaving saves the position; coming back resumes there.
+	b.seekTo(1.0)
+	b.click(`a[aria-label="Back"]`)
+	b.wait(`location.pathname === "/title/tt0113277"`)
+	until(t, "the progress saved", func() bool {
+		var v playerVideo
+		s.get("/api/videos/tt0113277", dana, http.StatusOK, &v)
+		return v.Progress != nil && v.Progress.PositionMS >= 900
+	})
+	b.open("/watch/tt0113277")
+	b.wait(`(() => { const v = document.querySelector('video'); return !!v && v.readyState >= 1 && v.currentTime >= 0.9 })()`)
+}
