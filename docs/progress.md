@@ -152,6 +152,10 @@
 - Step commands (so `ingest.sh` too) draw the progress live on a terminal, or print a line every
   10% when the output is not one; `ingest.sh` says "job 2 of 5" and when each job started.
 
+- Player volume (missing until now): a mute button and a slider, ↑/↓ and m on the keyboard,
+  remembered per profile in the browser. Phones keep only the mute button (their own buttons set
+  the volume).
+
 ### Phase 4 review (2026-11-23)
 
 - Keep `GET /api/languages`.

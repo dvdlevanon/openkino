@@ -137,6 +137,17 @@ func TestUIPlayer(t *testing.T) {
 	b.clickText("Find more English subtitles")
 	b.wait(`(document.querySelector('.find .msg')?.textContent || "").length > 0`)
 
+	// Volume: the slider, mute, and both remembered for the profile.
+	b.eval(`(() => { const r = document.querySelector('input[aria-label=Volume]'); r.value = 0.3;
+		r.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+	b.wait(`Math.abs(document.querySelector('video').volume - 0.3) < 0.01 && !document.querySelector('video').muted`)
+	b.click(`button[aria-label=Mute]`)
+	b.wait(`document.querySelector('video').muted && !!document.querySelector('button[aria-label=Unmute]')`)
+	b.open("/watch/tt0113277")
+	b.wait(`(() => { const v = document.querySelector('video'); return !!v && v.readyState >= 1 && v.muted && Math.abs(v.volume - 0.3) < 0.01 })()`)
+	b.click(`button[aria-label=Unmute]`)
+	b.wait(`!document.querySelector('video').muted`)
+
 	// Leaving saves the position; coming back resumes there.
 	b.seekTo(1.0)
 	b.click(`a[aria-label="Back"]`)

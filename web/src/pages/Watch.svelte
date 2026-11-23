@@ -30,6 +30,10 @@
   let blocked = $state(false); // autoplay refused: a click must start it
   let panel = $state(false);
   let idle = $state(false);
+  // Volume, remembered per profile in this browser.
+  const startVolume = () => Math.min(1, Math.max(0, Number(getPref(pid, 'volume', '1')) || 0));
+  let volume = $state(startVolume());
+  let muted = $state(getPref(pid, 'muted', '') === '1');
 
   // Subtitles: the language (this profile's), the file (shared choice),
   // its cues and sync map.
@@ -86,7 +90,26 @@
     return 0;
   }
 
+  function setVolume(v) {
+    volume = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
+    muted = volume === 0;
+    if (el) {
+      el.volume = volume;
+      el.muted = muted;
+    }
+    setPref(pid, 'volume', String(volume));
+    setPref(pid, 'muted', muted ? '1' : '');
+  }
+  function toggleMute() {
+    if (muted && volume === 0) return setVolume(0.5);
+    muted = !muted;
+    if (el) el.muted = muted;
+    setPref(pid, 'muted', muted ? '1' : '');
+  }
+
   function onMeta() {
+    el.volume = volume;
+    el.muted = muted;
     durMs = isFinite(el.duration) ? el.duration * 1000 : video.duration_ms;
     const at = startAt();
     if (at > 0) el.currentTime = at / 1000;
@@ -174,6 +197,9 @@
     else if (k === 'ArrowLeft') skip(-10);
     else if (k === 'ArrowRight') skip(10);
     else if (k === 'f') fullscreen();
+    else if (k === 'ArrowUp') setVolume((muted ? 0 : volume) + 0.1);
+    else if (k === 'ArrowDown') setVolume(volume - 0.1);
+    else if (k === 'm') toggleMute();
     else if (k === 'Escape' && panel) panel = false;
     else return;
     e.preventDefault();
@@ -334,6 +360,17 @@
         <button class="icon" onclick={() => skip(10)} aria-label="Forward 10 seconds">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"></path></svg>
         </button>
+        <div class="volume">
+          <button class="icon" onclick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9z"></path>
+              {#if muted || volume === 0}<path d="M17 9l5 6M22 9l-5 6"></path>
+              {:else}<path d="M16.5 8.5a5 5 0 0 1 0 7"></path>{#if volume > 0.5}<path d="M19.5 5.5a9 9 0 0 1 0 13"></path>{/if}{/if}
+            </svg>
+          </button>
+          <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} aria-label="Volume"
+            oninput={(e) => setVolume(Number(e.currentTarget.value))} />
+        </div>
         <div class="grow"></div>
         <button class="btn ghost accent" onclick={() => (panel = !panel)} aria-expanded={panel}>Audio &amp; subtitles</button>
         <button class="icon" onclick={fullscreen} aria-label="Full screen">
@@ -366,6 +403,8 @@
   .t:last-child { text-align: right; }
   .buttons { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; }
+  .volume { display: flex; align-items: center; }
+  .volume input { width: 100px; accent-color: var(--accent); min-height: 32px; }
   .icon {
     width: 48px; height: 48px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
     display: inline-flex; align-items: center; justify-content: center;
@@ -392,6 +431,7 @@
     .t { min-width: 40px; }
     .buttons { gap: 4px; }
     .accent { padding: 0 12px; }
+    .volume input { display: none; }
   }
   .banner { position: absolute; top: 80px; left: 24px; right: 24px; margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); }
 </style>
