@@ -38,7 +38,7 @@
 | 31 | UI: player: subtitle renderer, sync panel, style | done | See below. End to end in Chromium: Hebrew drawn right to left by openkino, a +1 s nudge adds an anchor that the server saves and that moves the cues, a fine nudge moves the same anchor, "save into the file" rewrites the `.vtt` with the shifted times and clears the map, the style is saved for the profile and resizes the text, another language, a live "find more", and the position saved on leaving and resumed on return |
 | 32 | UI: phone layout | done | See below. Every screen at 390px (an emulated phone): one column, the bottom tab bar, the header's links hidden, nothing scrolling sideways, header and tab bar targets at least 44px; the tab bar and phone search work; the player's panel is a sheet under the video |
 
-**Phases 0-3 complete, reviewed 2026-11-23. Phase 4 (web UI, tasks 28-32) complete, waiting for review.**
+**All phases (0-4) complete; phase 4 reviewed 2026-11-23.** The build plan is done.
 
 ### TMDB checked against the live API (2026-11-23)
 
@@ -141,16 +141,14 @@
   mobile viewport. `clickText` clicks the first *visible* match (the tab bar's links exist,
   hidden, on desktop).
 
-### Phase 4 for review
+### Phase 4 review (2026-11-23)
 
-- New endpoint `GET /api/languages` (task 30). Keep?
-- Subtitle language per profile in the browser, file choice shared in `state.db` (task 29);
-  series-wide subtitles set both (task 29). OK?
-- New sync anchors hold rather than slide; a nudge within 10 s (subtitle time) of an anchor moves
-  it (task 31). OK?
-- Audio track choice is saved, but Chrome and Firefox play only the first track of an MP4 (no
-  `audioTracks` support without a flag); switching works in Safari. Fine for now?
-- System fonts instead of the mockups' Google Fonts (offline). OK?
+- Keep `GET /api/languages`.
+- Subtitle language per profile (in the browser), file choice shared in `state.db`; series-wide
+  subtitles set both: accepted.
+- New sync anchors hold; a nudge within 10 s of an anchor moves it: accepted.
+- Audio choice saved but only Safari switches tracks: fine for now.
+- System fonts: accepted.
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

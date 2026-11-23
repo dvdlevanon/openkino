@@ -378,6 +378,7 @@ None right now.
 | 2026-11-22 | Every video folder has a self-contained `meta.json` (incl. source hash, release name, subtitle candidates) |
 | 2026-11-22 | `state.db` holds all user state (choices, sync, style, progress, account usage); no `subs.json` |
 | 2026-11-23 | Phase 0 review: keep `openkino config`; extra catalog tables `videos` and `search_docs`; subtitle choice per video (or series) and language with a confirmed flag; CLI on the standard library, no cobra/viper |
+| 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-23 | Phase 3 review: extra endpoints `POST /api/profiles`, `GET /api/genres`, `GET /api/videos/{videoId}`, `PUT /api/audio/{videoId}` |
