@@ -27,8 +27,26 @@
 | 19 | Brain: `SubtitleScorer` | done | `internal/brain/subscore` (see below). A hash match scores 1 and wins over a candidate perfect on every other count; ranking tests for group, frame rate, partial tracks, other cuts, popularity, embedded |
 | 20 | Brain: `Suggester` | done | `internal/brain/suggest` (see below). A fixture library and history give the expected rows, labels and per-item reasons; rows rotate across visits; Guest gets only recently added and a surprise |
 | 21 | Sync map: apply and export (hold vs slide) | done | `internal/syncmap` (see below). Exact cue times tested before, inside and after slides and holds, across a backward jump, at 0, and through export |
+| 22 | Job state: `job.json`, step markers | done | `internal/job` (see below). A worker process is killed with SIGKILL inside the encode step; the job then resumes at encode, with probe still done and the lock free |
 
-**Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+**Phase 0 complete, reviewed 2026-11-23. Phase 1 (Primitives, tasks 8-22) complete: waiting for review.**
+
+### Task 22: Job state
+
+- `work/<job-id>/job.json` (schema 1, newer refused, unknown fields refused): id, times, status
+  (`active`, `needs-human`, `failed`, `done`), the source (path, loose subtitle and .nfo files,
+  size, OpenSubtitles hash, release name), the match (kind, id, ids, title, year, season,
+  episode, confidence, reason, and whether a hint, the matcher or a person decided), per-step
+  markers (started, done, attempts) and errors.
+- Steps in order: scan, identify, probe, encode, meta, people, images, subs-fetch, subs-convert,
+  subs-pick, place. `Begin`/`Finish` save at once; `Next` is the first step not done;
+  `Interrupted` lists steps begun but not finished; `Reset(step)` forgets it and everything
+  after (for `resolve`); `Fail` records the error (needs-human for questions); `Reason()` is the
+  text for `failed/<job>/reason.txt`.
+- The job id is the release name's slug (at most 48 characters) plus the first 8 hex digits of the
+  hash, so scanning the same file again finds the same job (`Create` returns `ErrExists`).
+- Atomic saves (temp file, fsync, rename, fsync dir). `Lock(dir)` takes a `flock` on
+  `work/<id>/.lock`: a second process gets `ErrLocked`, and a crashed process's lock is gone.
 
 ### Task 21: Sync map
 
