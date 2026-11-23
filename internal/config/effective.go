@@ -10,11 +10,12 @@ import (
 type Effective struct {
 	Port      int `json:"port"`
 	Languages struct {
-		Subtitles []string `json:"subtitles"`
-		Metadata  []string `json:"metadata"`
+		Subtitles        []string `json:"subtitles"`
+		Metadata         []string `json:"metadata"`
+		DefaultSubtitles string   `json:"default_subtitles"`
+		DefaultMetadata  string   `json:"default_metadata"`
 	} `json:"languages"`
-	SubtitleLang string `json:"subtitle_lang"`
-	Encode       struct {
+	Encode struct {
 		CRF    int `json:"crf"`
 		Preset int `json:"preset"`
 	} `json:"encode"`
@@ -40,7 +41,8 @@ func (c *Config) Effective() Effective {
 	e.Port = c.Port
 	e.Languages.Subtitles = slices.Clone(c.SubtitleLangs)
 	e.Languages.Metadata = slices.Clone(c.MetadataLangs)
-	e.SubtitleLang = c.SubtitleLang
+	e.Languages.DefaultSubtitles = c.SubtitleLang
+	e.Languages.DefaultMetadata = c.MetadataLangs[0]
 	e.Encode.CRF = c.Encode.CRF
 	e.Encode.Preset = c.Encode.Preset
 	e.GC.TrashDays = c.TrashDays

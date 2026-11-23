@@ -49,9 +49,12 @@ type Config struct {
 	Port int
 	// SubtitleLangs are the subtitle languages to prepare, in order of preference (ISO 639-1).
 	SubtitleLangs []string
-	// MetadataLangs are the languages metadata is fetched in, in order of preference.
+	// MetadataLangs are the languages metadata is fetched in, in order of
+	// preference: the default (languages.default_metadata) first, then the
+	// rest as listed.
 	MetadataLangs []string
-	// SubtitleLang is the subtitle language shown by default; one of SubtitleLangs.
+	// SubtitleLang is the subtitle language shown by default
+	// (languages.default_subtitles); one of SubtitleLangs.
 	SubtitleLang string
 	// Encode holds the SVT-AV1 settings.
 	Encode Encode
@@ -94,10 +97,12 @@ func (s Settings) Decode(v any) error {
 type file struct {
 	Port      *int `yaml:"port"`
 	Languages struct {
-		Subtitles []string `yaml:"subtitles"`
-		Metadata  []string `yaml:"metadata"`
+		Subtitles        []string `yaml:"subtitles"`
+		Metadata         []string `yaml:"metadata"`
+		DefaultSubtitles *string  `yaml:"default_subtitles"`
+		DefaultMetadata  *string  `yaml:"default_metadata"`
 	} `yaml:"languages"`
-	SubtitleLang *string `yaml:"subtitle_lang"`
+	SubtitleLang *string `yaml:"subtitle_lang"` // moved to languages.default_subtitles
 	Encode       struct {
 		CRF    *int `yaml:"crf"`
 		Preset *int `yaml:"preset"`
@@ -251,14 +256,24 @@ func (f *file) validate() (*Config, []string) {
 	}
 	problems = append(problems, checkLangs("languages.metadata", c.MetadataLangs)...)
 
+	if f.SubtitleLang != nil {
+		add("subtitle_lang: moved to languages.default_subtitles (write default_subtitles: %s under languages:)", *f.SubtitleLang)
+	}
 	switch {
-	case f.SubtitleLang != nil:
-		c.SubtitleLang = *f.SubtitleLang
+	case f.Languages.DefaultSubtitles != nil:
+		c.SubtitleLang = *f.Languages.DefaultSubtitles
 		if !slices.Contains(c.SubtitleLangs, c.SubtitleLang) {
-			add("subtitle_lang: %q must be one of languages.subtitles %v", c.SubtitleLang, c.SubtitleLangs)
+			add("languages.default_subtitles: %q must be one of languages.subtitles %v", c.SubtitleLang, c.SubtitleLangs)
 		}
 	case len(c.SubtitleLangs) > 0:
 		c.SubtitleLang = c.SubtitleLangs[0]
+	}
+	if d := f.Languages.DefaultMetadata; d != nil {
+		if !slices.Contains(c.MetadataLangs, *d) {
+			add("languages.default_metadata: %q must be one of languages.metadata %v", *d, c.MetadataLangs)
+		} else {
+			c.MetadataLangs = append([]string{*d}, slices.DeleteFunc(slices.Clone(c.MetadataLangs), func(l string) bool { return l == *d })...)
+		}
 	}
 
 	if c.Encode.CRF < 0 || c.Encode.CRF > 63 {

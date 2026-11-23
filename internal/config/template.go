@@ -12,14 +12,15 @@ import (
 var tmpl = template.Must(template.New(FileName).Parse(`# openkino configuration. Only languages.subtitles is required;
 # every other key shows its default and can be left out.
 
-# Subtitle languages to prepare for every title, in order of preference (ISO 639-1).
 languages:
+  # Subtitle languages to prepare for every title, in order of preference (ISO 639-1).
   subtitles: [{{.Subtitles}}]
-  # Languages to fetch titles, overviews and bios in.
+  # Languages to fetch titles, overviews and bios in, in order of preference.
   metadata: [en]
-
-# Subtitle language shown by default; must be one of languages.subtitles.
-subtitle_lang: {{.Default}}
+  # Shown unless a profile chooses otherwise; each must be in its list.
+  # Left out, each is the first of its list.
+  default_subtitles: {{.Default}}
+  default_metadata: en
 
 # Port the server listens on (LAN only).
 port: {{.Port}}

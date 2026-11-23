@@ -30,14 +30,16 @@ func TestConfigFoundFromSubdirectory(t *testing.T) {
 	var got struct {
 		Root   string `json:"root"`
 		Config struct {
-			SubtitleLang string `json:"subtitle_lang"`
-			Port         int    `json:"port"`
+			Languages struct {
+				DefaultSubtitles string `json:"default_subtitles"`
+			} `json:"languages"`
+			Port int `json:"port"`
 		} `json:"config"`
 	}
 	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil {
 		t.Fatalf("bad JSON: %v\n%s", err, r.Stdout)
 	}
-	if got.Root != root || got.Config.SubtitleLang != "he" || got.Config.Port != 8080 {
+	if got.Root != root || got.Config.Languages.DefaultSubtitles != "he" || got.Config.Port != 8080 {
 		t.Errorf("got %+v", got)
 	}
 	if strings.Contains(r.Stdout, "s3cret") {
@@ -58,7 +60,7 @@ func TestBadConfigFailsClearly(t *testing.T) {
 			`providers.metadata[0]: unknown provider "imdb-scraper" (this build has: opensubtitles, tmdb)`,
 			`providers.subtitles[0]: "tmdb" has no subtitles (it has: metadata, artwork, people)`,
 		}},
-		{"several problems", "languages: {subtitles: [he]}\nport: 0\nsubtitle_lang: en\n", []string{"2 problems", "port: 0 is out of range", `subtitle_lang: "en" must be one of`}},
+		{"several problems", "languages: {subtitles: [he], default_subtitles: en}\nport: 0\n", []string{"2 problems", "port: 0 is out of range", `languages.default_subtitles: "en" must be one of`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

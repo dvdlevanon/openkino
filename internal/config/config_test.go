@@ -43,7 +43,8 @@ port: 9000
 languages:
   subtitles: [he, en, ar]
   metadata: [en, he]
-subtitle_lang: en
+  default_subtitles: en
+  default_metadata: he
 encode:
   crf: 30
   preset: 4
@@ -70,7 +71,7 @@ gc:
 	if got := c.Providers[CapArtwork]; !reflect.DeepEqual(got, []string{"tmdb"}) {
 		t.Errorf("artwork providers default = %v", got)
 	}
-	if !reflect.DeepEqual(c.MetadataLangs, []string{"en", "he"}) {
+	if !reflect.DeepEqual(c.MetadataLangs, []string{"he", "en"}) { // default_metadata first
 		t.Errorf("metadata langs = %v", c.MetadataLangs)
 	}
 
@@ -113,7 +114,9 @@ func TestParseErrors(t *testing.T) {
 		{"unknown code", "languages: {subtitles: [he, xx]}", []string{`languages.subtitles[1]: "xx" is not an ISO 639-1`}},
 		{"duplicate lang", "languages: {subtitles: [he, he]}", []string{`languages.subtitles[1]: "he" is listed twice`}},
 		{"bad metadata lang", minimal + "  metadata: [EN]\n", []string{`languages.metadata[0]: "EN"`}},
-		{"subtitle_lang not listed", minimal + "subtitle_lang: fr\n", []string{`subtitle_lang: "fr" must be one of languages.subtitles [he en]`}},
+		{"default subtitles not listed", "languages: {subtitles: [he, en], default_subtitles: fr}\n", []string{`languages.default_subtitles: "fr" must be one of languages.subtitles [he en]`}},
+		{"default metadata not listed", "languages: {subtitles: [he], default_metadata: he}\n", []string{`languages.default_metadata: "he" must be one of languages.metadata [en]`}},
+		{"old subtitle_lang", minimal + "subtitle_lang: he\n", []string{"subtitle_lang: moved to languages.default_subtitles (write default_subtitles: he under languages:)"}},
 		{"port range", minimal + "port: 70000\n", []string{"port: 70000 is out of range"}},
 		{"port type", minimal + "port: abc\n", []string{"line 3: cannot construct !!str `abc` into int"}},
 		{"crf range", minimal + "encode: {crf: 64}\n", []string{"encode.crf: 64 is out of range (0-63)"}},
@@ -237,7 +240,7 @@ provider_settings:
 	if second := accounts[1].(map[string]any); second["api_key"] != "" {
 		t.Errorf("empty secret should stay empty: %v", second)
 	}
-	if e.SubtitleLang != "he" || e.Port != DefaultPort || e.Providers[CapSubtitles][0] != "opensubtitles" {
+	if e.Languages.DefaultSubtitles != "he" || e.Languages.DefaultMetadata != "en" || e.Port != DefaultPort || e.Providers[CapSubtitles][0] != "opensubtitles" {
 		t.Errorf("effective = %+v", e)
 	}
 }
