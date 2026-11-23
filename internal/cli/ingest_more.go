@@ -129,7 +129,20 @@ func runJobs(_ context.Context, stdio *IO, args []string) error {
 		if j.Failed {
 			where = "failed/"
 		}
-		fmt.Fprintf(stdio.Stdout, "%-11s %s%s  next: %s  %s", j.Status, where, j.ID, orDash(j.Next), j.Source)
+		now := "next: " + orDash(j.Next)
+		switch {
+		case j.Running != nil:
+			now = "RUNNING " + j.Running.Step
+			if p := j.Running.Progress; p != nil {
+				now += ": " + describe(*p)
+			}
+			if !j.Running.Since.IsZero() {
+				now += " (for " + words(env.Now().Sub(j.Running.Since)) + ")"
+			}
+		case j.Stopped != nil:
+			now += fmt.Sprintf(" (stopped at %.0f%%; starts over)", j.Stopped.Percent())
+		}
+		fmt.Fprintf(stdio.Stdout, "%-11s %s%s  %s  %s", j.Status, where, j.ID, now, j.Source)
 		if j.Error != "" {
 			fmt.Fprintf(stdio.Stdout, "  (%s)", j.Error)
 		}

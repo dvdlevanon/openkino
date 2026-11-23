@@ -53,6 +53,9 @@ type Env struct {
 	Ask    Asker
 	Now    func() time.Time
 	Prober probe.Prober
+	// OnProgress, if set, hears a long step's progress as it happens (the
+	// CLI draws it).
+	OnProgress func(jobID string, p StepProgress)
 
 	blob *local.Store
 
@@ -145,13 +148,13 @@ func (e *Env) Encoder() encode.Encoder {
 	}
 }
 
-func progressLogger(log *slog.Logger) func(done, total time.Duration) {
+func progressLogger(log *slog.Logger) func(encode.Progress) {
 	last := -1
-	return func(done, total time.Duration) {
-		if total <= 0 {
+	return func(p encode.Progress) {
+		if p.Total <= 0 {
 			return
 		}
-		pct := int(done * 100 / total)
+		pct := int(p.Done * 100 / p.Total)
 		if pct/10 != last/10 {
 			last = pct
 			log.Info("encoding", "done", fmt.Sprintf("%d%%", pct))

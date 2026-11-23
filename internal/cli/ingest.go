@@ -148,6 +148,11 @@ func runStep(ctx context.Context, stdio *IO, step, name string, args []string, w
 		return err
 	}
 	defer env.Close()
+	if !*f.asJSON {
+		on, done := liveProgress(stdio.Stderr, env.Now)
+		env.OnProgress = on
+		defer done()
+	}
 	res := env.RunStep(ctx, step, pos, ingest.RunOptions{Force: *f.force, Waiting: waiting}, fn(env))
 	return report(stdio, *f.asJSON, name, res)
 }

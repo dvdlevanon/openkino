@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/brain/langdetect"
 	"github.com/dvdlevanon/openkino/internal/job"
@@ -99,6 +100,8 @@ func (e *Env) Encode(ctx context.Context, j *job.Job) (string, error) {
 	if err := diskspace.Check(j.Dir(), need); err != nil {
 		return "", err
 	}
+	enc.Progress = e.reportProgress(j, enc.Progress)
+	defer clearProgress(j.Dir())
 	plan, err := enc.Encode(ctx, src, out, r, rep)
 	if err != nil {
 		return "", err
@@ -155,4 +158,27 @@ func (e *Env) detectFile(path string) string {
 		return d.Language
 	}
 	return ""
+}
+
+// reportProgress passes an encode's progress on: to the log (next), to
+// OnProgress, and every few seconds to the job's progress file.
+func (e *Env) reportProgress(j *job.Job, next func(encode.Progress)) func(encode.Progress) {
+	started := e.Now().UTC()
+	var saved time.Time
+	return func(p encode.Progress) {
+		if next != nil {
+			next(p)
+		}
+		sp := StepProgress{Step: job.StepEncode, PID: os.Getpid(), StartedAt: started, UpdatedAt: e.Now().UTC(),
+			DoneMS: p.Done.Milliseconds(), TotalMS: p.Total.Milliseconds(), Speed: p.Speed, SizeBytes: p.SizeBytes}
+		if e.OnProgress != nil {
+			e.OnProgress(j.ID, sp)
+		}
+		if sp.UpdatedAt.Sub(saved) >= 2*time.Second {
+			saved = sp.UpdatedAt
+			if err := saveProgress(j.Dir(), sp); err != nil {
+				e.Log.Warn("progress file", "job", j.ID, "err", err)
+			}
+		}
+	}
 }

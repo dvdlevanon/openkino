@@ -100,6 +100,19 @@ type JobInfo struct {
 	Match  string `json:"match,omitempty"`
 	Error  string `json:"error,omitempty"`
 	Failed bool   `json:"failed,omitempty"` // in failed/
+	// Running is set while a process works on the job: the step and since
+	// when, and how far it has got when the step reports that (encode).
+	Running *Running `json:"running,omitempty"`
+	// Stopped is how far a long step got before it was stopped (a crash,
+	// Ctrl-C): it starts over on the next run.
+	Stopped *StepProgress `json:"stopped,omitempty"`
+}
+
+// Running is a step in progress.
+type Running struct {
+	Step     string        `json:"step"`
+	Since    time.Time     `json:"since,omitzero"`
+	Progress *StepProgress `json:"progress,omitempty"`
 }
 
 // ListJobs lists the jobs in work/ and failed/.
@@ -115,6 +128,18 @@ func (e *Env) ListJobs() ([]JobInfo, error) {
 		}
 		if n := len(j.Errors); n > 0 {
 			info.Error = j.Errors[n-1].Step + ": " + j.Errors[n-1].Message
+		}
+		if !failed {
+			p, hasProgress := LoadProgress(j.Dir())
+			switch {
+			case job.Held(j.Dir()):
+				info.Running = &Running{Step: info.Next, Since: j.Steps[info.Next].StartedAt}
+				if hasProgress && p.Step == info.Next {
+					info.Running.Progress = &p
+				}
+			case hasProgress:
+				info.Stopped = &p
+			}
 		}
 		out = append(out, info)
 	}

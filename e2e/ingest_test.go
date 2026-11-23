@@ -545,13 +545,19 @@ func TestIngestScript(t *testing.T) {
 		t.Fatalf("ingest.sh: exit %d\n%s\n%s", r.Code, r.Stdout, r.Stderr)
 	}
 	for _, want := range []string{
-		"== plan: scan raw/", "== plan: identify", "== job heat-1995-1080p-bluray-x264-amiable-", "== catalog",
+		"== plan: scan raw/", "== plan: identify", "of 2: heat-1995-1080p-bluray-x264-amiable-", "== catalog",
 		"added: 2", "library/movies/heat-1995-tt0113277", "library/series/breaking-bad-2008-tt0903747/s01/e04",
 		"waiting for you: 1", "unknown-thing-2001-",
 	} {
 		if !strings.Contains(r.Stdout, want) {
 			t.Errorf("ingest.sh output lacks %q:\n%s", want, r.Stdout)
 		}
+	}
+	if !strings.Contains(r.Stdout, "== job 1 of 2: ") || !strings.Contains(r.Stdout, "== job 2 of 2: ") {
+		t.Errorf("ingest.sh does not count the jobs:\n%s", r.Stdout)
+	}
+	if !strings.Contains(r.Stderr, " encode: 100% ") { // not a terminal: a line every 10%
+		t.Errorf("ingest.sh shows no encode progress:\n%s", r.Stderr)
 	}
 	ctx := context.Background()
 	cat, err := catalogsqlite.Open(ctx, e.Path("db", "catalog.db"), catalogsqlite.Options{ReadOnly: true})

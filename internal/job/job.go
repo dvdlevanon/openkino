@@ -351,6 +351,17 @@ func Lock(dir string) (unlock func() error, err error) {
 	}, nil
 }
 
+// Held reports whether some process holds the job's lock now, that is,
+// whether a step of it is running.
+func Held(dir string) bool {
+	unlock, err := Lock(dir)
+	if err != nil {
+		return errors.Is(err, ErrLocked)
+	}
+	_ = unlock()
+	return false
+}
+
 // ID makes a job id from the source's release name and hash: readable, and
 // the same every time scan sees the same file.
 func ID(releaseName, oshash string) string {

@@ -225,13 +225,29 @@ func TestFailureLeavesNothing(t *testing.T) {
 }
 
 func TestProgress(t *testing.T) {
-	var last, total time.Duration
+	var last Progress
 	calls := 0
 	e := fast
-	e.Progress = func(done, all time.Duration) { last, total, calls = done, all, calls+1 }
+	e.Progress = func(p Progress) { last, calls = p, calls+1 }
 	encode(t, e, testkit.H264AAC)
-	if calls == 0 || total < 1900*time.Millisecond || last < total/2 || last > total {
-		t.Errorf("progress: %d calls, last %v of %v", calls, last, total)
+	if calls == 0 || last.Total < 1900*time.Millisecond || last.Done != last.Total || last.SizeBytes <= 0 || last.Speed <= 0 {
+		t.Errorf("progress: %d calls, last %+v", calls, last)
+	}
+}
+
+func TestReadProgress(t *testing.T) {
+	in := "frame=10\nout_time_us=N/A\ntotal_size=48\nspeed=N/A\nprogress=continue\n" +
+		"out_time_us=30000000\ntotal_size=1048576\nspeed=1.82x\nprogress=continue\n" +
+		"out_time_us=59000000\ntotal_size=2097152\nspeed= 2.1x\nprogress=end\n"
+	var got []Progress
+	readProgress(strings.NewReader(in), time.Minute, func(p Progress) { got = append(got, p) })
+	want := []Progress{
+		{Total: time.Minute, SizeBytes: 48},
+		{Done: 30 * time.Second, Total: time.Minute, Speed: 1.82, SizeBytes: 1 << 20},
+		{Done: time.Minute, Total: time.Minute, Speed: 2.1, SizeBytes: 2 << 20}, // end: all of it
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
 

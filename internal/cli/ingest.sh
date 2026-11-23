@@ -30,8 +30,12 @@ say "plan: identify (questions now, so the rest runs on its own)"
 "$ok" identify # exit 2: some jobs still wait for a person; the rest go on
 
 say "process"
-for job in $("$ok" jobs --ready); do
-	say "job $job"
+ready=$("$ok" jobs --ready)
+total=$(printf '%s\n' "$ready" | grep -c .)
+n=0
+for job in $ready; do
+	n=$((n + 1))
+	say "job $n of $total: $job (started $(date +%H:%M); ./openkino jobs shows progress)"
 	for step in probe encode meta people images "subs fetch" "subs convert" "subs pick" place; do
 		# shellcheck disable=SC2086 # "subs fetch" is two words on purpose
 		"$ok" $step "$job" || break # a failed step stops this job, not the run

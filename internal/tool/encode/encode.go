@@ -42,8 +42,16 @@ type Encoder struct {
 	// Bin is the ffmpeg binary; "" means "ffmpeg" on PATH.
 	Bin     string
 	Options Options
-	// Progress, if set, is called as the encode advances.
-	Progress func(done, total time.Duration)
+	// Progress, if set, is called as the encode advances (about twice a
+	// second, as ffmpeg reports).
+	Progress func(Progress)
+}
+
+// Progress is how far an encode has got.
+type Progress struct {
+	Done, Total time.Duration // position in the source, and its length
+	Speed       float64       // source time per wall-clock time (2 = twice real time); 0 when not known yet
+	SizeBytes   int64         // written so far
 }
 
 // Plan is what Encode will do.
@@ -221,16 +229,34 @@ func (e Encoder) run(ctx context.Context, args []string, total time.Duration) er
 	return nil
 }
 
-// readProgress reads ffmpeg's -progress output (key=value lines).
-func readProgress(r io.Reader, total time.Duration, report func(done, total time.Duration)) {
+// readProgress reads ffmpeg's -progress output: blocks of key=value
+// lines, each ending with a "progress=" line.
+func readProgress(r io.Reader, total time.Duration, report func(Progress)) {
+	p := Progress{Total: total}
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		k, v, ok := strings.Cut(sc.Text(), "=")
-		if !ok || k != "out_time_us" {
+		if !ok {
 			continue
 		}
-		if us, err := strconv.ParseInt(v, 10, 64); err == nil && us >= 0 {
-			report(min(time.Duration(us)*time.Microsecond, total), total)
+		switch k {
+		case "out_time_us":
+			if us, err := strconv.ParseInt(v, 10, 64); err == nil && us >= 0 {
+				p.Done = min(time.Duration(us)*time.Microsecond, total)
+			}
+		case "speed": // "1.82x", or "N/A" at first
+			if x, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(v), "x"), 64); err == nil && x > 0 {
+				p.Speed = x
+			}
+		case "total_size":
+			if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
+				p.SizeBytes = n
+			}
+		case "progress":
+			if v == "end" {
+				p.Done = total
+			}
+			report(p)
 		}
 	}
 	// Keep the pipe drained even if a line was too long to scan, so ffmpeg never blocks.

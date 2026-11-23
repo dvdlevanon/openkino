@@ -141,6 +141,17 @@
   mobile viewport. `clickText` clicks the first *visible* match (the tab bar's links exist,
   hidden, on desktop).
 
+### After phase 4: seeing ingest work (2026-11-23)
+
+- The encoder reports position, speed and size from ffmpeg's `-progress`. While encode runs, the
+  job folder has `progress.json` (written every 2 s, removed at the end).
+- `openkino jobs` tells a running job from a waiting one by its lock: `RUNNING encode: 34% · 0:34:10
+  of 1:41:02 · 1.8x · 1.2 GB · ETA 37m (for 12m)`; any other running step shows its name and how
+  long. A stopped encode shows how far it got ("starts over": a partial file is not resumable).
+  `--json` has the same as `running` / `stopped`.
+- Step commands (so `ingest.sh` too) draw the progress live on a terminal, or print a line every
+  10% when the output is not one; `ingest.sh` says "job 2 of 5" and when each job started.
+
 ### Phase 4 review (2026-11-23)
 
 - Keep `GET /api/languages`.
