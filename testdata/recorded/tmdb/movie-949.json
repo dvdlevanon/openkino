@@ -1,29 +1,144 @@
 {
-  "note": "hand-written from the TMDB API v3 docs (2026-11-22); replace with a real recording",
-  "request": {"method": "GET", "path": "/3/movie/949"},
-  "response": {"body": {
-    "id": 949, "imdb_id": "tt0113277", "title": "Heat", "original_title": "Heat",
-    "original_language": "en", "release_date": "1995-12-15", "runtime": 170, "status": "Released",
-    "tagline": "A Los Angeles crime saga.",
-    "overview": "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.",
-    "genres": [{"id": 28, "name": "Action"}, {"id": 80, "name": "Crime"}, {"id": 18, "name": "Drama"}],
-    "production_companies": [
-      {"id": 508, "name": "Regency Enterprises", "logo_path": null, "origin_country": "US"},
-      {"id": 174, "name": "Warner Bros. Pictures", "logo_path": null, "origin_country": "US"}
-    ],
-    "poster_path": "/heat-poster.jpg", "backdrop_path": "/heat-backdrop.jpg",
-    "popularity": 45.1, "vote_average": 7.9, "vote_count": 7500,
-    "credits": {
-      "cast": [
-        {"id": 1158, "name": "Al Pacino", "character": "Lt. Vincent Hanna", "order": 0, "profile_path": null},
-        {"id": 380, "name": "Robert De Niro", "character": "Neil McCauley", "order": 1, "profile_path": null}
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/949",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 949,
+      "imdb_id": "tt0113277",
+      "title": "Heat",
+      "original_title": "Heat",
+      "original_language": "en",
+      "release_date": "1995-12-15",
+      "runtime": 170,
+      "status": "Released",
+      "tagline": "A Los Angeles crime saga.",
+      "overview": "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.",
+      "genres": [
+        {
+          "id": 28,
+          "name": "Action"
+        },
+        {
+          "id": 80,
+          "name": "Crime"
+        },
+        {
+          "id": 18,
+          "name": "Drama"
+        }
       ],
-      "crew": [
-        {"id": 638, "name": "Michael Mann", "job": "Director", "department": "Directing", "profile_path": null},
-        {"id": 638, "name": "Michael Mann", "job": "Writer", "department": "Writing", "profile_path": null},
-        {"id": 638, "name": "Michael Mann", "job": "Producer", "department": "Production", "profile_path": null}
-      ]
-    },
-    "external_ids": {"imdb_id": "tt0113277"}
-  }}
+      "production_companies": [
+        {
+          "id": 508,
+          "name": "Regency Enterprises",
+          "logo_path": null,
+          "origin_country": "US"
+        },
+        {
+          "id": 174,
+          "name": "Warner Bros. Pictures",
+          "logo_path": null,
+          "origin_country": "US"
+        }
+      ],
+      "poster_path": "/heat-poster.jpg",
+      "backdrop_path": "/heat-backdrop.jpg",
+      "popularity": 45.1,
+      "vote_average": 7.9,
+      "vote_count": 7500,
+      "credits": {
+        "cast": [
+          {
+            "id": 1158,
+            "name": "Al Pacino",
+            "character": "Lt. Vincent Hanna",
+            "order": 0,
+            "profile_path": null
+          },
+          {
+            "id": 380,
+            "name": "Robert De Niro",
+            "character": "Neil McCauley",
+            "order": 1,
+            "profile_path": null
+          }
+        ],
+        "crew": [
+          {
+            "id": 638,
+            "name": "Michael Mann",
+            "job": "Director",
+            "department": "Directing",
+            "profile_path": null
+          },
+          {
+            "id": 638,
+            "name": "Michael Mann",
+            "job": "Writer",
+            "department": "Writing",
+            "profile_path": null
+          },
+          {
+            "id": 638,
+            "name": "Michael Mann",
+            "job": "Producer",
+            "department": "Production",
+            "profile_path": null
+          }
+        ]
+      },
+      "external_ids": {
+        "imdb_id": "tt0113277"
+      },
+      "translations": {
+        "translations": [
+          {
+            "iso_3166_1": "IL",
+            "iso_639_1": "he",
+            "name": "עִבְרִית",
+            "english_name": "Hebrew",
+            "data": {
+              "title": "היט",
+              "overview": "נגנב מקצועי וצוותו מתכננים שוד, ובלש עקשן רודף אחריהם.",
+              "tagline": "",
+              "homepage": "",
+              "runtime": 0
+            }
+          },
+          {
+            "iso_3166_1": "US",
+            "iso_639_1": "en",
+            "name": "English",
+            "english_name": "English",
+            "data": {
+              "title": "",
+              "overview": "",
+              "tagline": "",
+              "homepage": "",
+              "runtime": 170
+            }
+          },
+          {
+            "iso_3166_1": "FR",
+            "iso_639_1": "fr",
+            "name": "Français",
+            "english_name": "French",
+            "data": {
+              "title": "Heat",
+              "overview": "Un braqueur et un flic s'affrontent à Los Angeles.",
+              "tagline": "",
+              "homepage": "",
+              "runtime": 170
+            }
+          }
+        ]
+      }
+    }
+  }
 }

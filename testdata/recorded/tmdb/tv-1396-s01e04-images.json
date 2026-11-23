@@ -1,0 +1,31 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/1396/season/1/episode/4/images",
+    "query": {
+      "include_image_language": "en,null"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 62088,
+      "stills": [
+        {
+          "file_path": "/bb-s01e04-small.jpg",
+          "iso_639_1": null,
+          "width": 1280,
+          "height": 720,
+          "vote_average": 0
+        },
+        {
+          "file_path": "/bb-s01e04.jpg",
+          "iso_639_1": null,
+          "width": 1920,
+          "height": 1080,
+          "vote_average": 0
+        }
+      ]
+    }
+  }
+}

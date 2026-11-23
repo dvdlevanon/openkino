@@ -15,8 +15,29 @@
 | 7 | `BlobStore` interface + local filesystem implementation | done | `blob.Store` = `Reader` (Open/Stat, seekable for `http.ServeContent`) + `Mover` (never replaces; across filesystems: copy to a partial name, fsync, verify size, rename, then remove the source) + `Trasher` (`trash/<UTC date>/<rel path>`, suffix on collision, symlinks trashed as links; `Purge` deletes only dated trash dirs). Root-relative paths only. Tested: HTTP ranges, forced and real (`/dev/shm`) cross-device moves, failed copy keeps the source, symlinked library dir on another disk, purge cut-off |
 | 8 | `meta.json` schema: read, write, validate | done | `internal/meta` (see below) and `internal/ids` (id shapes: `tt…`, `nm…`, `ok-<hex>`, `tmdb-<n>`, episode ids). Golden v1 files pin the format |
 | 9 | Provider interfaces, compile-time registry, priority/fallback chain | done | `internal/provider` (see below). Fake providers prove the order, the fallback on not-found/empty/errors, and that cancelling stops the chain |
+| 10 | TMDB v3 provider: metadata, artwork, people | done | `internal/provider/tmdb` (see below). Tested against hand-written recorded responses for Heat, Breaking Bad and its episode, De Niro and Regency |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 10: TMDB
+
+- Settings `api_key` (required) and `base_url`. One request per title: details with
+  `append_to_response=credits,external_ids,translations`, so every metadata language comes from one
+  call; `en` falls back to TMDB's default (en-US) fields. IMDb ids are looked up through `/find`;
+  a bare TMDB id needs the kind (movie and series ids overlap).
+- Credits: cast as actors in billing order; crew jobs Director, Writer/Screenplay and Producer
+  (not Executive Producer); series creators count as writers; each person once per role. Genre
+  ids are `meta.Slug` of the English name.
+- Artwork from `/images` with `include_image_language=<langs>,null`: posters prefer the first
+  metadata language, then textless; backdrops and stills prefer textless; ties go to the best voted,
+  then the widest. Image URLs are built from `/configuration` (fetched once).
+- Errors: 404 → `ErrNotFound`; 401 (with a hint to check the key), 429, 5xx, network and bad JSON →
+  `ErrUnavailable`. 429 and 5xx are retried 3 times, honouring `Retry-After`. The API key (sent as
+  `api_key`) never appears in error messages.
+- `config.Settings.Decode` now reports provider setting problems like the rest of the config
+  (`provider_settings.tmdb: line 4: unknown key "apikey"`), without Go type names.
+- Fixtures added under `testdata/recorded/tmdb/` (all hand-written, to be replaced by real recordings
+  once there is an API key).
 
 ### Task 9: providers
 

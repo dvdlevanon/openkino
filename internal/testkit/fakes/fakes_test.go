@@ -57,14 +57,14 @@ func TestTMDB(t *testing.T) {
 	})
 
 	t.Run("bearer token works too", func(t *testing.T) {
-		code, _, _ := get(t, s.URL()+"/3/movie/949?append_to_response=credits", map[string]string{"Authorization": "Bearer " + TMDBAPIKey})
+		code, _, _ := get(t, s.URL()+"/3/movie/949?append_to_response=credits,external_ids,translations", map[string]string{"Authorization": "Bearer " + TMDBAPIKey})
 		if code != http.StatusOK {
 			t.Errorf("code %d", code)
 		}
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
-		code, _, body := get(t, s.URL()+"/3/movie/949?api_key=nope", nil)
+		code, _, body := get(t, s.URL()+"/3/configuration?api_key=nope", nil)
 		if code != http.StatusUnauthorized || !strings.Contains(string(body), `"status_code":7`) {
 			t.Errorf("code %d: %s", code, body)
 		}

@@ -1,0 +1,40 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/1396/season/1/episode/4",
+    "query": {
+      "append_to_response": "external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 62088,
+      "name": "Cancer Man",
+      "overview": "Walt tells the rest of his family about his cancer.",
+      "season_number": 1,
+      "episode_number": 4,
+      "air_date": "2008-02-17",
+      "runtime": 48,
+      "still_path": "/bb-s01e04.jpg",
+      "external_ids": {
+        "imdb_id": "tt1054726",
+        "tvdb_id": 349235
+      },
+      "translations": {
+        "translations": [
+          {
+            "iso_3166_1": "IL",
+            "iso_639_1": "he",
+            "name": "עִבְרִית",
+            "english_name": "Hebrew",
+            "data": {
+              "name": "איש הסרטן",
+              "overview": "וולט מספר למשפחתו על מחלתו."
+            }
+          }
+        ]
+      }
+    }
+  }
+}

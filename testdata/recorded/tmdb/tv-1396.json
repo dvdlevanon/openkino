@@ -1,0 +1,130 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/1396",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 1396,
+      "name": "Breaking Bad",
+      "original_name": "Breaking Bad",
+      "original_language": "en",
+      "first_air_date": "2008-01-20",
+      "episode_run_time": [
+        45,
+        47
+      ],
+      "tagline": "Remember my name",
+      "status": "Ended",
+      "overview": "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.",
+      "genres": [
+        {
+          "id": 18,
+          "name": "Drama"
+        },
+        {
+          "id": 80,
+          "name": "Crime"
+        }
+      ],
+      "production_companies": [
+        {
+          "id": 11073,
+          "name": "Sony Pictures Television Studios",
+          "logo_path": "/sony.png",
+          "origin_country": "US"
+        }
+      ],
+      "created_by": [
+        {
+          "id": 66633,
+          "name": "Vince Gilligan",
+          "profile_path": null
+        }
+      ],
+      "seasons": [
+        {
+          "season_number": 0,
+          "episode_count": 9,
+          "name": "Specials"
+        },
+        {
+          "season_number": 1,
+          "episode_count": 7,
+          "name": "Season 1"
+        },
+        {
+          "season_number": 2,
+          "episode_count": 13,
+          "name": "Season 2"
+        }
+      ],
+      "credits": {
+        "cast": [
+          {
+            "id": 17419,
+            "name": "Bryan Cranston",
+            "character": "Walter White",
+            "order": 0
+          },
+          {
+            "id": 84497,
+            "name": "Aaron Paul",
+            "character": "Jesse Pinkman",
+            "order": 1
+          }
+        ],
+        "crew": [
+          {
+            "id": 66633,
+            "name": "Vince Gilligan",
+            "job": "Executive Producer",
+            "department": "Production"
+          },
+          {
+            "id": 66633,
+            "name": "Vince Gilligan",
+            "job": "Writer",
+            "department": "Writing"
+          }
+        ]
+      },
+      "external_ids": {
+        "imdb_id": "tt0903747",
+        "tvdb_id": 81189
+      },
+      "translations": {
+        "translations": [
+          {
+            "iso_3166_1": "IL",
+            "iso_639_1": "he",
+            "name": "עִבְרִית",
+            "english_name": "Hebrew",
+            "data": {
+              "name": "שובר שורות",
+              "overview": "",
+              "tagline": "",
+              "homepage": ""
+            }
+          },
+          {
+            "iso_3166_1": "US",
+            "iso_639_1": "en",
+            "name": "English",
+            "english_name": "English",
+            "data": {
+              "name": "Breaking Bad",
+              "overview": "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.",
+              "tagline": "Remember my name",
+              "homepage": ""
+            }
+          }
+        ]
+      }
+    }
+  }
+}

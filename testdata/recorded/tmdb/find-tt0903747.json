@@ -1,0 +1,31 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/find/tt0903747",
+    "query": {
+      "external_source": "imdb_id"
+    }
+  },
+  "response": {
+    "body": {
+      "movie_results": [],
+      "person_results": [],
+      "tv_episode_results": [],
+      "tv_season_results": [],
+      "tv_results": [
+        {
+          "id": 1396,
+          "media_type": "tv",
+          "name": "Breaking Bad",
+          "original_name": "Breaking Bad",
+          "original_language": "en",
+          "first_air_date": "2008-01-20",
+          "overview": "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.",
+          "popularity": 250.3,
+          "poster_path": "/bb-poster.jpg"
+        }
+      ]
+    }
+  }
+}

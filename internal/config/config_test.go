@@ -89,7 +89,7 @@ gc:
 		APIKey string `yaml:"api_key"`
 	}
 	err = c.ProviderSettingsFor("tmdb").Decode(&strict)
-	if err == nil || !strings.Contains(err.Error(), "provider_settings.tmdb") || !strings.Contains(err.Error(), "base_url") {
+	if err == nil || !strings.HasPrefix(err.Error(), "provider_settings.tmdb: line ") || !strings.HasSuffix(err.Error(), `unknown key "base_url"`) {
 		t.Errorf("strict decode error = %v", err)
 	}
 

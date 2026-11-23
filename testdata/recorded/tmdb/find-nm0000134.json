@@ -1,0 +1,26 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/find/nm0000134",
+    "query": {
+      "external_source": "imdb_id"
+    }
+  },
+  "response": {
+    "body": {
+      "movie_results": [],
+      "tv_results": [],
+      "tv_episode_results": [],
+      "tv_season_results": [],
+      "person_results": [
+        {
+          "id": 380,
+          "name": "Robert De Niro",
+          "known_for_department": "Acting",
+          "profile_path": "/de-niro.jpg"
+        }
+      ]
+    }
+  }
+}

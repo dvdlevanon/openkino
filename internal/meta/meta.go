@@ -11,6 +11,7 @@ package meta
 import (
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -297,4 +298,24 @@ func newDoc(kind string) Doc {
 		return &Company{}
 	}
 	return nil
+}
+
+// Slug turns a name into lower-case ASCII letters and digits joined by single
+// dashes ("Action & Adventure" → "action-adventure"). Other characters,
+// including accented and non-Latin letters, act as separators.
+func Slug(s string) string {
+	var b []byte
+	dash := false
+	for _, r := range strings.ToLower(s) {
+		if r < 0x80 && (r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			if dash && len(b) > 0 {
+				b = append(b, '-')
+			}
+			b = append(b, byte(r))
+			dash = false
+			continue
+		}
+		dash = true
+	}
+	return string(b)
 }

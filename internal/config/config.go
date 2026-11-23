@@ -81,7 +81,7 @@ func (s Settings) Decode(v any) error {
 		return nil
 	}
 	if err := s.node.Load(v, yaml.WithKnownFields()); err != nil {
-		return fmt.Errorf("provider_settings.%s: %w", s.name, err)
+		return fmt.Errorf("provider_settings.%s: %s", s.name, strings.Join(yamlProblems(err), "; "))
 	}
 	return nil
 }

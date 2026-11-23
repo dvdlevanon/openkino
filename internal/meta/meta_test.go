@@ -572,3 +572,23 @@ func TestSubtitleFile(t *testing.T) {
 		t.Errorf("SubtitleFile = %q", got)
 	}
 }
+
+func TestSlug(t *testing.T) {
+	tests := map[string]string{
+		"Science Fiction":    "science-fiction",
+		"Action & Adventure": "action-adventure",
+		"  Heat (1995)  ":    "heat-1995",
+		"Sci-Fi & Fantasy":   "sci-fi-fantasy",
+		"WALL·E":             "wall-e",
+		"היט":                "",
+		"":                   "",
+	}
+	for in, want := range tests {
+		if got := Slug(in); got != want {
+			t.Errorf("Slug(%q) = %q, want %q", in, got, want)
+		}
+		if got := Slug(in); got != "" && !slugRe.MatchString(got) {
+			t.Errorf("Slug(%q) = %q is not a valid slug", in, got)
+		}
+	}
+}

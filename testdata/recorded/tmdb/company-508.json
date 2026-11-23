@@ -1,0 +1,17 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/company/508"
+  },
+  "response": {
+    "body": {
+      "id": 508,
+      "name": "Regency Enterprises",
+      "headquarters": "Los Angeles, California, USA",
+      "logo_path": "/regency.png",
+      "origin_country": "US",
+      "parent_company": null
+    }
+  }
+}

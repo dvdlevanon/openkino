@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/movie",
+    "query": {
+      "query": "Breaking Bad"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 1,
+      "results": [
+        {
+          "id": 559969,
+          "title": "El Camino: A Breaking Bad Movie",
+          "original_title": "El Camino: A Breaking Bad Movie",
+          "release_date": "2019-10-11",
+          "overview": "Jesse Pinkman flees.",
+          "popularity": 40.2
+        }
+      ]
+    }
+  }
+}

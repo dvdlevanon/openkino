@@ -1,0 +1,68 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/949/images",
+    "query": {
+      "include_image_language": "he,en,null"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 949,
+      "posters": [
+        {
+          "file_path": "/heat-poster.jpg",
+          "iso_639_1": "en",
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.6,
+          "aspect_ratio": 0.667
+        },
+        {
+          "file_path": "/heat-poster-he.jpg",
+          "iso_639_1": "he",
+          "width": 1000,
+          "height": 1500,
+          "vote_average": 5.2,
+          "aspect_ratio": 0.667
+        },
+        {
+          "file_path": "/heat-poster-textless.jpg",
+          "iso_639_1": null,
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.9,
+          "aspect_ratio": 0.667
+        }
+      ],
+      "backdrops": [
+        {
+          "file_path": "/heat-backdrop-en.jpg",
+          "iso_639_1": "en",
+          "width": 3840,
+          "height": 2160,
+          "vote_average": 5.8,
+          "aspect_ratio": 1.778
+        },
+        {
+          "file_path": "/heat-backdrop.jpg",
+          "iso_639_1": null,
+          "width": 1920,
+          "height": 1080,
+          "vote_average": 5.3,
+          "aspect_ratio": 1.778
+        },
+        {
+          "file_path": "/heat-backdrop-small.jpg",
+          "iso_639_1": null,
+          "width": 1280,
+          "height": 720,
+          "vote_average": 5.3,
+          "aspect_ratio": 1.778
+        }
+      ],
+      "logos": []
+    }
+  }
+}
