@@ -31,8 +31,29 @@
 | 23 | CLI: subcommands over the primitives | done | `internal/ingest` (the steps) and `internal/cli` (thin commands); see below. e2e: each command alone, a movie and an episode through every step, unclear matches asked and not asked, a broken source to `failed/`, duplicates kept or replaced, quota → queued requests, `subs export`, `check`, and a full rerun that changes nothing |
 | 24 | CLI: `ingest.sh` (plan + process), prompts, `resolve`, `gc` | done | See below. e2e: `ingest.sh` takes a movie, an episode and an unknown title from `raw/` to `library/` and `catalog.db`, a second run changes nothing, and a run on a terminal answers the waiting question; `resolve` (from `work/` and `failed/`), `gc` (dry run, trash, purge) |
 | 25 | API: read endpoints | done | `internal/api` and `openkino serve` (see below). e2e against a library built by the real pipeline: profiles, browse with every filter, sort and paging, title and season detail, video (player) data, people, companies, search, home, history, errors, and a catalog swapped by `build` while serving |
+| 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
 
 **Phases 0-2 complete, reviewed 2026-11-23.** Phase 3 (API, tasks 25-27) in progress.
+
+### Task 26: write endpoints
+
+- `PUT /api/progress/{videoId}` `{position_ms, duration_ms}`: past 90% the video is watched, and a
+  later rewind does not unwatch it. `PUT /api/watched/{videoId}` `{watched}` sets it by hand. The
+  guest's writes are accepted and not kept (no history).
+- `PUT /api/subtitles/{videoId}/choice` `{language, file, scope}`: a person's choice (confirmed,
+  so `subs pick` never overrides it), for the video or, for an episode, as the series default;
+  the file must be one of the video's candidates.
+- `PUT /api/subtitles/{videoId}/sync` `{file, anchors: [{at_ms, offset_ms, mode}]}`: validated by
+  the sync map rules; an empty list clears it. `POST .../export` `{file}` bakes it into the file and
+  clears it (the same code as `subs export`); subtitle files are served `no-cache` so the player
+  sees the new one.
+- `PUT /api/profiles/{id}/subtitle-style` (every problem reported at once) and `PUT
+  /api/audio/{videoId}` `{track}`.
+- `POST /api/subtitles/{videoId}/requests` `{language}`: "find more" runs `ingest.FindMore` live
+  (45 s limit); the new candidates go into the title's `meta.json` and `subs/`, and into `catalog.db`
+  (the server's one catalog write, as agreed), which it then reloads. Provider unreachable, quota
+  used up or no account: queued (202) for the next `ingest.sh` (`subs requests`); open requests
+  show in the video's data.
 
 ### Task 25: read endpoints
 

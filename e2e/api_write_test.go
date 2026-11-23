@@ -1,0 +1,265 @@
+package e2e
+
+import (
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestAPIProgress(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+	dana := s.newProfile("Dana")
+
+	// Half way: in progress, on home's continue row.
+	var p struct {
+		PositionMS int64 `json:"position_ms"`
+		Watched    bool  `json:"watched"`
+	}
+	if code := s.do(http.MethodPut, "/api/progress/tt0113277", dana, map[string]int64{"position_ms": 1000, "duration_ms": 2000}, &p); code != 200 || p.Watched {
+		t.Fatalf("progress: %d %+v", code, p)
+	}
+	var h homeJSON
+	s.get("/api/home?seed=1", dana, 200, &h)
+	if len(h.Continue) != 1 || h.Continue[0].VideoID != "tt0113277" {
+		t.Errorf("continue: %+v", h.Continue)
+	}
+	var page pageJSON
+	s.get("/api/titles?status=in-progress", dana, 200, &page)
+	if !slices.Equal(ids(page.Items), []string{"tt0113277"}) || page.Items[0].Progress == nil || page.Items[0].Progress.PositionMS != 1000 {
+		t.Errorf("in progress: %+v", page.Items)
+	}
+
+	// Past 90%: watched; a rewind does not unwatch it.
+	s.do(http.MethodPut, "/api/progress/tt0113277", dana, map[string]int64{"position_ms": 1850, "duration_ms": 2000}, &p)
+	if !p.Watched {
+		t.Errorf("at 92.5%%: %+v", p)
+	}
+	s.do(http.MethodPut, "/api/progress/tt0113277", dana, map[string]int64{"position_ms": 100, "duration_ms": 2000}, &p)
+	if !p.Watched {
+		t.Errorf("after a rewind: %+v", p)
+	}
+	s.get("/api/titles?status=watched", dana, 200, &page)
+	if !slices.Equal(ids(page.Items), []string{"tt0113277"}) {
+		t.Errorf("watched: %v", ids(page.Items))
+	}
+	// Watched titles are not suggested again; the episode is.
+	s.get("/api/home?seed=1", dana, 200, &h)
+	for _, r := range h.Rows {
+		for _, it := range r.Items {
+			if it.Title.ID == "tt0113277" {
+				t.Errorf("row %s suggests the watched Heat", r.Kind)
+			}
+		}
+	}
+	var hist []struct {
+		VideoID string `json:"video_id"`
+	}
+	s.get("/api/history", dana, 200, &hist)
+	if len(hist) != 1 || hist[0].VideoID != "tt0113277" {
+		t.Errorf("history: %+v", hist)
+	}
+
+	// Unmark it.
+	if code := s.do(http.MethodPut, "/api/watched/tt0113277", dana, map[string]bool{"watched": false}, nil); code != 200 {
+		t.Errorf("unwatch: %d", code)
+	}
+	s.get("/api/titles?status=watched", dana, 200, &page)
+	if len(page.Items) != 0 {
+		t.Errorf("still watched: %v", ids(page.Items))
+	}
+
+	// The guest keeps no history.
+	s.do(http.MethodPut, "/api/progress/tt0113277", guest, map[string]int64{"position_ms": 1000, "duration_ms": 2000}, nil)
+	s.get("/api/history", guest, 200, &hist)
+	if len(hist) != 0 {
+		t.Errorf("guest history: %+v", hist)
+	}
+
+	var bad apiError
+	for _, c := range []struct {
+		path string
+		body any
+	}{
+		{"/api/progress/tt0113277", map[string]int64{"position_ms": 999999, "duration_ms": 2000}},
+		{"/api/progress/tt0113277", map[string]any{"position": 5}},
+		{"/api/progress/tt9999999", map[string]int64{"position_ms": 1}},
+	} {
+		if code := s.do(http.MethodPut, c.path, dana, c.body, &bad); code != 400 && code != 404 {
+			t.Errorf("PUT %s %v: %d %s", c.path, c.body, code, bad.Error)
+		}
+	}
+}
+
+func TestAPISubtitlesAndStyle(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+	dana := s.newProfile("Dana")
+	he := "subs/he.opensubtitles-102.vtt"
+
+	// A person confirms the Hebrew subtitle.
+	var c choiceJSON
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0113277/choice", dana, map[string]string{"language": "he", "file": he}, &c); code != 200 || !c.Confirmed {
+		t.Fatalf("choice: %d %+v", code, c)
+	}
+	var bad apiError
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0113277/choice", dana, map[string]string{"language": "he", "file": "subs/he.x.vtt"}, &bad); code != 400 {
+		t.Errorf("unknown file: %d", code)
+	}
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0113277/choice", dana, map[string]string{"language": "he", "file": he, "scope": "series"}, &bad); code != 400 {
+		t.Errorf("series scope on a movie: %d", code)
+	}
+	// The series default, for an episode.
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0903747-s01e04/choice", dana,
+		map[string]string{"language": "he", "file": "subs/he.embedded-1.vtt", "scope": "series"}, &c); code != 200 || c.Scope != "series" {
+		t.Errorf("series default: %d %+v", code, c)
+	}
+	var bb titleJSON
+	s.get("/api/titles/tt0903747", dana, 200, &bb)
+	if len(bb.SeriesDefault) != 1 || bb.SeriesDefault[0].File != "subs/he.embedded-1.vtt" {
+		t.Errorf("series default: %+v", bb.SeriesDefault)
+	}
+
+	// A sync map: +1.5 s holding from the start.
+	sync := map[string]any{"file": he, "anchors": []map[string]any{{"at_ms": 0, "offset_ms": 1500, "mode": "hold"}}}
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0113277/sync", dana, sync, nil); code != 200 {
+		t.Fatalf("sync: %d", code)
+	}
+	bad = apiError{}
+	if code := s.do(http.MethodPut, "/api/subtitles/tt0113277/sync", dana,
+		map[string]any{"file": he, "anchors": []map[string]any{{"at_ms": 0, "offset_ms": 0, "mode": "jump"}}}, &bad); code != 400 || !strings.Contains(bad.Error, `mode "jump"`) {
+		t.Errorf("bad sync: %d %s", code, bad.Error)
+	}
+	var v videoJSON
+	s.get("/api/videos/tt0113277", dana, 200, &v)
+	var hebrew subtitleJSON
+	for _, sub := range v.Subtitles {
+		if sub.File == he {
+			hebrew = sub
+		}
+	}
+	if len(hebrew.Sync) != 1 || hebrew.Sync[0].OffsetMS != 1500 {
+		t.Errorf("sync map: %+v", hebrew)
+	}
+	chosen := ""
+	for _, c := range v.Chosen {
+		if c.Language == "he" && c.Confirmed {
+			chosen = c.File
+		}
+	}
+	if chosen != he {
+		t.Errorf("chosen: %+v", v.Chosen)
+	}
+
+	// Export bakes it into the file; the map is cleared.
+	var msg struct{ Status, Message string }
+	if code := s.do(http.MethodPost, "/api/subtitles/tt0113277/export", dana, map[string]string{"file": he}, &msg); code != 200 || msg.Message != "exported "+he {
+		t.Fatalf("export: %d %+v", code, msg)
+	}
+	resp, err := http.Get(s.URL + hebrew.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "00:00:01.700 --> 00:00:02.400") || resp.Header.Get("Content-Type") != "text/vtt; charset=utf-8" {
+		t.Errorf("exported file (%s):\n%s", resp.Header.Get("Content-Type"), body)
+	}
+	v = videoJSON{}
+	s.get("/api/videos/tt0113277", dana, 200, &v)
+	for _, sub := range v.Subtitles {
+		if sub.File == he && len(sub.Sync) != 0 {
+			t.Errorf("map not cleared: %+v", sub.Sync)
+		}
+	}
+
+	// Style, per profile, every problem reported.
+	style := map[string]any{"size_percent": 140, "color": "#ffee00", "outline": 3, "font": "Noto Sans Hebrew"}
+	var prof profileJSON
+	if code := s.do(http.MethodPut, "/api/profiles/2/subtitle-style", 0, style, &prof); code != 200 || prof.Style.SizePercent != 140 || prof.Style.Font != "Noto Sans Hebrew" {
+		t.Errorf("style: %d %+v", code, prof)
+	}
+	bad = apiError{}
+	if code := s.do(http.MethodPut, "/api/profiles/2/subtitle-style", 0,
+		map[string]any{"size_percent": 10, "color": "red", "outline": 30, "font": ""}, &bad); code != 400 ||
+		!strings.Contains(bad.Error, "size_percent") || !strings.Contains(bad.Error, "color") || !strings.Contains(bad.Error, "outline") || !strings.Contains(bad.Error, "font") {
+		t.Errorf("bad style: %d %s", code, bad.Error)
+	}
+	if code := s.do(http.MethodPut, "/api/profiles/9/subtitle-style", 0, style, &bad); code != 404 {
+		t.Errorf("no profile: %d", code)
+	}
+
+	// Audio track.
+	if code := s.do(http.MethodPut, "/api/audio/tt0113277", dana, map[string]int{"track": 0}, nil); code != 200 {
+		t.Errorf("audio: %d", code)
+	}
+	if code := s.do(http.MethodPut, "/api/audio/tt0113277", dana, map[string]int{"track": 5}, &bad); code != 400 {
+		t.Errorf("bad audio: %d", code)
+	}
+
+	// Everything persists across a restart.
+	s.stop()
+	s = e.serve()
+	v = videoJSON{}
+	s.get("/api/videos/tt0113277", dana, 200, &v)
+	if v.AudioChoice == nil || *v.AudioChoice != 0 || v.Style.SizePercent != 140 {
+		t.Errorf("after the restart: audio %v, style %+v", v.AudioChoice, v.Style)
+	}
+	confirmed := false
+	for _, c := range v.Chosen {
+		confirmed = confirmed || (c.Language == "he" && c.File == he && c.Confirmed)
+	}
+	if !confirmed {
+		t.Errorf("choice lost: %+v", v.Chosen)
+	}
+	s.get("/api/titles/tt0903747", dana, 200, &bb)
+	if len(bb.SeriesDefault) != 1 {
+		t.Errorf("series default lost: %+v", bb.SeriesDefault)
+	}
+}
+
+func TestAPIFindMore(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+
+	// Online: English from OpenSubtitles joins the loose English one.
+	var msg struct{ Status, Message string }
+	if code := s.do(http.MethodPost, "/api/subtitles/tt0113277/requests", guest, map[string]string{"language": "en"}, &msg); code != 200 || msg.Status != "done" {
+		t.Fatalf("find more: %d %+v\n%s", code, msg, s.log())
+	}
+	var v videoJSON
+	s.get("/api/videos/tt0113277", guest, 200, &v)
+	var files []string
+	for _, sub := range v.Subtitles {
+		files = append(files, sub.File)
+	}
+	if !slices.Contains(files, "subs/en.opensubtitles-101.vtt") || !e.Exists("library", "movies", "heat-1995-tt0113277", "subs", "en.opensubtitles-101.vtt") {
+		t.Errorf("subtitles after find more: %v", files)
+	}
+	// Asked again: nothing new.
+	if s.do(http.MethodPost, "/api/subtitles/tt0113277/requests", guest, map[string]string{"language": "en"}, &msg); msg.Message != "nothing new found" {
+		t.Errorf("again: %+v", msg)
+	}
+	var bad apiError
+	if code := s.do(http.MethodPost, "/api/subtitles/tt0113277/requests", guest, map[string]string{"language": "fr"}, &bad); code != 400 {
+		t.Errorf("unconfigured language: %d", code)
+	}
+
+	// Offline (the provider unreachable): queued for the next ingest run.
+	s.stop()
+	e.WriteConfig(strings.Replace(e.Config(), e.Subs.URL(), "http://127.0.0.1:9", 1))
+	s = e.serve()
+	var q struct {
+		Status  string `json:"status"`
+		Message string `json:"message"`
+	}
+	if code := s.do(http.MethodPost, "/api/subtitles/tt0903747-s01e04/requests", guest, map[string]string{"language": "en"}, &q); code != 202 || q.Status != "queued" {
+		t.Fatalf("offline find more: %d %+v", code, q)
+	}
+	s.get("/api/videos/tt0903747-s01e04", guest, 200, &v)
+	if len(v.Requests) != 1 || v.Requests[0].Status != "queued" || v.Requests[0].Language != "en" {
+		t.Errorf("requests: %+v", v.Requests)
+	}
+}
