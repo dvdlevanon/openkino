@@ -25,8 +25,27 @@
 | 17 | Brain: `Matcher` | done | `internal/brain/match` (see below). Ambiguous cases (same title without a year, remakes, a wrong year) stay at confidence ≤ 0.5 with a reason naming both candidates |
 | 18 | Brain: `LanguageDetector` | done | `internal/brain/langdetect` (see below). The untagged Hebrew fixture and the windows-1255 one (decoded with only the configured languages) come out Hebrew; English fixtures English; 20 languages in the table |
 | 19 | Brain: `SubtitleScorer` | done | `internal/brain/subscore` (see below). A hash match scores 1 and wins over a candidate perfect on every other count; ranking tests for group, frame rate, partial tracks, other cuts, popularity, embedded |
+| 20 | Brain: `Suggester` | done | `internal/brain/suggest` (see below). A fixture library and history give the expected rows, labels and per-item reasons; rows rotate across visits; Guest gets only recently added and a surprise |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 20: Suggester
+
+- `Suggester` interface, `Rules` first. `Suggest(Input{library, the profile's history, now, seed,
+  surprise filter, limit})` returns rows, each with a kind, a label ("More from Michael Mann"), a
+  reason ("You watched Heat, directed by Michael Mann") and items that each say why ("Directed by
+  Michael Mann, like Heat"). Pure: the API (task 25) builds the input from the catalog and state.db.
+- Rules, as in the spec: next episode of each series in progress (after the last watched one, so a
+  skipped episode does not pull you back: "Next: S1 E5"); same director, and same lead actor (the
+  two top-billed), as something watched recently; unwatched in the most-watched genre + decade
+  ("Unwatched 90s crime"); recently added ("Added yesterday"); a random unwatched pick with
+  optional kind/genre filters ("Surprise me").
+- "Watched" means a movie seen to the end, or a series with any episode seen; a half-watched movie
+  does not drive suggestions (the resume card is for it). Watched movies and started series are
+  never suggested again outside the next-episode row.
+- Rotation: the seed picks which recent director/actor gets a row (in turn, one step per visit),
+  shuffles the order of the director, actor and genre rows and of their items. Next episodes stay
+  first; recently added and the surprise stay last. The same seed gives the same rows.
 
 ### Task 19: SubtitleScorer
 
