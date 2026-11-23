@@ -22,8 +22,24 @@
 | 14 | Tool: `SubtitleConverter` (SRT/ASS → WebVTT, encodings) | done | `internal/tool/subconv` (see below). The windows-1255 fixture converts to exactly the same WebVTT as its UTF-8 twin, with or without the Hebrew hint first. New dependency: `golang.org/x/text` |
 | 15 | Tools: `Hasher`, `ImageResizer` (JPEG), `DiskSpace` | done | `internal/tool/hasher`, `imgresize`, `diskspace` (see below). Hashes match an independent implementation; resized sizes and `df` figures checked |
 | 16 | Brain: `NameParser` (movies, series conventions, hints) | done | `internal/brain/nameparse` (see below). Table tests over 50 real-world names: release names, folder layouts, multi-episode files, hints, .nfo |
+| 17 | Brain: `Matcher` | done | `internal/brain/match` (see below). Ambiguous cases (same title without a year, remakes, a wrong year) stay at confidence ≤ 0.5 with a reason naming both candidates |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 17: Matcher
+
+- `Matcher` interface, `Rules` first. `Match(Query{title, year, kind}, candidates)` returns the best
+  candidate, a confidence, a reason, and every candidate ranked with its own score and reason (for
+  the interactive prompt). It does no I/O: `identify` (task 23) asks the providers and decides
+  whether to ask a person (`match.AutoAccept` = 0.75).
+- Title similarity: the better of word overlap and edit distance, against the title and the
+  original title, ignoring case, accents (Unicode normalisation from x/text, already a
+  dependency), punctuation, apostrophes, `&`/`and` and a leading article.
+- Score: the title similarity, times 1 for the right year, about 0.89 one year off, 0.69 two off,
+  0.55 otherwise; 0.8 when the name has no year (so a year-less match is never certain); halved
+  for the wrong kind. Popularity only orders ties; it never raises confidence.
+- Ambiguity: a runner-up within 0.1 of the best caps the confidence at 0.5, and the reason says
+  "Heat (1995) and Heat (1986) fit about equally; there is no year to tell them apart".
 
 ### Task 16: NameParser
 
