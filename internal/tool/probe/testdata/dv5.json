@@ -1,0 +1,110 @@
+{
+  "note": "hand-written in the shape of ffprobe -show_format -show_streams (and -show_frames for the first frame) JSON; ffmpeg cannot produce this file, so it is recorded here. Dolby Vision profile 5 (streaming rips): no HDR10 base layer, colour fields unset.",
+  "streams": {
+    "streams": [
+      {
+        "index": 0,
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "profile": "Main 10",
+        "width": 3840,
+        "height": 2160,
+        "pix_fmt": "yuv420p10le",
+        "avg_frame_rate": "24000/1001",
+        "r_frame_rate": "24000/1001",
+        "disposition": {
+          "default": 1,
+          "dub": 0,
+          "original": 0,
+          "comment": 0,
+          "lyrics": 0,
+          "karaoke": 0,
+          "forced": 0,
+          "hearing_impaired": 0,
+          "visual_impaired": 0,
+          "clean_effects": 0,
+          "attached_pic": 0,
+          "timed_thumbnails": 0,
+          "non_diegetic": 0,
+          "captions": 0,
+          "descriptions": 0,
+          "metadata": 0,
+          "dependent": 0,
+          "still_image": 0,
+          "multilayer": 0
+        },
+        "tags": {
+          "language": "und"
+        },
+        "side_data_list": [
+          {
+            "side_data_type": "DOVI configuration record",
+            "dv_version_major": 1,
+            "dv_version_minor": 0,
+            "dv_profile": 5,
+            "dv_level": 6,
+            "rpu_present_flag": 1,
+            "el_present_flag": 0,
+            "bl_present_flag": 1,
+            "dv_bl_signal_compatibility_id": 0,
+            "dv_md_compression": "none"
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "codec_name": "eac3",
+        "codec_type": "audio",
+        "channels": 6,
+        "channel_layout": "5.1(side)",
+        "disposition": {
+          "default": 1,
+          "dub": 0,
+          "original": 0,
+          "comment": 0,
+          "lyrics": 0,
+          "karaoke": 0,
+          "forced": 0,
+          "hearing_impaired": 0,
+          "visual_impaired": 0,
+          "clean_effects": 0,
+          "attached_pic": 0,
+          "timed_thumbnails": 0,
+          "non_diegetic": 0,
+          "captions": 0,
+          "descriptions": 0,
+          "metadata": 0,
+          "dependent": 0,
+          "still_image": 0,
+          "multilayer": 0
+        },
+        "tags": {
+          "language": "eng"
+        }
+      }
+    ],
+    "format": {
+      "filename": "x",
+      "nb_streams": 2,
+      "format_name": "matroska,webm",
+      "duration": "5400.123",
+      "size": "8000000000",
+      "tags": {}
+    }
+  },
+  "frame": {
+    "frames": [
+      {
+        "media_type": "video",
+        "color_primaries": "unknown",
+        "color_transfer": "unknown",
+        "color_space": "unknown",
+        "side_data_list": [
+          {
+            "side_data_type": "Dolby Vision RPU Data"
+          }
+        ]
+      }
+    ]
+  }
+}

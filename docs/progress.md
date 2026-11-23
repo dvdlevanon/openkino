@@ -17,8 +17,26 @@
 | 9 | Provider interfaces, compile-time registry, priority/fallback chain | done | `internal/provider` (see below). Fake providers prove the order, the fallback on not-found/empty/errors, and that cancelling stops the chain |
 | 10 | TMDB v3 provider: metadata, artwork, people | done | `internal/provider/tmdb` (see below). Tested against hand-written recorded responses for Heat, Breaking Bad and its episode, De Niro and Regency |
 | 11 | OpenSubtitles provider + account pool, usage in `state.db` | done | `internal/provider/opensubtitles` (see below). `internal/provider/all` lists the compiled-in providers; every command now rejects unknown providers in `openkino.yaml` (e2e) |
+| 12 | Tool: `Probe`, incl. Dolby Vision profile 5 detection | done | `internal/tool/probe` (see below). All nine generated clips classified correctly with the real ffprobe; DV 5, DV 8.1, HLG and cover art from recorded ffprobe output |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 12: Probe
+
+- Three ffprobe calls per file: format and streams; the first video frame (HDR10 mastering display
+  and content light metadata often live only there); the video packets of the last 10 seconds, so
+  a file **cut short** is caught (its header still claims the full duration). Faststart is read
+  from the MP4 box order directly (moov before mdat).
+- `Result`: container, duration, size, faststart, the main video stream (codec, pixel format, bit
+  depth, chroma, size, fps, colour, HDR10 metadata, Dolby Vision record), audio tracks (index,
+  codec, channels, layout, ISO 639-1 language, title), subtitle streams (text or image), and a
+  count of extra streams (cover art, data). `Meta()` gives the `meta.json` form.
+- `Check` is the media spec as code. `Report` says what is fatal (→ `failed/`), why the video must
+  be re-encoded, which audio tracks must become AAC, and why a remux is needed (container,
+  faststart, subtitle or extra streams inside). The encoder (task 13) acts only on this.
+- Dolby Vision: profile 5 (no base layer to keep) is fatal. Profiles with an HDR10 base layer
+  (8.1, 7) count as HDR10, since that is what an AV1 encode keeps; SDR-compatible ones as SDR.
+- Recorded ffprobe JSON in `internal/tool/probe/testdata/` covers what ffmpeg cannot make.
 
 ### Task 11: OpenSubtitles
 
@@ -176,6 +194,13 @@ gc: {trash_days: 30}
 ```
 
 ## Spec questions
+
+- **HLG (task 12).** The spec covers SDR and HDR10 only. Probe classifies HLG (and Dolby Vision
+  8.4, whose base layer is HLG) and, for now, `Check` sends it to `failed/` with "HLG HDR is not
+  supported yet". The alternative is to keep HLG as is (AV1 carries it fine, and browsers play it),
+  which would add `hlg` to the dynamic ranges in `meta.json`. Which do you want?
+- **Dolby Vision 8.1 / 7 (task 12).** Counted as HDR10: the AV1 encode keeps the HDR10 base layer
+  and its metadata and drops the Dolby Vision layer. OK?
 
 - **`meta.json` shape (task 8)**, please confirm:
   - Metadata in several languages: each title keeps `text` per configured metadata language.
