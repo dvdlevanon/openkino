@@ -32,8 +32,26 @@
 | 24 | CLI: `ingest.sh` (plan + process), prompts, `resolve`, `gc` | done | See below. e2e: `ingest.sh` takes a movie, an episode and an unknown title from `raw/` to `library/` and `catalog.db`, a second run changes nothing, and a run on a terminal answers the waiting question; `resolve` (from `work/` and `failed/`), `gc` (dry run, trash, purge) |
 | 25 | API: read endpoints | done | `internal/api` and `openkino serve` (see below). e2e against a library built by the real pipeline: profiles, browse with every filter, sort and paging, title and season detail, video (player) data, people, companies, search, home, history, errors, and a catalog swapped by `build` while serving |
 | 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
+| 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests |
 
-**Phases 0-2 complete, reviewed 2026-11-23.** Phase 3 (API, tasks 25-27) in progress.
+**Phases 0-2 complete, reviewed 2026-11-23. Phase 3 (API, tasks 25-27) complete: waiting for review.**
+
+### Task 27: media and pictures
+
+- `GET /media/{videoId}/video` (`video/mp4`), `GET /media/{videoId}/subs/{file}` (`text/vtt;
+  charset=utf-8`, only the video's own candidates) and `GET /img/{kind}/{id}/{name}` (`kind` is
+  `title`, `episode`, `person` or `company`; `name` is an original like `poster.jpg` or a resized
+  copy like `poster-400.jpg`, served from `img/`) are plain files through `http.ServeContent`:
+  byte ranges, `Last-Modified`, an `ETag` (size and time), `304`, `416`. Nothing is transcoded.
+- Video and pictures: `Cache-Control: private, max-age=3600`; subtitles `no-cache` (export
+  rewrites them in place).
+- Paths are never built from the request: the video's file comes from the catalog, a subtitle must
+  be one of the video's, and picture names must match `poster|backdrop|still|photo|logo` with an
+  optional width, so nothing outside the title's folder can be reached.
+- **Seeking in a real browser** (the task's "done when"): `TestSeekInBrowser` serves a page that
+  loads a library video from `openkino serve` in headless Chromium, seeks to 1.5 s, and checks
+  that the browser got there and that the server answered with `206` range responses. It runs in
+  the offline namespace too; it skips only where no Chromium/Chrome is installed.
 
 ### Task 26: write endpoints
 
