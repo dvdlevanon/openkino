@@ -12,7 +12,7 @@
   import Queue from './pages/Queue.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
-  import { match, links } from './lib/paths.js';
+  import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
   import { session, refresh } from './lib/profile.svelte.js';
 
@@ -50,17 +50,11 @@
     {#key router.path + router.search}
       <page.component {...page.params} />
     {/key}
-    {#if !bare}
-      <footer><a href={links.queue()}>Encode queue</a></footer>
-    {/if}
   </main>
   {#if !bare}<TabBar />{/if}
 {/if}
 
 <style>
-  footer { padding: 40px var(--gutter) 24px; font-size: 13px; }
-  footer a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
-  footer a:hover { color: var(--text); }
   @media (max-width: 720px) {
     main:not(.bare) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   }
