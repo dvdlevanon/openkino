@@ -201,6 +201,11 @@ func (e *Env) fetchOpenSubtitles(ctx context.Context, j *job.Job, cs *candidates
 	found, err := set.Subtitles.SearchSubtitles(ctx, e.subtitleQuery(j, want))
 	switch {
 	case errors.Is(err, provider.ErrNotFound):
+		for _, l := range want {
+			if err := e.recordLookup(ctx, VideoID(j.Match), state.LookupSubtitles, l, false); err != nil {
+				return 0, "", err
+			}
+		}
 		return 0, "none found for " + strings.Join(want, ", "), nil
 	case err != nil:
 		return 0, e.queue(ctx, j, want, err), nil
@@ -231,13 +236,15 @@ func (e *Env) fetchOpenSubtitles(ctx context.Context, j *job.Job, cs *candidates
 			got++
 		}
 	}
-	if stopped == nil {
-		return got, "", nil
-	}
 	var pending []string
 	for _, l := range want {
-		if !slices.ContainsFunc(cs.List, func(c candidate) bool { return c.Language == l }) {
-			pending = append(pending, l)
+		has := slices.ContainsFunc(cs.List, func(c candidate) bool { return c.Language == l })
+		if !has && stopped != nil {
+			pending = append(pending, l) // queued below; not a search that found nothing
+			continue
+		}
+		if err := e.recordLookup(ctx, VideoID(j.Match), state.LookupSubtitles, l, has); err != nil {
+			return got, "", err
 		}
 	}
 	if len(pending) == 0 {

@@ -355,6 +355,31 @@ func (s *Store) UsageToday(ctx context.Context) (map[string]int, error) {
 
 func (s *Store) today() string { return s.now().UTC().Format(time.DateOnly) }
 
+// RecordLookup records a search, replacing the last one for its item, kind
+// and language.
+func (s *Store) RecordLookup(ctx context.Context, l state.Lookup) error {
+	at := l.At
+	if at.IsZero() {
+		at = s.now()
+	}
+	err := s.q.RecordLookup(ctx, db.RecordLookupParams{
+		ItemID: l.ItemID, Kind: l.Kind, Language: l.Language, Found: boolInt(l.Found), At: at.Unix(),
+	})
+	if err != nil {
+		return fmt.Errorf("lookup %s %s %s: %w", l.ItemID, l.Kind, l.Language, err)
+	}
+	return nil
+}
+
+// LastLookup returns the last search for an item's kind in a language.
+func (s *Store) LastLookup(ctx context.Context, itemID, kind, language string) (state.Lookup, error) {
+	r, err := s.q.GetLookup(ctx, db.GetLookupParams{ItemID: itemID, Kind: kind, Language: language})
+	if err != nil {
+		return state.Lookup{}, notFound(err, "lookup %s %s %s", itemID, kind, language)
+	}
+	return state.Lookup{ItemID: r.ItemID, Kind: r.Kind, Language: r.Language, Found: r.Found == 1, At: time.Unix(r.At, 0).UTC()}, nil
+}
+
 func notFound(err error, format string, args ...any) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf(format+": %w", append(args, state.ErrNotFound)...)

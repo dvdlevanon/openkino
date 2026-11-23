@@ -324,6 +324,40 @@ func TestSubtitleRequests(t *testing.T) {
 	}
 }
 
+func TestLookups(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	if _, err := s.LastLookup(ctx, "tt0113277", state.LookupSubtitles, "he"); !errors.Is(err, state.ErrNotFound) {
+		t.Fatalf("no lookup yet: %v", err)
+	}
+	if err := s.RecordLookup(ctx, state.Lookup{ItemID: "tt0113277", Kind: state.LookupSubtitles, Language: "he"}); err != nil {
+		t.Fatal(err)
+	}
+	later := t0.Add(48 * time.Hour)
+	if err := s.RecordLookup(ctx, state.Lookup{ItemID: "tt0113277", Kind: state.LookupText, Language: "he", Found: true, At: later}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LastLookup(ctx, "tt0113277", state.LookupSubtitles, "he")
+	want := state.Lookup{ItemID: "tt0113277", Kind: state.LookupSubtitles, Language: "he", At: t0}
+	if err != nil || got != want {
+		t.Errorf("subtitles = %+v, %v; want %+v (At defaults to now)", got, err, want)
+	}
+	c.set(later)
+	if err := s.RecordLookup(ctx, state.Lookup{ItemID: "tt0113277", Kind: state.LookupSubtitles, Language: "he", Found: true}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.LastLookup(ctx, "tt0113277", state.LookupSubtitles, "he")
+	if !got.Found || got.At != later {
+		t.Errorf("after a second search = %+v; want it replaced", got)
+	}
+	if got, _ := s.LastLookup(ctx, "tt0113277", state.LookupText, "he"); !got.Found || got.At != later {
+		t.Errorf("text = %+v", got)
+	}
+	if err := s.RecordLookup(ctx, state.Lookup{ItemID: "x", Kind: "posters", Language: "he"}); err == nil {
+		t.Errorf("bad kind accepted")
+	}
+}
+
 func TestReserveDownload(t *testing.T) {
 	s, c := newStore(t)
 	ctx := context.Background()

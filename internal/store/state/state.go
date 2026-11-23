@@ -1,7 +1,7 @@
 // Package state defines the StateStore: everything people did (profiles,
 // progress, subtitle choices and sync maps, audio choices, subtitle requests,
-// OpenSubtitles account usage). It is never rebuilt. The SQLite
-// implementation lives in state/sqlite.
+// OpenSubtitles account usage, searches of outside sources). It is never
+// rebuilt. The SQLite implementation lives in state/sqlite.
 package state
 
 import (
@@ -92,6 +92,22 @@ type SubtitleRequest struct {
 	UpdatedAt   time.Time
 }
 
+// Lookup kinds: what was searched for, in a language.
+const (
+	LookupSubtitles = "subtitles" // subtitles for a video
+	LookupText      = "text"      // a title's or an episode's title, overview and tagline
+	LookupBio       = "bio"       // a person's bio
+)
+
+// Lookup is the last search for something in one language.
+type Lookup struct {
+	ItemID   string // video, title or person id
+	Kind     string
+	Language string
+	Found    bool // the search found something
+	At       time.Time
+}
+
 // Profiles reads and changes profiles.
 type Profiles interface {
 	Profiles(ctx context.Context) ([]Profile, error)
@@ -141,11 +157,21 @@ type AccountUsage interface {
 	UsageToday(ctx context.Context) (map[string]int, error)
 }
 
+// Lookups records searches of outside sources.
+type Lookups interface {
+	// RecordLookup records a search, replacing the last one for its item,
+	// kind and language.
+	RecordLookup(ctx context.Context, l Lookup) error
+	// LastLookup returns the last search; ErrNotFound if there was none.
+	LastLookup(ctx context.Context, itemID, kind, language string) (Lookup, error)
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
 	Watching
 	Subtitles
 	AccountUsage
+	Lookups
 	Close() error
 }

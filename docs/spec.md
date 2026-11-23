@@ -61,6 +61,7 @@ One fixed layout under the drive root; every tool finds everything by convention
   openkino                       # the static binary
   openkino.yaml                  # config: providers, API keys, languages, port
   ingest.sh                      # the aggregator: raw/ -> library/
+  refresh.sh                     # brings library titles up to date with the config
   raw/                           # drop zone, any mess goes here
   work/<job-id>/                 # in-progress items, resumable
     job.json                     # match, steps done, errors
@@ -141,6 +142,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `serve` | Run the server |
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs; `--ready` for ingest.sh, `--summary` for its report |
+| `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
 | `subs requests` | Run queued subtitle searches (quota left them pending, or "find more" without internet) |
 
 **Series naming.** `Series Name/S01/…`, `s01`, `Season 01` and similar are all accepted; episode files directly under the series folder are season 1.
@@ -150,6 +152,20 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 1. **Plan:** `scan`, then `identify` for every job; ambiguous matches and duplicates are asked right away, one after another.
 2. **Process**, per job: free-space check → `probe` → `encode` if needed → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`.
 3. `build` once at the end, then a summary: added, failed, why.
+
+**`refresh.sh`** (bash) runs `refresh`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
+
+**`refresh`** fills in, for every library title (or the titles named), what the config now asks for and the title lacks:
+
+- Title and episode text (title, overview, tagline) in each metadata language; people's bios in each metadata language.
+- Subtitle candidates in each subtitle language that has none, searched and picked as in `subs fetch` and `subs pick`.
+
+Rules:
+
+- Only what is missing is fetched; what is there is never fetched or downloaded again, so a second run does nothing and makes no network calls.
+- Every search of an outside source (by ingest, `refresh` or the UI's "find more") is recorded in `state.db` with its result. A search that found nothing is not repeated by `refresh` for 30 days; the UI's "find more" always searches.
+- It never encodes, never identifies a title again and never changes an id; people's choices (confirmed subtitles, sync maps) are kept. Removing a language from the config removes nothing.
+- When the subtitle quota runs out it stops searching subtitles and says how many titles are left; the next run goes on.
 
 **`gc` cleans**
 
@@ -220,6 +236,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `audio_choice` | Profile + video id → audio track |
 | `subtitle_requests` | "Find more" requests from the UI and their status |
 | `subtitle_account_usage` | OpenSubtitles account, day, downloads used |
+| `lookups` | Item (video, title or person) + kind (subtitles, text, bio) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
 
@@ -324,7 +341,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Five phases, bottom up; every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Six phases, bottom up (the sixth, Refresh, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -360,6 +377,13 @@ Five phases, bottom up; every task ends with passing unit tests, a green end-to-
 | 30 | UI | Person, browse, search | Smoke tests pass |
 | 31 | UI | Player: subtitle renderer, sync panel, style | Sync anchors and export work end to end |
 | 32 | UI | Phone layout | Smoke tests at phone width |
+| 33 | Refresh | `refresh` and `refresh.sh`, searches recorded in `lookups` | e2e: adding a language fills it in; a second run makes no network calls; a search that found nothing waits 30 days |
+
+**Future phases** (not planned in detail yet)
+
+- **Re-processing heavy steps.** A title is never re-encoded once in the library; to re-encode (new settings, an encoder fix), the admin moves it back to `raw/` and runs `ingest.sh`. To settle: how `encode` is told to run on a file that already meets the media spec, how the title keeps its id, subtitles and sync, and whether a new openkino version marks steps to run again.
+- **Per-profile settings.** `openkino.yaml` sets the defaults; a profile overrides viewing settings (subtitle language and style, metadata language, UI language), choosing only among what the config prepares. Encoding, providers and fetched languages stay in the config only.
+- **Multi-language UI**, including right-to-left layout for Hebrew and Arabic.
 
 ## Open questions & decision log
 
@@ -382,6 +406,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-23 | Phase 5: `refresh.sh` brings library titles up to date with the config (metadata and subtitle languages only); searches that found nothing wait 30 days; re-encoding, per-profile settings and a multi-language UI are future phases |
 | 2026-11-23 | Phase 3 review: extra endpoints `POST /api/profiles`, `GET /api/genres`, `GET /api/videos/{videoId}`, `PUT /api/audio/{videoId}` |
 | 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |
 | 2026-11-22 | Brains: every judgment is an interface returning decision, confidence and reason |

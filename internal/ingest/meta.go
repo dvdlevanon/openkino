@@ -118,6 +118,9 @@ func (e *Env) titleInfo(ctx context.Context, dir string, m *job.Match, kind stri
 	if err != nil {
 		return 0, err
 	}
+	if err := e.recordTexts(ctx, m.ID, langs, pt.Text); err != nil {
+		return 0, err
+	}
 	t.IDs = pt.IDs
 	if ids.IsIMDbTitle(t.ID) && t.IDs.IMDb != t.ID {
 		t.IDs.IMDb = t.ID
@@ -211,9 +214,15 @@ func (e *Env) episodeMeta(ctx context.Context, j *job.Job, video *meta.Video) (s
 		pe, err := set.Metadata.Episode(ctx, series.IDs, m.Season, m.Episode, e.Cfg.MetadataLangs)
 		switch {
 		case errors.Is(err, provider.ErrNotFound):
+			if err := e.recordTexts(ctx, ep.ID, e.Cfg.MetadataLangs, nil); err != nil {
+				return "", err
+			}
 		case err != nil:
 			return "", err
 		default:
+			if err := e.recordTexts(ctx, ep.ID, e.Cfg.MetadataLangs, pe.Text); err != nil {
+				return "", err
+			}
 			ep.IDs = meta.IDs{TMDB: pe.IDs.TMDB}
 			if ids.IsIMDbTitle(pe.IDs.IMDb) {
 				ep.IDs.IMDb = pe.IDs.IMDb
@@ -273,6 +282,9 @@ func (e *Env) resolveCredits(ctx context.Context, dir string, credits []provider
 				return nil, 0, err
 			}
 			id = personID(p.IDs, c.Name)
+			if err := e.recordBios(ctx, id, e.Cfg.MetadataLangs, p.Bio); err != nil {
+				return nil, 0, err
+			}
 			entries = append(entries, personEntry{ID: id, Person: p})
 		}
 		byTMDB[tmdb] = id

@@ -14,28 +14,37 @@ import (
 	"github.com/dvdlevanon/openkino/internal/ingest"
 )
 
-// ingestScript is ingest.sh, written into the root by init.
-//
-//go:embed ingest.sh
-var ingestScript []byte
+// The scripts init writes into the root.
+var (
+	//go:embed ingest.sh
+	ingestScript []byte
+	//go:embed refresh.sh
+	refreshScript []byte
+)
 
-// managedMarker is the line that lets init keep ingest.sh up to date.
+// scripts are the root's scripts by file name.
+var scripts = []struct {
+	name string
+	data []byte
+}{{"ingest.sh", ingestScript}, {"refresh.sh", refreshScript}}
+
+// managedMarker is the line that lets init keep the scripts up to date.
 const managedMarker = "# managed by openkino init"
 
-// writeIngestScript writes ingest.sh if it is missing, or replaces an
-// older version that still carries the marker. It reports whether it
-// wrote the file.
-func writeIngestScript(path string) (bool, error) {
+// writeScript writes a script if it is missing, or replaces an older
+// version that still carries the marker. It reports whether it wrote the
+// file.
+func writeScript(path string, data []byte) (bool, error) {
 	old, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return false, err
-	case bytes.Equal(old, ingestScript) || !bytes.Contains(old, []byte(managedMarker)):
+	case bytes.Equal(old, data) || !bytes.Contains(old, []byte(managedMarker)):
 		return false, nil // up to date, or edited by hand
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, ingestScript, 0o755); err != nil {
+	if err := os.WriteFile(tmp, data, 0o755); err != nil {
 		return false, err
 	}
 	return true, os.Rename(tmp, path)
@@ -46,6 +55,7 @@ func moreCommands() []command {
 		{name: "resolve", summary: "fix a job's match by hand: resolve <job> <imdb id | none>", run: runResolve},
 		{name: "jobs", summary: "list jobs (--ready: ids ready to process; --summary)", run: runJobs},
 		{name: "gc", summary: "clean up into trash/ (--purge deletes old trash; --dry-run)", run: runGC},
+		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
 	}
 }
 
@@ -65,6 +75,26 @@ func runResolve(ctx context.Context, stdio *IO, args []string) error {
 	}
 	defer env.Close()
 	return report(stdio, *f.asJSON, "resolve", env.Resolve(ctx, pos[0], strings.ToLower(pos[1])))
+}
+
+func runRefresh(ctx context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "refresh")
+	dry := fs.Bool("dry-run", false, "list what would be looked up, change nothing")
+	verbose := fs.Bool("verbose", false, "log progress to stderr")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: openkino refresh [flags] [title id | folder name…]")
+		fs.PrintDefaults()
+	}
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	env, err := openEnv(stdio, *verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	return report(stdio, *asJSON, "refresh", env.Refresh(ctx, pos, *dry))
 }
 
 func runJobs(_ context.Context, stdio *IO, args []string) error {

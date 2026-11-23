@@ -61,6 +61,7 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 	tmp := filepath.Join(e.L.Work(), ".find-more", videoID)
 	defer os.RemoveAll(tmp)
 	added := 0
+	stopped := false // quota or outage after some came
 	for _, r := range picks(found, language) {
 		file := meta.SubtitleFile(language, meta.SourceOpenSubtitles, r.ID)
 		if slices.ContainsFunc(v.Subtitles, func(s meta.Subtitle) bool { return s.File == file }) {
@@ -69,7 +70,8 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 		raw := filepath.Join(tmp, "opensubtitles-"+r.ID+subtitleExt(r.FileName))
 		if err := e.downloadSubtitle(ctx, set.Subtitles, r, raw); err != nil {
 			if added > 0 && (errors.Is(err, provider.ErrQuota) || errors.Is(err, provider.ErrUnavailable)) {
-				break // keep what came; the request is done for now
+				stopped = true // keep what came; the request is done for now
+				break
 			}
 			return "", err
 		}
@@ -90,6 +92,12 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 			FPS: r.FPS, Downloads: r.Downloads, HashMatch: r.HashMatch,
 		})
 		added++
+	}
+	if !stopped || added > 0 {
+		has := slices.ContainsFunc(v.Subtitles, func(s meta.Subtitle) bool { return s.Language == language })
+		if err := e.recordLookup(ctx, videoID, state.LookupSubtitles, language, has); err != nil {
+			return "", err
+		}
 	}
 	gone := ""
 	if removed > 0 {

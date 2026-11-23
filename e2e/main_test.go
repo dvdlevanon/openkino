@@ -102,9 +102,16 @@ func openkinoWith(t *testing.T, dir, stdin string, interactive bool, args ...str
 // on a terminal.
 func openkinoScript(t *testing.T, root, stdin string) result {
 	t.Helper()
+	return runScript(t, root, "ingest.sh", stdin)
+}
+
+// runScript runs one of the root's scripts with args; a non-empty stdin is
+// answered as on a terminal.
+func runScript(t *testing.T, root, script, stdin string, args ...string) result {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "bash", filepath.Join(root, "ingest.sh"))
+	cmd := exec.CommandContext(ctx, "bash", append([]string{filepath.Join(root, script)}, args...)...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), offlineEnv...)
 	cmd.Env = append(cmd.Env, "OPENKINO_INTERACTIVE=0")
@@ -117,7 +124,7 @@ func openkinoScript(t *testing.T, root, stdin string) result {
 	err := cmd.Run()
 	var exitErr *exec.ExitError
 	if err != nil && !errors.As(err, &exitErr) {
-		t.Fatalf("running ingest.sh: %v", err)
+		t.Fatalf("running %s: %v", script, err)
 	}
 	return result{Code: cmd.ProcessState.ExitCode(), Stdout: out.String(), Stderr: errb.String()}
 }

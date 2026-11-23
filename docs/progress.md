@@ -37,8 +37,29 @@
 | 30 | UI: person, browse, search | done | See below. Smoke tests: a person (bio, photo, roles, role filter), a company, a missing company, search from the header (people, titles, nothing found), browse by type, genre, decade, person (found by name), status, subtitle language and sort, the header's Series link, and history (and the guest's lack of it) |
 | 31 | UI: player: subtitle renderer, sync panel, style | done | See below. End to end in Chromium: Hebrew drawn right to left by openkino, a +1 s nudge adds an anchor that the server saves and that moves the cues, a fine nudge moves the same anchor, "save into the file" rewrites the `.vtt` with the shifted times and clears the map, the style is saved for the profile and resizes the text, another language, a live "find more", and the position saved on leaving and resumed on return |
 | 32 | UI: phone layout | done | See below. Every screen at 390px (an emulated phone): one column, the bottom tab bar, the header's links hidden, nothing scrolling sideways, header and tab bar targets at least 44px; the tab bar and phone search work; the player's panel is a sheet under the video |
+| 33 | Refresh: `refresh` and `refresh.sh`, searches recorded in `lookups` | done | See below. e2e: with Hebrew metadata and English subtitles added to the config, `refresh.sh` adds Hebrew title, series, episode and bio texts and English subtitles, and the catalog shows the Hebrew titles; with nothing new, and on a second run, no network calls at all; searches that found nothing run again only once aged 31 days; with the quota used up it stops and the next run finishes |
 
-**All phases (0-4) complete; phase 4 reviewed 2026-11-23.** The build plan is done.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 5 (Refresh) is waiting for review.
+
+### Task 33: refresh
+
+- `openkino refresh [title id | folder name…] [--dry-run]` and `refresh.sh` (refresh, then build;
+  written and kept up to date by `init`, like `ingest.sh`). It only reads library titles and fills
+  in what the config asks for and they lack: texts (`meta.json` `text`) of movies, series and
+  episodes and people's bios in each metadata language, and subtitles in each subtitle language
+  with no candidate (the same search, download and ranking as "find more").
+- What counts as there: a language key in `text`, a non-empty bio, any candidate in the language.
+  Genres, names and pictures are not looked up again.
+- `state.db` migration 0003: `lookups` (item, kind, language → found, at). Ingest's `meta` and
+  `subs fetch`, "find more" and refresh record every search; a search with a language queued for
+  lack of quota is not recorded, so it is not taken for "found nothing". Refresh skips a language
+  searched within 30 days (`ingest.LookupWait`); "find more" in the UI always searches.
+- Quota used up, provider unreachable or not set up: that kind of lookup stops for the run, with
+  one line saying how many items are left; the others go on.
+- One TMDB call per title, episode or person that lacks a language (translations come with the
+  details), never one per language.
+- Titles placed before this task have no lookups recorded, so the first refresh searches once
+  what they lack (e.g. Black Creek's Hebrew subtitles), then waits 30 days.
 
 ### TMDB checked against the live API (2026-11-23)
 

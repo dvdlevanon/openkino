@@ -10,6 +10,14 @@ type AudioChoice struct {
 	TrackIdx  int64
 }
 
+type Lookup struct {
+	ItemID   string
+	Kind     string
+	Language string
+	Found    int64
+	At       int64
+}
+
 type Profile struct {
 	ID          int64
 	Name        string

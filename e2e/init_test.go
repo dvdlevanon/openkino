@@ -34,8 +34,8 @@ func TestInitFreshRoot(t *testing.T) {
 		t.Fatalf("bad JSON: %v\n%s", err, r.Stdout)
 	}
 	n := len(got.Created)
-	if got.Root != root || n != len(layoutDirs)+4 || got.Created[n-3] != "db/catalog.db" || got.Created[n-2] != "db/state.db" ||
-		got.Created[n-1] != "ingest.sh" {
+	if got.Root != root || n != len(layoutDirs)+5 || got.Created[n-4] != "db/catalog.db" || got.Created[n-3] != "db/state.db" ||
+		got.Created[n-2] != "ingest.sh" || got.Created[n-1] != "refresh.sh" {
 		t.Errorf("init result: %+v", got)
 	}
 	for _, d := range layoutDirs {
@@ -62,9 +62,11 @@ func TestInitFreshRoot(t *testing.T) {
 		t.Errorf("fresh catalog search: %v, %v", hits, err)
 	}
 
-	// ingest.sh is there and runnable.
-	if fi, err := os.Stat(filepath.Join(root, "ingest.sh")); err != nil || fi.Mode().Perm()&0o100 == 0 {
-		t.Errorf("ingest.sh: %v %v", fi, err)
+	// ingest.sh and refresh.sh are there and runnable.
+	for _, s := range []string{"ingest.sh", "refresh.sh"} {
+		if fi, err := os.Stat(filepath.Join(root, s)); err != nil || fi.Mode().Perm()&0o100 == 0 {
+			t.Errorf("%s: %v %v", s, fi, err)
+		}
 	}
 
 	// state.db exists with the guest profile.

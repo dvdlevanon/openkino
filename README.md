@@ -17,7 +17,7 @@ with SVT-AV1.
 ## Use
 
     cd /mnt/kino
-    ./openkino init --subtitles he,en   # layout, openkino.yaml, ingest.sh
+    ./openkino init --subtitles he,en   # layout, openkino.yaml, ingest.sh, refresh.sh
     $EDITOR openkino.yaml               # TMDB key, OpenSubtitles accounts
     cp -r ~/Downloads/Heat.1995.1080p... raw/
     ./ingest.sh                         # questions first, then the long work
@@ -25,3 +25,8 @@ with SVT-AV1.
 
 `ingest.sh` can be run again at any time; it only does what is left. `./openkino jobs` shows
 where every file is; `./openkino help` lists the single steps.
+
+After changing `openkino.yaml` (say, adding a metadata or subtitle language), `./refresh.sh`
+fills in what the titles already in the library lack, and rebuilds the catalog.
+`./refresh.sh --dry-run` lists what it would look up. It never re-encodes; running it again
+does nothing, and a search that found nothing waits 30 days.
