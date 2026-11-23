@@ -36,8 +36,9 @@
 | 29 | UI: home, movie, series pages | done | See below. Smoke tests: home as a new and a returning profile (resume card, rows with reasons, genres, "Surprise me", a card opening a title without reloading the app), the movie page (facts, credits, companies, up next, audio and subtitle choice, mark watched) and the series page (play next, seasons, episodes, series-wide subtitles, mark an episode watched) |
 | 30 | UI: person, browse, search | done | See below. Smoke tests: a person (bio, photo, roles, role filter), a company, a missing company, search from the header (people, titles, nothing found), browse by type, genre, decade, person (found by name), status, subtitle language and sort, the header's Series link, and history (and the guest's lack of it) |
 | 31 | UI: player: subtitle renderer, sync panel, style | done | See below. End to end in Chromium: Hebrew drawn right to left by openkino, a +1 s nudge adds an anchor that the server saves and that moves the cues, a fine nudge moves the same anchor, "save into the file" rewrites the `.vtt` with the shifted times and clears the map, the style is saved for the profile and resizes the text, another language, a live "find more", and the position saved on leaving and resumed on return |
+| 32 | UI: phone layout | done | See below. Every screen at 390px (an emulated phone): one column, the bottom tab bar, the header's links hidden, nothing scrolling sideways, header and tab bar targets at least 44px; the tab bar and phone search work; the player's panel is a sheet under the video |
 
-**Phases 0-3 complete, reviewed 2026-11-23.** Phase 4 (web UI, tasks 28-32) in progress.
+**Phases 0-3 complete, reviewed 2026-11-23. Phase 4 (web UI, tasks 28-32) complete, waiting for review.**
 
 ### TMDB checked against the live API (2026-11-23)
 
@@ -128,6 +129,28 @@
 - Progress is saved every 5 s while playing, on pause, at the end and on leaving (`keepalive`).
 - Fixed on the way: `/media/...` and `/img/...` paths that match no route (e.g. an empty file
   name) returned the UI's `index.html`; they are now 404.
+
+### Task 32: phone layout
+
+- Below 720px: the header keeps the logo, a search button and the profile; the sections move to
+  a bottom tab bar (Home, Movies, Series, Browse, History); the search page gets its own box;
+  rows of cards get smaller cards; grids two or three across; the player's panel becomes a
+  sheet under the video. The player has no header or tab bar at any width.
+- Found by the tap-size check: the logo link was 24px tall; every header link is 44px now.
+- e2e: Chrome will not make a window narrower than 500px, so phone tests emulate a 390x844
+  mobile viewport. `clickText` clicks the first *visible* match (the tab bar's links exist,
+  hidden, on desktop).
+
+### Phase 4 for review
+
+- New endpoint `GET /api/languages` (task 30). Keep?
+- Subtitle language per profile in the browser, file choice shared in `state.db` (task 29);
+  series-wide subtitles set both (task 29). OK?
+- New sync anchors hold rather than slide; a nudge within 10 s (subtitle time) of an anchor moves
+  it (task 31). OK?
+- Audio track choice is saved, but Chrome and Firefox play only the first track of an MP4 (no
+  `audioTracks` support without a flag); switching works in Safari. Fine for now?
+- System fonts instead of the mockups' Google Fonts (offline). OK?
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

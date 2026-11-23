@@ -46,8 +46,11 @@ func (b *browser) allowError(text string) {
 	b.mu.Unlock()
 }
 
-// desktop is the window size of the smoke tests.
-var desktop = [2]int{1440, 900}
+// desktop and phone are the window sizes of the smoke tests.
+var (
+	desktop = [2]int{1440, 900}
+	phone   = [2]int{390, 844}
+)
 
 func (s *server) browser(size [2]int) *browser {
 	t := s.t
@@ -60,7 +63,12 @@ func (s *server) browser(size [2]int) *browser {
 	actx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
 	ctx, cancelCtx := chromedp.NewContext(actx)
 	b := &browser{t: t, s: s, ctx: ctx}
-	if err := chromedp.Do(ctx); err != nil { // starts the browser
+	var start []chromedp.Action[chromedp.Void]
+	if size[0] < 500 {
+		// Chrome's windows are at least 500px wide: emulate a phone.
+		start = append(start, chromedp.EmulateViewport(int64(size[0]), int64(size[1]), chromedp.EmulateScale(2), chromedp.EmulateMobile))
+	}
+	if err := chromedp.Do(ctx, start...); err != nil { // starts the browser
 		cancelCtx()
 		cancelAlloc()
 		t.Fatalf("starting %s: %v", path, err)
@@ -152,11 +160,19 @@ func (b *browser) click(selector string) {
 	b.run("click "+selector, chromedp.Click(chromedp.CSS(selector), chromedp.NodeVisible))
 }
 
-// clickText clicks the visible link or button whose text contains text.
+// clickText clicks, with the mouse, the first visible link or button whose
+// text contains text.
 func (b *browser) clickText(text string) {
 	b.t.Helper()
-	xp := fmt.Sprintf(`//*[self::a or self::button][contains(normalize-space(.), %s)]`, xpathString(text))
-	b.run(fmt.Sprintf("click %q", text), chromedp.Click(chromedp.Search(xp), chromedp.NodeVisible))
+	// Mark the element in the page, then click it as a person would.
+	b.wait(`(() => {
+		document.querySelectorAll('[data-e2e-click]').forEach(e => e.removeAttribute('data-e2e-click'));
+		const el = [...document.querySelectorAll('a, button')].find(e =>
+			e.offsetParent !== null && e.textContent.replace(/\s+/g, ' ').includes(` + jsString(text) + `));
+		if (el) el.setAttribute('data-e2e-click', '');
+		return !!el;
+	})()`)
+	b.run(fmt.Sprintf("click %q", text), chromedp.Click(chromedp.CSS(`[data-e2e-click]`), chromedp.NodeVisible))
 }
 
 // typeInto types text into the input a CSS selector finds.
@@ -177,15 +193,16 @@ func evalAs[T any](b *browser, js string) T {
 	return v
 }
 
-func xpathString(s string) string {
-	if !strings.Contains(s, `"`) {
-		return `"` + s + `"`
-	}
-	return `'` + s + `'`
-}
-
 // pathname is where the UI is now.
 func (b *browser) pathname() string {
 	b.t.Helper()
 	return evalAs[string](b, `location.pathname + location.search`)
+}
+
+// noHorizontalScroll fails when the page is wider than the window.
+func (b *browser) noHorizontalScroll() {
+	b.t.Helper()
+	if over := evalAs[int](b, `document.documentElement.scrollWidth - document.documentElement.clientWidth`); over > 0 {
+		b.t.Errorf("%s scrolls sideways by %dpx", b.pathname(), over)
+	}
 }

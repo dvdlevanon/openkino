@@ -3,7 +3,7 @@
   import TitleCard from '../components/TitleCard.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
-  import { router } from '../lib/router.svelte.js';
+  import { router, navigate } from '../lib/router.svelte.js';
   import { src, initials, meta } from '../lib/format.js';
 
   const q = router.query.get('q')?.trim() || '';
@@ -11,9 +11,20 @@
   let error = $state('');
   if (q) api.get('/api/search?q=' + encodeURIComponent(q)).then((r) => (found = r)).catch((e) => (error = e.message));
   const empty = $derived(found && !found.titles.length && !found.people.length && !found.companies.length);
+
+  // Phones have no search box in the header: this one.
+  let text = $state(q);
+  let timer;
+  function typed() {
+    clearTimeout(timer);
+    timer = setTimeout(() => text.trim() && navigate(links.search(text.trim()), { replace: true }), 300);
+  }
 </script>
 
 <div class="page">
+  <form class="box" role="search" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); if (text.trim()) navigate(links.search(text.trim()), { replace: true }); }}>
+    <input type="search" bind:value={text} oninput={typed} placeholder="Titles, actors, directors" aria-label="Search the library" />
+  </form>
   <h1>{q ? `Results for “${q}”` : 'Search'}</h1>
   {#if !q}
     <p class="muted">Type a title, an actor, a director or a company in the search box.</p>
@@ -65,6 +76,15 @@
 
 <style>
   h1 { font-size: 28px; margin-bottom: 24px; }
+  .box { display: none; margin-bottom: 20px; }
+  .box input {
+    width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 16px;
+  }
+  @media (max-width: 720px) {
+    .box { display: block; }
+    h1 { font-size: 22px; }
+  }
   section { margin-bottom: 40px; }
   .list { display: flex; flex-wrap: wrap; gap: 12px; }
   .item {

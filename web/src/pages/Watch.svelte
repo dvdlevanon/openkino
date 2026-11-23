@@ -381,5 +381,17 @@
     display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
   }
   .big { min-height: 52px; font-size: 17px; }
+  /* Phones: the panel is a sheet under the video. */
+  @media (max-width: 720px) {
+    .player { flex-direction: column; }
+    .stage { flex: 1 1 45%; min-height: 0; }
+    .player :global(.panel) { width: 100%; height: auto; flex: 1 1 55%; border-left: 0; border-top: 1px solid var(--border); padding: 16px; }
+    .top { padding: 10px 12px; }
+    .bottom { padding: 10px 12px 12px; }
+    .timeline { gap: 8px; }
+    .t { min-width: 40px; }
+    .buttons { gap: 4px; }
+    .accent { padding: 0 12px; }
+  }
   .banner { position: absolute; top: 80px; left: 24px; right: 24px; margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); }
 </style>

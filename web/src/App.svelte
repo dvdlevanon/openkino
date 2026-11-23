@@ -1,5 +1,6 @@
 <script>
   import Header from './components/Header.svelte';
+  import TabBar from './components/TabBar.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
   import Title from './pages/Title.svelte';
@@ -43,9 +44,16 @@
   <Profiles />
 {:else}
   {#if !bare}<Header />{/if}
-  <main id="main">
+  <main id="main" class:bare>
     {#key router.path + router.search}
       <page.component {...page.params} />
     {/key}
   </main>
+  {#if !bare}<TabBar />{/if}
 {/if}
+
+<style>
+  @media (max-width: 720px) {
+    main:not(.bare) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  }
+</style>

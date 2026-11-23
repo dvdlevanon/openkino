@@ -37,6 +37,9 @@
     {/each}
   </nav>
   <div class="grow"></div>
+  <a class="find" href={links.search('')} aria-label="Search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+  </a>
   <form role="search" onsubmit={submit}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
     <input type="search" bind:value={q} oninput={typed} placeholder="Titles, actors, directors" aria-label="Search" />
@@ -51,7 +54,7 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
     padding: 14px var(--gutter); border-bottom: 1px solid var(--line);
   }
-  .logo { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--accent); }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--accent); }
   nav { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; font-weight: 500; }
   nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
   nav a.on { color: var(--accent); }
@@ -62,4 +65,15 @@
   }
   input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; }
   .me { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .find {
+    display: none; width: 44px; height: 44px; border-radius: 8px; background: var(--surface);
+    align-items: center; justify-content: center;
+  }
+  /* Phones: the tab bar has the sections; search gets its own page. */
+  @media (max-width: 720px) {
+    header { flex-wrap: nowrap; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+    nav, form { display: none; }
+    .find { display: inline-flex; }
+    .logo { font-size: 20px; }
+  }
 </style>
