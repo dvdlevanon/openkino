@@ -253,6 +253,10 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /media/{videoId}/video` | The MP4, with range support |
 | `GET /media/{videoId}/subs/{file}` | A WebVTT file |
 | `GET /img/{kind}/{id}/{name}` | Posters, backdrops, photos, logos |
+| `POST /api/profiles` | Add a profile |
+| `GET /api/genres` | Genres with title counts, for browse |
+| `GET /api/videos/{videoId}` | Everything the player needs for one video |
+| `PUT /api/audio/{videoId}` | Choose an audio track |
 
 ## Web UI
 
@@ -375,6 +379,7 @@ None right now.
 | 2026-11-23 | Phase 0 review: keep `openkino config`; extra catalog tables `videos` and `search_docs`; subtitle choice per video (or series) and language with a confirmed flag; CLI on the standard library, no cobra/viper |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-23 | Phase 3 review: extra endpoints `POST /api/profiles`, `GET /api/genres`, `GET /api/videos/{videoId}`, `PUT /api/audio/{videoId}` |
 | 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |
 | 2026-11-22 | Brains: every judgment is an interface returning decision, confidence and reason |
 | 2026-11-22 | SQLite only, no ORM, sqlc; storage behind interfaces |

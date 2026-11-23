@@ -34,7 +34,7 @@
 | 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
 | 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests |
 
-**Phases 0-2 complete, reviewed 2026-11-23. Phase 3 (API, tasks 25-27) complete: waiting for review.**
+**Phases 0-3 complete, reviewed 2026-11-23.** Next: Phase 4 (web UI, tasks 28-32).
 
 ### Task 27: media and pictures
 
@@ -511,10 +511,12 @@ gc: {trash_days: 30}
 
 ## Spec questions
 
-- **API endpoints not in the spec's table (task 25)**: `POST /api/profiles` (the picker needs a way
-  to add a person), `GET /api/genres` (the browse filter list), `GET /api/videos/{videoId}` (all a
-  player needs for one video, movie or episode), `PUT /api/audio/{videoId}` (the audio choice the
-  data model has). Keep them?
+None open.
+
+### Accepted at the Phase 3 review (2026-11-23)
+
+- Four API endpoints beyond the spec's table stay: `POST /api/profiles`, `GET /api/genres`,
+  `GET /api/videos/{videoId}`, `PUT /api/audio/{videoId}`.
 
 ### Accepted at the Phase 2 review (2026-11-23)
 
