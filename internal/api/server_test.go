@@ -52,3 +52,15 @@ func TestImageNames(t *testing.T) {
 		}
 	}
 }
+
+func TestIconOK(t *testing.T) {
+	for icon, ok := range map[string]bool{
+		"": true, "🦊": true, "🧙‍♀️": true, "👍🏽": true, "⭐": true,
+		"A": false, "ab": false, "🦊 x": false, "<b>": false, "5": false, "א": false,
+		"🦊🦊🦊🦊🦊🦊🦊🦊🦊": false, // more than 32 bytes
+	} {
+		if got := iconOK(icon); got != ok {
+			t.Errorf("iconOK(%q) = %v", icon, got)
+		}
+	}
+}

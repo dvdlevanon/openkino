@@ -164,6 +164,11 @@
   the language's OpenSubtitles candidates the search no longer finds for it go to `trash/`,
   unless someone chose one.
 
+- **Profile icons.** A profile can show an emoji (32 to pick from: animals, objects) on its colour
+  instead of its initial; `state.db` migration 2 adds `profiles.icon`. Profiles can now be edited
+  ("Manage profiles": name, colour, icon) through the new `PUT /api/profiles/{id}`; the guest too
+  (it still keeps no history). The server takes any single emoji, not only the 32.
+
 ### Phase 4 review (2026-11-23)
 
 - Keep `GET /api/languages`.

@@ -1,0 +1,77 @@
+<script>
+  import Avatar from './Avatar.svelte';
+  // Name, colour and icon of a profile, new or existing.
+  let { profile = null, onsave, oncancel } = $props();
+
+  const colors = ['#F2B33D', '#7FB7E8', '#9ED3A4', '#E89A7F', '#C7B8F0', '#E8D27F', '#F28DB2', '#808080'];
+  const icons = ['🦁', '🐯', '🐻', '🐼', '🐨', '🐸', '🐵', '🦊', '🐱', '🐶', '🐰', '🦄', '🐙', '🐢', '🦉', '🐧',
+    '🦖', '🐬', '🚀', '⚽', '🎸', '🎨', '🌈', '⭐', '🌻', '🍕', '🍦', '👑', '🤖', '👻', '🧙', '🦸'];
+
+  const start = () => ({ name: profile?.name ?? '', color: profile?.color ?? colors[1], icon: profile?.icon ?? '' });
+  let draft = $state(start());
+  let busy = $state(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    busy = true;
+    try {
+      await onsave({ name: draft.name.trim(), color: draft.color, icon: draft.icon });
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<form class="editor" onsubmit={submit}>
+  <div class="preview"><Avatar profile={{ ...draft, name: draft.name || '?' }} size={96} /></div>
+  <div class="fields">
+    <label class="name">Name <input bind:value={draft.name} maxlength="40" required autocomplete="off" name="profile-name" /></label>
+    <fieldset>
+      <legend>Colour</legend>
+      <div class="row">
+        {#each colors as c}
+          <label class="swatch" style:background={c}>
+            <input type="radio" name="color" value={c} bind:group={draft.color} aria-label="Colour {c}" />
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Icon</legend>
+      <div class="row icons">
+        <label class="pick" title="The first letter of the name">
+          <input type="radio" name="icon" value="" bind:group={draft.icon} aria-label="No icon: the initial" />
+          <span class="letter">{(Array.from(draft.name.trim())[0] || 'A').toUpperCase()}</span>
+        </label>
+        {#each icons as ic}
+          <label class="pick"><input type="radio" name="icon" value={ic} bind:group={draft.icon} aria-label="Icon {ic}" /><span>{ic}</span></label>
+        {/each}
+      </div>
+    </fieldset>
+    <div class="buttons">
+      <button type="button" class="btn" onclick={oncancel}>Cancel</button>
+      <button class="btn primary" disabled={!draft.name.trim() || busy}>{profile ? 'Save' : 'Create'}</button>
+    </div>
+  </div>
+</form>
+
+<style>
+  .editor {
+    display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; text-align: left; max-width: 720px; width: 100%;
+    padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .preview { flex: 0 0 auto; }
+  .fields { flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .name { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .name input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; color: var(--text); }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch, .pick { width: 44px; height: 44px; border-radius: 8px; position: relative; cursor: pointer; }
+  .pick { display: inline-flex; align-items: center; justify-content: center; background: var(--bg); border: 1px solid var(--border); font-size: 24px; }
+  .pick .letter { font-size: 18px; font-weight: 700; color: var(--muted); }
+  .swatch input, .pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .swatch:has(input:checked), .pick:has(input:checked) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .swatch:has(input:focus-visible), .pick:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+  .buttons { display: flex; justify-content: flex-end; gap: 10px; }
+</style>

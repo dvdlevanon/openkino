@@ -1,16 +1,16 @@
 <script>
   import Avatar from '../components/Avatar.svelte';
+  import ProfileEditor from '../components/ProfileEditor.svelte';
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
   import { router, navigate } from '../lib/router.svelte.js';
 
-  const colors = ['#F2B33D', '#7FB7E8', '#9ED3A4', '#E89A7F', '#C7B8F0', '#E8D27F'];
-
   let profiles = $state(null);
   let error = $state('');
-  let adding = $state(false);
-  let name = $state('');
-  let color = $state(colors[1]);
+  let managing = $state(false);
+  let editing = $state(null); // 'new', or the profile being changed
+
+  const sorted = (list) => [...list].sort((a, b) => Number(b.keep_history) - Number(a.keep_history) || a.name.localeCompare(b.name));
 
   async function load() {
     try {
@@ -21,19 +21,27 @@
   }
   load();
 
-  function pick(p) {
+  function click(p) {
+    if (managing) {
+      editing = p;
+      return;
+    }
     choose(p);
     navigate(router.path === '/profiles' ? '/' : router.path + router.search, { replace: true });
   }
 
-  async function add(e) {
-    e.preventDefault();
+  async function save(fields) {
     error = '';
     try {
-      const p = await api.post('/api/profiles', { name: name.trim(), color });
-      profiles = [...profiles, p].sort((a, b) => a.name.localeCompare(b.name));
-      adding = false;
-      name = '';
+      if (editing === 'new') {
+        const p = await api.post('/api/profiles', fields);
+        profiles = sorted([...profiles, p]);
+      } else {
+        const p = await api.put(`/api/profiles/${editing.id}`, fields);
+        profiles = sorted(profiles.map((x) => (x.id === p.id ? p : x)));
+        if (session.profile?.id === p.id) choose(p);
+      }
+      editing = null;
     } catch (err) {
       error = err.message;
     }
@@ -41,49 +49,47 @@
 </script>
 
 <div class="who">
-  <h1>Who's watching?</h1>
+  <h1>{managing ? 'Manage profiles' : "Who's watching?"}</h1>
   {#if profiles}
     <ul>
       {#each profiles as p (p.id)}
         <li>
-          <button class="prof" class:current={session.profile?.id === p.id} onclick={() => pick(p)}>
-            <Avatar profile={p} size={148} />
+          <button class="prof" class:current={session.profile?.id === p.id} class:managing onclick={() => click(p)}
+            aria-label={managing ? `Edit ${p.name}` : undefined}>
+            <span class="pic">
+              <Avatar profile={p} size={148} />
+              {#if managing}<span class="pen" aria-hidden="true">✎</span>{/if}
+            </span>
             <span class="name">{p.name}</span>
             <span class="note">{p.keep_history ? '' : 'History not saved'}</span>
           </button>
         </li>
       {/each}
-      <li>
-        <button class="prof" onclick={() => (adding = !adding)} aria-expanded={adding}>
-          <span class="plus" aria-hidden="true">+</span>
-          <span class="name">Add profile</span>
-          <span class="note"></span>
-        </button>
-      </li>
+      {#if !managing}
+        <li>
+          <button class="prof" onclick={() => (editing = 'new')} aria-expanded={editing === 'new'}>
+            <span class="plus" aria-hidden="true">+</span>
+            <span class="name">Add profile</span>
+            <span class="note"></span>
+          </button>
+        </li>
+      {/if}
     </ul>
   {/if}
-  {#if adding}
-    <form onsubmit={add}>
-      <label>Name <input bind:value={name} maxlength="40" required autocomplete="off" /></label>
-      <fieldset>
-        <legend>Colour</legend>
-        {#each colors as c}
-          <label class="swatch" style:background={c}>
-            <input type="radio" name="color" value={c} bind:group={color} aria-label={c} />
-          </label>
-        {/each}
-      </fieldset>
-      <button class="btn primary" disabled={!name.trim()}>Create</button>
-    </form>
+  {#if editing}
+    {#key editing}
+      <ProfileEditor profile={editing === 'new' ? null : editing} onsave={save} oncancel={() => (editing = null)} />
+    {/key}
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <button class="btn" onclick={() => { managing = !managing; editing = null; }}>{managing ? 'Done' : 'Manage profiles'}</button>
   <p class="muted small">No passwords. Each profile keeps its own history, progress and subtitle style.</p>
 </div>
 
 <style>
   .who {
     min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 40px; padding: 48px 16px; text-align: center;
+    gap: 32px; padding: 48px 16px; text-align: center;
   }
   h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 600; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; }
@@ -91,23 +97,24 @@
     display: flex; flex-direction: column; align-items: center; gap: 12px; width: 168px;
     background: none; border: 0; padding: 10px; border-radius: 16px;
   }
+  .pic { position: relative; display: inline-flex; }
   .prof:hover :global(.av), .prof:hover .plus { outline: 4px solid var(--accent); outline-offset: 4px; }
   .current :global(.av) { outline: 2px solid var(--muted); outline-offset: 4px; }
+  .managing :global(.av) { opacity: 0.6; }
+  .pen {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 48px; color: var(--text); text-shadow: 0 2px 8px #000;
+  }
   .plus {
     width: 148px; height: 148px; border-radius: 16%; border: 2px dashed var(--border);
     display: flex; align-items: center; justify-content: center; font-size: 56px; color: var(--muted);
   }
   .name { font-size: 20px; font-weight: 500; }
   .note { font-size: 13px; color: var(--muted); min-height: 16px; }
-  form { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 16px; }
-  form > label { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; color: var(--muted); }
-  form input:not([type='radio']) {
-    min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 16px;
-  }
-  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; align-items: center; }
-  legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }
-  .swatch { width: 44px; height: 44px; border-radius: 8px; display: inline-block; position: relative; cursor: pointer; }
-  .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  .swatch:has(input:checked) { outline: 3px solid var(--text); outline-offset: 2px; }
   .small { font-size: 14px; margin: 0; }
+  @media (max-width: 720px) {
+    ul { gap: 12px; }
+    .prof { width: 120px; }
+    .prof :global(.av), .plus { width: 100px !important; height: 100px !important; font-size: 40px !important; }
+  }
 </style>

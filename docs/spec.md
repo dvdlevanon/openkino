@@ -253,7 +253,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /media/{videoId}/video` | The MP4, with range support |
 | `GET /media/{videoId}/subs/{file}` | A WebVTT file |
 | `GET /img/{kind}/{id}/{name}` | Posters, backdrops, photos, logos |
-| `POST /api/profiles` | Add a profile |
+| `POST /api/profiles` | Add a profile (name, colour, icon) |
+| `PUT /api/profiles/{id}` | Change a profile's name, colour and icon |
 | `GET /api/genres` | Genres with title counts, for browse |
 | `GET /api/videos/{videoId}` | Everything the player needs for one video |
 | `PUT /api/audio/{videoId}` | Choose an audio track |

@@ -20,6 +20,7 @@ type Profile struct {
 	SubOutline  int64
 	SubFont     string
 	CreatedAt   int64
+	Icon        string
 }
 
 type Progress struct {

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/provider"
@@ -26,33 +27,85 @@ const watchedAt = 0.9
 
 var reColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-type newProfile struct {
+type profileIn struct {
 	Name  string `json:"name"`
 	Color string `json:"color"`
+	Icon  string `json:"icon"` // an emoji, or "" for the initial
+}
+
+// read decodes and checks a profile's name, colour and icon.
+func (in *profileIn) read(r *http.Request) error {
+	if err := readJSON(r, in); err != nil {
+		return err
+	}
+	in.Name, in.Icon = strings.TrimSpace(in.Name), strings.TrimSpace(in.Icon)
+	switch {
+	case in.Name == "" || len([]rune(in.Name)) > 40:
+		return errors.New("name: 1 to 40 characters")
+	case !reColor.MatchString(in.Color):
+		return errors.New(`color: "#rrggbb"`)
+	case !iconOK(in.Icon):
+		return errors.New("icon: one emoji (or empty)")
+	}
+	return nil
+}
+
+// iconOK: empty, or a short run of symbols (one emoji can be several code
+// points) with no letters, digits or spaces.
+func iconOK(icon string) bool {
+	if len(icon) > 32 {
+		return false
+	}
+	for _, c := range icon {
+		if c < 0x80 || unicode.IsLetter(c) || unicode.IsDigit(c) || unicode.IsSpace(c) {
+			return false
+		}
+	}
+	return true
 }
 
 // createProfile adds a profile (one that keeps its history).
 func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
-	var in newProfile
-	if err := readJSON(r, &in); err != nil {
+	var in profileIn
+	if err := in.read(r); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	in.Name = strings.TrimSpace(in.Name)
-	switch {
-	case in.Name == "" || len([]rune(in.Name)) > 40:
-		writeError(w, http.StatusBadRequest, errors.New("name: 1 to 40 characters"))
-		return
-	case !reColor.MatchString(in.Color):
-		writeError(w, http.StatusBadRequest, errors.New(`color: "#rrggbb"`))
-		return
-	}
-	p, err := s.State.CreateProfile(r.Context(), in.Name, in.Color, true)
+	p, err := s.State.CreateProfile(r.Context(), in.Name, in.Color, in.Icon, true)
 	if err != nil {
 		writeError(w, http.StatusConflict, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, profileOfState(p))
+}
+
+// updateProfile changes a profile's name, colour and icon.
+func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
+		return
+	}
+	var in profileIn
+	if err := in.read(r); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	err = s.State.UpdateProfile(r.Context(), id, in.Name, in.Color, in.Icon)
+	switch {
+	case errors.Is(err, state.ErrNotFound):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusConflict, err)
+		return
+	}
+	p, err := s.State.Profile(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileOfState(p))
 }
 
 func (s *Server) putStyle(w http.ResponseWriter, r *http.Request) {

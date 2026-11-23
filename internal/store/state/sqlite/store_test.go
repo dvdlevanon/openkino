@@ -50,7 +50,7 @@ func TestProfiles(t *testing.T) {
 		t.Fatalf("initial profiles: %+v, %v", ps, err)
 	}
 
-	dana, err := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	dana, err := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,13 +58,30 @@ func TestProfiles(t *testing.T) {
 	if dana != want {
 		t.Errorf("created %+v\nwant    %+v", dana, want)
 	}
-	if _, err := s.CreateProfile(ctx, "Avi", "#00aa00", true); err != nil {
+	avi, err := s.CreateProfile(ctx, "Avi", "#00aa00", "🦊", true)
+	if err != nil || avi.Icon != "🦊" {
+		t.Fatalf("with an icon: %+v, %v", avi, err)
+	}
+	// Name, colour and icon change; the name stays unique.
+	if err := s.UpdateProfile(ctx, avi.ID, "Avi B", "#112233", "🚀"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateProfile(ctx, "Dana", "#000000", true); err == nil {
+	if got, _ := s.Profile(ctx, avi.ID); got.Name != "Avi B" || got.Color != "#112233" || got.Icon != "🚀" || !got.KeepHistory {
+		t.Errorf("updated: %+v", got)
+	}
+	if err := s.UpdateProfile(ctx, avi.ID, "Dana", "#112233", ""); err == nil {
+		t.Error("renamed onto another profile's name")
+	}
+	if err := s.UpdateProfile(ctx, 999, "X", "#112233", ""); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("missing profile: %v", err)
+	}
+	if err := s.UpdateProfile(ctx, avi.ID, "Avi", "#00aa00", "🦊"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateProfile(ctx, "Dana", "#000000", "", true); err == nil {
 		t.Errorf("duplicate name accepted")
 	}
-	if _, err := s.CreateProfile(ctx, "", "#000000", true); err == nil {
+	if _, err := s.CreateProfile(ctx, "", "#000000", "", true); err == nil {
 		t.Errorf("empty name accepted")
 	}
 
@@ -103,7 +120,7 @@ func TestProfiles(t *testing.T) {
 func TestProgressAndHistory(t *testing.T) {
 	s, c := newStore(t)
 	ctx := context.Background()
-	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
 
 	heat := state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: 42*time.Minute + 500*time.Millisecond, Duration: 170 * time.Minute}
 	if err := s.SaveProgress(ctx, heat); err != nil {
@@ -160,7 +177,7 @@ func TestProgressAndHistory(t *testing.T) {
 func TestAudioChoice(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
 	if _, err := s.AudioChoice(ctx, p.ID, "tt0113277"); !errors.Is(err, state.ErrNotFound) {
 		t.Errorf("no choice yet: %v", err)
 	}
@@ -384,7 +401,7 @@ func TestStatePersists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", true)
+	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
 	_ = s.SaveProgress(ctx, state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: time.Minute, Duration: time.Hour})
 	_ = s.SetSyncMap(ctx, "tt0113277", "subs/he.vtt", []state.Anchor{{At: 0, Offset: time.Second, Mode: state.Hold}})
 	_, _ = s.ReserveDownload(ctx, "user1", 5)

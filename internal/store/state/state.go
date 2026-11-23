@@ -18,7 +18,8 @@ type Profile struct {
 	ID          int64
 	Name        string
 	Color       string
-	KeepHistory bool // false for the guest
+	Icon        string // an emoji shown on the colour; "" shows the initial
+	KeepHistory bool   // false for the guest
 	Style       SubtitleStyle
 	CreatedAt   time.Time
 }
@@ -96,7 +97,9 @@ type Profiles interface {
 	Profiles(ctx context.Context) ([]Profile, error)
 	Profile(ctx context.Context, id int64) (Profile, error)
 	// CreateProfile adds a profile with the default subtitle style.
-	CreateProfile(ctx context.Context, name, color string, keepHistory bool) (Profile, error)
+	CreateProfile(ctx context.Context, name, color, icon string, keepHistory bool) (Profile, error)
+	// UpdateProfile changes a profile's name, colour and icon.
+	UpdateProfile(ctx context.Context, id int64, name, color, icon string) error
 	SetSubtitleStyle(ctx context.Context, profileID int64, s SubtitleStyle) error
 }
 

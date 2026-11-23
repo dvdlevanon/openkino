@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -14,6 +15,7 @@ type profileJSON struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Color       string `json:"color"`
+	Icon        string `json:"icon"`
 	KeepHistory bool   `json:"keep_history"`
 	Style       struct {
 		SizePercent int    `json:"size_percent"`
@@ -79,6 +81,25 @@ func TestAPIProfiles(t *testing.T) {
 	var bad apiError
 	if code := s.do(http.MethodPost, "/api/profiles", 0, map[string]string{"name": "", "color": "blue"}, &bad); code != 400 || !strings.Contains(bad.Error, "name") {
 		t.Errorf("bad profile: %d %s", code, bad.Error)
+	}
+	// Name, colour and icon can change; checked like a new one.
+	var changed profileJSON
+	if code := s.do(http.MethodPut, fmt.Sprintf("/api/profiles/%d", dana), 0, map[string]string{"name": "Dana B", "color": "#112233", "icon": "🦊"}, &changed); code != 200 ||
+		changed.Name != "Dana B" || changed.Icon != "🦊" || !changed.KeepHistory {
+		t.Errorf("update: %d %+v", code, changed)
+	}
+	for _, c := range []struct {
+		id   int64
+		body map[string]string
+		want int
+	}{
+		{dana, map[string]string{"name": "Dana", "color": "#112233", "icon": "<b>"}, 400},
+		{dana, map[string]string{"name": "Guest", "color": "#112233"}, 409},
+		{999, map[string]string{"name": "X", "color": "#112233"}, 404},
+	} {
+		if code := s.do(http.MethodPut, fmt.Sprintf("/api/profiles/%d", c.id), 0, c.body, nil); code != c.want {
+			t.Errorf("PUT %d %v: %d, want %d", c.id, c.body, code, c.want)
+		}
 	}
 	var langs struct {
 		Subtitles []string `json:"subtitles"`

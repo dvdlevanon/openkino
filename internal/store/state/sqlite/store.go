@@ -82,14 +82,26 @@ func (s *Store) Profile(ctx context.Context, id int64) (state.Profile, error) {
 }
 
 // CreateProfile adds a profile with the default subtitle style.
-func (s *Store) CreateProfile(ctx context.Context, name, color string, keepHistory bool) (state.Profile, error) {
+func (s *Store) CreateProfile(ctx context.Context, name, color, icon string, keepHistory bool) (state.Profile, error) {
 	r, err := s.q.CreateProfile(ctx, db.CreateProfileParams{
-		Name: name, Color: color, KeepHistory: boolInt(keepHistory), CreatedAt: s.nowUnix(),
+		Name: name, Color: color, Icon: icon, KeepHistory: boolInt(keepHistory), CreatedAt: s.nowUnix(),
 	})
 	if err != nil {
 		return state.Profile{}, fmt.Errorf("create profile %q: %w", name, err)
 	}
 	return profile(r), nil
+}
+
+// UpdateProfile changes a profile's name, colour and icon.
+func (s *Store) UpdateProfile(ctx context.Context, id int64, name, color, icon string) error {
+	n, err := s.q.UpdateProfile(ctx, db.UpdateProfileParams{ID: id, Name: name, Color: color, Icon: icon})
+	if err != nil {
+		return fmt.Errorf("update profile %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("profile %d: %w", id, state.ErrNotFound)
+	}
+	return nil
 }
 
 // SetSubtitleStyle saves a profile's subtitle style.
@@ -108,7 +120,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, KeepHistory: r.KeepHistory == 1,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},

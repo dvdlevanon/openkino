@@ -10,14 +10,15 @@ import (
 )
 
 const createProfile = `-- name: CreateProfile :one
-INSERT INTO profiles (name, color, keep_history, created_at)
-VALUES (?1, ?2, ?3, ?4)
-RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at
+INSERT INTO profiles (name, color, icon, keep_history, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5)
+RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon
 `
 
 type CreateProfileParams struct {
 	Name        string
 	Color       string
+	Icon        string
 	KeepHistory int64
 	CreatedAt   int64
 }
@@ -26,6 +27,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 	row := q.db.QueryRowContext(ctx, createProfile,
 		arg.Name,
 		arg.Color,
+		arg.Icon,
 		arg.KeepHistory,
 		arg.CreatedAt,
 	)
@@ -40,12 +42,13 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.SubOutline,
 		&i.SubFont,
 		&i.CreatedAt,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at FROM profiles WHERE id = ?1
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -61,12 +64,13 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.SubOutline,
 		&i.SubFont,
 		&i.CreatedAt,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at FROM profiles ORDER BY keep_history DESC, name
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon FROM profiles ORDER BY keep_history DESC, name
 `
 
 func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
@@ -88,6 +92,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.SubOutline,
 			&i.SubFont,
 			&i.CreatedAt,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -122,6 +127,31 @@ func (q *Queries) SetSubtitleStyle(ctx context.Context, arg SetSubtitleStylePara
 		arg.SubColor,
 		arg.SubOutline,
 		arg.SubFont,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateProfile = `-- name: UpdateProfile :execrows
+UPDATE profiles SET name = ?1, color = ?2, icon = ?3
+WHERE id = ?4
+`
+
+type UpdateProfileParams struct {
+	Name  string
+	Color string
+	Icon  string
+	ID    int64
+}
+
+func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateProfile,
+		arg.Name,
+		arg.Color,
+		arg.Icon,
 		arg.ID,
 	)
 	if err != nil {

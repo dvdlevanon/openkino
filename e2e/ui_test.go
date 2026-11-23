@@ -65,16 +65,33 @@ func TestUIProfiles(t *testing.T) {
 	b.click(`[aria-label="Switch profile (Guest)"]`)
 	b.see("Who's watching?")
 	b.clickText("Add profile")
-	b.typeInto(`form input[maxlength="40"]`, "Dana")
+	b.typeInto(`input[name=profile-name]`, "Dana")
+	b.click(`label:has(input[aria-label="Icon 🦊"])`)
 	b.clickText("Create")
 	b.see("Dana")
 	b.clickText("Dana")
-	b.wait(`!!document.querySelector('[aria-label="Switch profile (Dana)"]')`)
+	b.wait(`document.querySelector('[aria-label="Switch profile (Dana)"]')?.textContent.trim() === "🦊"`)
+
+	// Manage: give the guest an icon too.
+	b.click(`[aria-label="Switch profile (Dana)"]`)
+	b.clickText("Manage profiles")
+	b.see("Manage profiles")
+	b.click(`button[aria-label="Edit Guest"]`)
+	b.click(`label:has(input[aria-label="Icon 🐼"])`)
+	b.clickText("Save")
+	b.clickText("Done")
+	b.see("Who's watching?")
+
 	var profiles []struct {
 		Name string `json:"name"`
+		Icon string `json:"icon"`
 	}
 	s.get("/api/profiles", 0, http.StatusOK, &profiles)
-	if len(profiles) != 2 {
+	icons := map[string]string{}
+	for _, p := range profiles {
+		icons[p.Name] = p.Icon
+	}
+	if len(profiles) != 2 || icons["Dana"] != "🦊" || icons["Guest"] != "🐼" {
 		t.Errorf("profiles: %+v", profiles)
 	}
 }

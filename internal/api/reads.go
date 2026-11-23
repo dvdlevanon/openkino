@@ -22,6 +22,7 @@ type profileView struct {
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
 	Color       string    `json:"color"`
+	Icon        string    `json:"icon"`
 	KeepHistory bool      `json:"keep_history"`
 	Style       styleView `json:"subtitle_style"`
 }
@@ -34,7 +35,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, KeepHistory: p.KeepHistory,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 

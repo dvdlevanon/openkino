@@ -5,9 +5,13 @@ SELECT * FROM profiles ORDER BY keep_history DESC, name;
 SELECT * FROM profiles WHERE id = sqlc.arg(id);
 
 -- name: CreateProfile :one
-INSERT INTO profiles (name, color, keep_history, created_at)
-VALUES (sqlc.arg(name), sqlc.arg(color), sqlc.arg(keep_history), sqlc.arg(created_at))
+INSERT INTO profiles (name, color, icon, keep_history, created_at)
+VALUES (sqlc.arg(name), sqlc.arg(color), sqlc.arg(icon), sqlc.arg(keep_history), sqlc.arg(created_at))
 RETURNING *;
+
+-- name: UpdateProfile :execrows
+UPDATE profiles SET name = sqlc.arg(name), color = sqlc.arg(color), icon = sqlc.arg(icon)
+WHERE id = sqlc.arg(id);
 
 -- name: SetSubtitleStyle :execrows
 UPDATE profiles SET sub_size = sqlc.arg(sub_size), sub_color = sqlc.arg(sub_color),
