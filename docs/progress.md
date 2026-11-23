@@ -19,8 +19,28 @@
 | 11 | OpenSubtitles provider + account pool, usage in `state.db` | done | `internal/provider/opensubtitles` (see below). `internal/provider/all` lists the compiled-in providers; every command now rejects unknown providers in `openkino.yaml` (e2e) |
 | 12 | Tool: `Probe`, incl. Dolby Vision profile 5 detection | done | `internal/tool/probe` (see below). All nine generated clips classified correctly with the real ffprobe; DV 5, DV 8.1, HLG and cover art from recorded ffprobe output |
 | 13 | Tool: `Encoder` (remux vs encode, HDR10 passthrough, AAC, faststart) | done | `internal/tool/encode` (see below). Every generated clip that needs work encodes (or remuxes) and then passes `probe.Check`; HDR10 metadata comes through exactly |
+| 14 | Tool: `SubtitleConverter` (SRT/ASS → WebVTT, encodings) | done | `internal/tool/subconv` (see below). The windows-1255 fixture converts to exactly the same WebVTT as its UTF-8 twin, with or without the Hebrew hint first. New dependency: `golang.org/x/text` |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 14: SubtitleConverter
+
+- `Convert(Input{Data, Format, Languages, FPS})` → UTF-8 WebVTT plus the parsed cues, the input's
+  format and encoding, and how many cues were dropped (empty, or ending before they start).
+- **Encodings**: UTF-8 (BOM or not) and UTF-16 with a BOM are taken as is. Anything else is a legacy
+  code page: each likely language (the subtitle's tag first, then the configured languages)
+  suggests one (he → windows-1255, ru → windows-1251, ar → windows-1256, el, tr, central European,
+  Baltic, Vietnamese, Thai, Japanese, Chinese, Korean; anything else windows-1252), and the one
+  whose decoded words look real in its script wins. Nothing is hard-coded to one language.
+- **Formats**: SRT (missing blank lines, odd timestamps, `<font>` and `{\an8}` dropped, `<i>/<b>/<u>`
+  kept and balanced), ASS/SSA (`[Events]` in the file's own field order, `\N`, italic/bold/underline
+  overrides kept, drawings skipped), MicroDVD (frames, with the file's or the video's fps), and
+  WebVTT itself (header, NOTE, STYLE, REGION, cue settings ignored). VobSub is refused (needs OCR).
+  Text is escaped for WebVTT, and `-->` inside text is made safe.
+- `Parse`, `WriteVTT` and `Timestamp` are exported for the sync map (task 21) and the scorer.
+- New dependency `golang.org/x/text` v0.44.0 (latest, 2026-11-09): the standard library has no
+  legacy code pages, and x/text is the Go team's own package for them. Used only inside `subconv`.
+- Encoder fix found here: the `-progress` pipe is drained to the end, so ffmpeg can never block.
 
 ### Task 13: Encoder
 
@@ -172,6 +192,7 @@ Checked against the latest stable releases on 2026-11-22.
 | golangci-lint | v2.15.0 | Latest; installed pinned into `.tools/` by the Makefile (the system one, v2.9.0, is built with go1.26) |
 | go.yaml.in/yaml/v4 | v4.0.0 | First stable v4 (2026-11-04), maintained successor of `gopkg.in/yaml.v3`; strict known-field decoding and structured, line-numbered errors |
 | modernc.org/sqlite | v1.63.0 | Latest (tagged 2026-11-22; v1.62.0 is the fallback if it misbehaves). Pure Go, SQLite 3.54.1, FTS5 included |
+| golang.org/x/text | v0.44.0 | Latest (2026-11-09); legacy subtitle encodings (windows-1255 and others), which the standard library lacks |
 | sqlc | v1.31.1 | Latest; code generator only, installed pinned into `.tools/`, generated code committed |
 
 ## Decisions (from the 2026-11-22 review)

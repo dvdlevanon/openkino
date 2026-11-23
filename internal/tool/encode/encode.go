@@ -233,6 +233,8 @@ func readProgress(r io.Reader, total time.Duration, report func(done, total time
 			report(min(time.Duration(us)*time.Microsecond, total), total)
 		}
 	}
+	// Keep the pipe drained even if a line was too long to scan, so ffmpeg never blocks.
+	_, _ = io.Copy(io.Discard, r)
 }
 
 func lastLine(s string, err error) string {
