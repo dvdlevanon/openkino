@@ -1,0 +1,34 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/1396/images",
+    "query": {
+      "include_image_language": "he,en,null"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 1396,
+      "posters": [
+        {
+          "file_path": "/bb-poster.jpg",
+          "iso_639_1": "en",
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.7
+        }
+      ],
+      "backdrops": [
+        {
+          "file_path": "/bb-backdrop.jpg",
+          "iso_639_1": null,
+          "width": 1920,
+          "height": 1080,
+          "vote_average": 5.5
+        }
+      ],
+      "logos": []
+    }
+  }
+}

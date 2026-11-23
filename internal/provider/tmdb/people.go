@@ -72,8 +72,25 @@ func (c *Client) Artwork(ctx context.Context, ref provider.ArtRef, langs []strin
 		if *pick.dst, err = c.image(ctx, best.FilePath, best.Width, best.Height); err != nil {
 			return provider.Artwork{}, err
 		}
+		(*pick.dst).Language = cmp.Or(best.Language, provider.NoText)
 	}
-	if art == (provider.Artwork{}) {
+	for _, l := range append(slices.Clone(langs), "") {
+		best := bestImage(slices.DeleteFunc(slices.Clone(imgs.Posters), func(im imageJSON) bool { return im.Language != l }), nil)
+		if best == nil {
+			continue
+		}
+		img, err := c.image(ctx, best.FilePath, best.Width, best.Height)
+		if err != nil {
+			return provider.Artwork{}, err
+		}
+		key := cmp.Or(l, provider.NoText)
+		img.Language = key
+		if art.Posters == nil {
+			art.Posters = map[string]*provider.Image{}
+		}
+		art.Posters[key] = img
+	}
+	if art.Poster == nil && art.Backdrop == nil && art.Still == nil {
 		return art, fmt.Errorf("tmdb: no artwork for %s: %w", path, provider.ErrNotFound)
 	}
 	return art, nil

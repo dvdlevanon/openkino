@@ -3,6 +3,20 @@
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { session } from '../lib/profile.svelte.js';
+  import { langs, loadLangs, current, setLang } from '../lib/langs.svelte.js';
+  import { langLabel } from '../lib/format.js';
+  import { languageName } from '../lib/catalog.js';
+
+  loadLangs();
+  const lang = $derived(current());
+  const next = $derived(langs.metadata.length > 1 ? langs.metadata[(langs.metadata.indexOf(lang) + 1) % langs.metadata.length] : '');
+  async function switchLang() {
+    try {
+      await setLang(session.profile.id, next);
+    } catch {
+      // the server is away: the choice stays as it was
+    }
+  }
 
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
   let timer;
@@ -44,6 +58,10 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
     <input type="search" bind:value={q} oninput={typed} placeholder="Titles, actors, directors" aria-label="Search" />
   </form>
+  {#if next}
+    <button class="lang" onclick={switchLang} title="Titles and descriptions in {languageName(lang)}; click for {languageName(next)}"
+      aria-label="Titles and descriptions in {languageName(lang)}; switch to {languageName(next)}">{langLabel(lang)}</button>
+  {/if}
   <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label="Encode queue" title="Encode queue">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
   </a>
@@ -67,6 +85,11 @@
     padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
   }
   input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; }
+  .lang {
+    width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; margin-right: -24px;
+  }
+  .lang:hover { color: var(--text); }
   .queue {
     display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
     color: var(--muted); margin-right: -24px;

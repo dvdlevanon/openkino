@@ -26,7 +26,8 @@ func openStore(t *testing.T, path string) *Store {
 }
 
 var (
-	deNiro  = catalog.Person{ID: "nm0000134", Name: "Robert De Niro", Bio: "American actor.", Photo: "photo.jpg", TMDBID: 380}
+	deNiro = catalog.Person{ID: "nm0000134", Name: "Robert De Niro", Bio: "American actor.", Photo: "photo.jpg", TMDBID: 380,
+		Bios: map[string]string{"en": "American actor.", "he": "שחקן אמריקאי."}}
 	pacino  = catalog.Person{ID: "nm0000199", Name: "Al Pacino", TMDBID: 1158}
 	mann    = catalog.Person{ID: "nm0000520", Name: "Michael Mann", TMDBID: 638}
 	regency = catalog.Company{ID: "tmdb-508", Name: "Regency Enterprises", Logo: "logo.png"}
@@ -39,6 +40,11 @@ func heat() catalog.Title {
 		Year: 1995, RuntimeMin: 170, Overview: "A Los Angeles crime saga.",
 		Folder: "library/movies/heat-1995-tt0113277", AddedAt: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC),
 		Poster: "poster.jpg", Backdrop: "backdrop.jpg", TMDBID: 949,
+		Langs: map[string]catalog.Local{
+			"en":           {Title: "Heat", Overview: "A Los Angeles crime saga.", Poster: "poster.jpg"},
+			"he":           {Title: "היט", Poster: "poster.he.jpg"},
+			catalog.NoText: {Poster: "poster.xx.jpg"},
+		},
 		Genres:    []catalog.Genre{{ID: "action", Name: "Action"}, {ID: "crime", Name: "Crime"}},
 		Companies: []catalog.Company{regency, warner},
 		Credits: []catalog.Credit{
@@ -72,7 +78,8 @@ func breakingBad() catalog.Title {
 		Year: 2008, Folder: folder, AddedAt: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
 		Genres: []catalog.Genre{{ID: "crime", Name: "Crime"}, {ID: "drama", Name: "Drama"}},
 		Episodes: []catalog.Episode{
-			{ID: id + "-s01e01", Season: 1, Number: 1, Title: "Pilot", RuntimeMin: 58, Folder: folder + "/s01/e01", IMDbID: "tt0959621", TMDBID: 62085},
+			{ID: id + "-s01e01", Season: 1, Number: 1, Title: "Pilot", RuntimeMin: 58, Folder: folder + "/s01/e01", IMDbID: "tt0959621", TMDBID: 62085,
+				Langs: map[string]catalog.Local{"en": {Title: "Pilot"}, "he": {Title: "פרק הפיילוט", Overview: "מורה לכימיה."}}},
 			{ID: id + "-s01e02", Season: 1, Number: 2, Title: "Cat's in the Bag...", Folder: folder + "/s01/e02", Still: "still.jpg"},
 		},
 		Videos: []catalog.Video{
@@ -205,7 +212,7 @@ func TestPeopleAndCompanies(t *testing.T) {
 	s := openStore(t, filepath.Join(t.TempDir(), "catalog.db"))
 	seed(t, s)
 	ctx := context.Background()
-	if got, err := s.Person(ctx, deNiro.ID); err != nil || got != deNiro {
+	if got, err := s.Person(ctx, deNiro.ID); err != nil || !reflect.DeepEqual(got, deNiro) {
 		t.Errorf("Person = %+v, %v", got, err)
 	}
 	if got, err := s.Company(ctx, regency.ID); err != nil || got != regency {

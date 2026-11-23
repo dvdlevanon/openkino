@@ -17,3 +17,6 @@ WHERE id = sqlc.arg(id);
 UPDATE profiles SET sub_size = sqlc.arg(sub_size), sub_color = sqlc.arg(sub_color),
     sub_outline = sqlc.arg(sub_outline), sub_font = sqlc.arg(sub_font)
 WHERE id = sqlc.arg(id);
+
+-- name: SetProfileMetadataLang :execrows
+UPDATE profiles SET metadata_lang = sqlc.arg(metadata_lang) WHERE id = sqlc.arg(id);

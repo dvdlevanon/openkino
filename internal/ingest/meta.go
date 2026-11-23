@@ -14,6 +14,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/provider"
+	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
 // Files the meta step writes into a job's directory.
@@ -156,6 +157,15 @@ func (e *Env) titleInfo(ctx context.Context, dir string, m *job.Match, kind stri
 	}
 	if t.Poster, err = e.fetchPicture(ctx, art.Artwork, a.Poster, dir, "poster"); err != nil {
 		return 0, err
+	}
+	if err := e.fetchPosters(ctx, art.Artwork, a, dir, t); err != nil {
+		return 0, err
+	}
+	for _, l := range append(slices.Clone(langs), meta.NoText) {
+		_, has := t.Posters[l]
+		if err := e.recordLookup(ctx, m.ID, state.LookupPoster, l, has); err != nil {
+			return 0, err
+		}
 	}
 	if t.Backdrop, err = e.fetchPicture(ctx, art.Artwork, a.Backdrop, dir, "backdrop"); err != nil {
 		return 0, err

@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -68,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/encode-queue", s.getEncodeQueue)
 	// Writes.
 	mux.HandleFunc("PUT /api/profiles/{id}/subtitle-style", s.putStyle)
+	mux.HandleFunc("PUT /api/profiles/{id}/metadata-language", s.putMetadataLang)
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
 	mux.HandleFunc("PUT /api/watched/{videoId}", s.withProfile(s.putWatched))
 	mux.HandleFunc("PUT /api/audio/{videoId}", s.withProfile(s.putAudio))
@@ -205,7 +207,28 @@ func (s *Server) lib(w http.ResponseWriter, r *http.Request) (*library, bool) {
 		writeError(w, http.StatusServiceUnavailable, err)
 		return nil, false
 	}
-	return lib, true
+	return lib.localized(s.langsFor(r)), true
+}
+
+// langsFor is the metadata language order for a request: the profile's
+// language (X-Profile), then the config's order.
+func (s *Server) langsFor(r *http.Request) []string {
+	p, ok := r.Context().Value(profileKey{}).(state.Profile)
+	if !ok {
+		if id, err := strconv.ParseInt(r.Header.Get("X-Profile"), 10, 64); err == nil {
+			p, _ = s.State.Profile(r.Context(), id)
+		}
+	}
+	return langOrder(p.MetadataLang, s.Cfg.MetadataLangs)
+}
+
+// langOrder puts lang first in langs; "" or a language not in langs keeps
+// langs as they are.
+func langOrder(lang string, langs []string) []string {
+	if lang == "" || !slices.Contains(langs, lang) {
+		return langs
+	}
+	return append([]string{lang}, slices.DeleteFunc(slices.Clone(langs), func(l string) bool { return l == lang })...)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

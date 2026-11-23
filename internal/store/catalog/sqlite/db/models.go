@@ -44,6 +44,13 @@ type Episode struct {
 	TmdbID     sql.NullInt64
 }
 
+type EpisodeLang struct {
+	EpisodeID string
+	Language  string
+	Title     string
+	Overview  string
+}
+
 type Genre struct {
 	ID   string
 	Name string
@@ -60,6 +67,12 @@ type Person struct {
 	Bio    string
 	Photo  sql.NullString
 	TmdbID sql.NullInt64
+}
+
+type PersonBio struct {
+	PersonID string
+	Language string
+	Bio      string
 }
 
 type Search struct {
@@ -107,6 +120,14 @@ type TitleCompany struct {
 type TitleGenre struct {
 	TitleID string
 	GenreID string
+}
+
+type TitleLang struct {
+	TitleID  string
+	Language string
+	Title    string
+	Overview string
+	Poster   string
 }
 
 type Video struct {

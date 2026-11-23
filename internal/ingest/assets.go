@@ -10,9 +10,11 @@ import (
 	"image/jpeg"
 	_ "image/png" // decode PNG pictures to re-encode them as JPEG
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/ids"
@@ -52,6 +54,35 @@ func (e *Env) fetchPicture(ctx context.Context, f provider.ImageFetcher, img *pr
 		data = buf.Bytes()
 	}
 	return file, writeFile(filepath.Join(dir, file), data)
+}
+
+// fetchPosters adds to t.Posters the posters a has per language that t
+// lacks: the main poster's file when it is the same picture, else
+// poster.<language>.jpg.
+func (e *Env) fetchPosters(ctx context.Context, f provider.ImageFetcher, a provider.Artwork, dir string, t *meta.TitleInfo) error {
+	for _, l := range slices.Sorted(maps.Keys(a.Posters)) {
+		img := a.Posters[l]
+		if _, ok := t.Posters[l]; ok || img == nil {
+			continue
+		}
+		file := ""
+		if a.Poster != nil && img.URL == a.Poster.URL && t.Poster != "" {
+			file = t.Poster
+		} else {
+			var err error
+			if file, err = e.fetchPicture(ctx, f, img, dir, strings.TrimSuffix(meta.PosterFile(l), ".jpg")); err != nil {
+				return err
+			}
+		}
+		if file == "" {
+			continue
+		}
+		if t.Posters == nil {
+			t.Posters = map[string]string{}
+		}
+		t.Posters[l] = file
+	}
+	return nil
 }
 
 // fetchLogo downloads a company logo keeping PNG (for transparency) or
@@ -250,36 +281,21 @@ func firstString(a, b string) string {
 func (e *Env) Images(_ context.Context, j *job.Job) (string, error) {
 	made := 0
 	resize := func(dir, file, kind string) error {
-		if file == "" {
-			return nil
+		did, err := resizePicture(dir, file, kind)
+		if did {
+			made++
 		}
-		src := filepath.Join(dir, file)
-		fi, err := os.Stat(src)
-		if err != nil {
-			return nil //nolint:nilerr // a picture that never came is not an error
-		}
-		name := strings.TrimSuffix(file, filepath.Ext(file))
-		widths := imgresize.Widths[kind]
-		fresh := true
-		for _, w := range widths {
-			out := filepath.Join(dir, "img", fmt.Sprintf("%s-%d%s", name, w, outExt(file)))
-			if ofi, err := os.Stat(out); err != nil || ofi.ModTime().Before(fi.ModTime()) {
-				fresh = false
-				break
-			}
-		}
-		if fresh {
-			return nil
-		}
-		if _, err := (imgresize.Resizer{}).Resize(src, filepath.Join(dir, "img"), name, widths); err != nil {
-			return err
-		}
-		made++
-		return nil
+		return err
 	}
 	for _, p := range []string{j.Dir(), filepath.Join(j.Dir(), seriesDir)} {
 		for _, pic := range []struct{ file, kind string }{{"poster.jpg", "poster"}, {"backdrop.jpg", "backdrop"}, {"still.jpg", "still"}} {
 			if err := resize(p, pic.file, pic.kind); err != nil {
+				return "", err
+			}
+		}
+		posters, _ := filepath.Glob(filepath.Join(p, "poster.*.jpg")) // one per language
+		for _, f := range posters {
+			if err := resize(p, filepath.Base(f), "poster"); err != nil {
 				return "", err
 			}
 		}
@@ -306,6 +322,37 @@ func (e *Env) Images(_ context.Context, j *job.Job) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%d picture(s) resized", made), nil
+}
+
+// resizePicture makes the resized copies of dir/file into dir/img/, unless
+// they are newer than it; it reports whether it made them. A missing
+// picture is not an error.
+func resizePicture(dir, file, kind string) (bool, error) {
+	if file == "" {
+		return false, nil
+	}
+	src := filepath.Join(dir, file)
+	fi, err := os.Stat(src)
+	if err != nil {
+		return false, nil //nolint:nilerr // a picture that never came is not an error
+	}
+	name := strings.TrimSuffix(file, filepath.Ext(file))
+	widths := imgresize.Widths[kind]
+	fresh := true
+	for _, w := range widths {
+		out := filepath.Join(dir, "img", fmt.Sprintf("%s-%d%s", name, w, outExt(file)))
+		if ofi, err := os.Stat(out); err != nil || ofi.ModTime().Before(fi.ModTime()) {
+			fresh = false
+			break
+		}
+	}
+	if fresh {
+		return false, nil
+	}
+	if _, err := (imgresize.Resizer{}).Resize(src, filepath.Join(dir, "img"), name, widths); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func outExt(file string) string {

@@ -12,7 +12,7 @@
   {#if showProgress && progress}
     <div class="bar" aria-label="{percent(progress)}% watched"><span style:width="{percent(progress)}%"></span></div>
   {/if}
-  <span class="name">{title.title}</span>
+  <span class="name" dir="auto">{title.title}</span>
   {#if sub}<span class="sub">{sub}</span>{/if}
   {#if note}<span class="note">{note}</span>{/if}
 </a>

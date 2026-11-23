@@ -324,6 +324,30 @@ func TestSubtitleRequests(t *testing.T) {
 	}
 }
 
+func TestMetadataLang(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#e50914", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.MetadataLang != "" {
+		t.Errorf("new profile: %q", p.MetadataLang)
+	}
+	if err := s.SetMetadataLang(ctx, p.ID, "he"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.MetadataLang != "he" {
+		t.Errorf("after setting: %q", got.MetadataLang)
+	}
+	if err := s.SetMetadataLang(ctx, 999, "he"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+	if err := s.RecordLookup(ctx, state.Lookup{ItemID: "tt1", Kind: state.LookupPoster, Language: "xx"}); err != nil {
+		t.Errorf("a poster lookup: %v", err)
+	}
+}
+
 func TestLookups(t *testing.T) {
 	s, c := newStore(t)
 	ctx := context.Background()

@@ -81,7 +81,7 @@
     <div class="poster"><Poster {title} sizes="240px" eager /></div>
     <div class="info">
       <span class="kicker">SERIES</span>
-      <h1>{title.title}</h1>
+      <h1 dir="auto">{title.title}</h1>
       <div class="facts muted">
         {#if title.year}<span>{title.year}</span>{/if}
         <span>{title.seasons.length} season{title.seasons.length === 1 ? '' : 's'}</span>
@@ -89,7 +89,7 @@
         <GenreLinks genres={title.genres} />
         {#if creators}<span>Created by {creators}</span>{/if}
       </div>
-      {#if title.overview}<p class="overview">{title.overview}</p>{/if}
+      {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
       <EncodeNext titleId={title.id} />
       <div class="actions">
         {#if next}
@@ -134,9 +134,9 @@
                 {#if e.progress}<div class="bar"><span style:width="{percent(e.progress)}%"></span></div>{/if}
               </div>
               <div class="text">
-                <span class="t">{e.title || `Episode ${e.number}`}</span>
+                <span class="t" dir="auto">{e.title || `Episode ${e.number}`}</span>
                 <span class="muted d">{meta(`Season ${e.season} · Episode ${e.number}`, runtime(e.runtime_min))}</span>
-                {#if e.overview}<span class="o">{e.overview}</span>{/if}
+                {#if e.overview}<span class="o" dir="auto">{e.overview}</span>{/if}
               </div>
               <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>
             </a>

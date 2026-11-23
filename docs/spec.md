@@ -71,6 +71,7 @@ One fixed layout under the drive root; every tool finds everything by convention
       video.mp4                  # video.<ext> (the source as it came) until encoded
       meta.json                  # everything about this video, incl. source hash and subtitle candidates
       poster.jpg  backdrop.jpg   # originals
+      poster.<lang>.jpg          # a poster per metadata language (xx: without text), when it differs
       img/                       # resized JPEG copies for the UI
       subs/<lang>.<source-id>.vtt
     series/<slug>/
@@ -169,6 +170,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 **`refresh`** fills in, for every library title (or the titles named), what the config now asks for and the title lacks:
 
 - Title and episode text (title, overview, tagline) in each metadata language; people's bios in each metadata language.
+- A poster in each metadata language, and one without text.
 - Subtitle candidates in each subtitle language that has none, searched and picked as in `subs fetch` and `subs pick`.
 
 Rules:
@@ -235,12 +237,13 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `subtitles` | Per video: candidates with language, file, source, score |
 | `id_mappings` | `ok-` ids → IMDb ids found later |
 | `search` | FTS5 index over titles, people and companies |
+| `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
 
 **state.db** (written by the server)
 
 | Table | Holds |
 | --- | --- |
-| `profiles` | Name, colour, keep-history flag, subtitle style (size, colour, outline, font) |
+| `profiles` | Name, colour, icon, keep-history flag, subtitle style (size, colour, outline, font), metadata language (`''`: the config's default) |
 | `progress` | Profile, video id, position, duration, watched flag, updated time |
 | `subtitle_choice` | Video id (or series id as default) → chosen subtitle file |
 | `subtitle_sync` | Video id + subtitle file → sync map (anchors, each holding or sliding) |
@@ -287,7 +290,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/genres` | Genres with title counts, for browse |
 | `GET /api/videos/{videoId}` | Everything the player needs for one video |
 | `PUT /api/audio/{videoId}` | Choose an audio track |
-| `GET /api/languages` | The configured subtitle languages, for the browse filter |
+| `GET /api/languages` | The configured subtitle languages (for the browse filter) and metadata languages, with their defaults |
+| `PUT /api/profiles/{id}/metadata-language` | The language a profile sees titles, overviews, bios and posters in (`""`: the default) |
 | `GET /api/encode-queue` | Titles waiting for their encode, in queue order, with source size, duration and an estimate |
 | `PUT /api/encode-queue` | Save a new order (the full list of video ids) |
 
@@ -310,7 +314,8 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 **Behaviour**
 
 - Mouse first: every action is a visible click target of at least 44px; hover shows extra actions. Arrow keys and Enter work but are not required.
-- Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; the UI itself is English.
+- Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; so do titles, overviews and bios in them. The UI itself is English.
+- **Metadata language per profile.** Each profile sees titles, overviews, episode names, bios and posters in its language: its own choice (profile settings, or the header's switch, which moves to the next language), else `languages.default_metadata`; a field missing in that language falls back to the next language in `languages.metadata`, a poster first to one without text. The server picks per request, so a change needs no rebuild. Genres, people's names and slugs stay as they are. Search finds a title by its name in any language.
 - No library editing in the UI, except subtitle choice, sync, "find more", marking watched and ordering the encode queue.
 - Progress saves every few seconds and on pause or close; resume is the default action everywhere.
 
@@ -356,7 +361,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Seven phases, bottom up (the last two, Refresh and Deferred encode, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Eight phases, bottom up (the last three, Refresh, Deferred encode and Languages, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -396,11 +401,14 @@ Seven phases, bottom up (the last two, Refresh and Deferred encode, came after u
 | 34 | Deferred encode | Ingest without video encodes: subtitle extraction and probing in ingest, remux/audio only when the video is already AV1, `place` moves the source in as is; `check` does not count titles waiting for their encode as problems; `queue` lists them | e2e: after `ingest.sh` an H.264 MKV is in the library and served, with its subtitles, `raw/` is empty and there is one copy |
 | 35 | Deferred encode | `encode` on library titles, `encode_queue` order, `encode.sh` (`--limit`, `--hours`), verify, swap, delete the source, rebuild | e2e: the queue runs in order; Ctrl-C keeps the source; after an encode there is one AV1 file, `meta.json` updated, choices, sync and history kept |
 | 36 | Deferred encode | API and UI: encode queue page, reorder, "encode next" | Browser test: a new order is saved and `encode.sh` follows it |
+| 37 | Languages | Posters per metadata language (and without text) in `meta.json`, from ingest and `refresh` | e2e: `refresh` adds the Hebrew poster, resized; a second run fetches nothing |
+| 38 | Languages | `catalog.db` keeps every language; the server picks per request; search in any language | e2e: two profiles see Heat in Hebrew and English, posters included, with field-by-field fallback |
+| 39 | Languages | Metadata language per profile: `state.db`, API, profile settings, header switch, right-to-left text | Browser test: the switch shows English at once and the choice stays |
 
 **Future phases** (not planned in detail yet)
 
 - **Re-processing heavy steps.** A title is never re-encoded once in the library; to re-encode (new settings, an encoder fix), the admin moves it back to `raw/` and runs `ingest.sh`. To settle: how `encode` is told to run on a file that already meets the media spec, how the title keeps its id, subtitles and sync, and whether a new openkino version marks steps to run again.
-- **Per-profile settings.** `openkino.yaml` sets the defaults; a profile overrides viewing settings (subtitle language and style, metadata language, UI language), choosing only among what the config prepares. Encoding, providers and fetched languages stay in the config only.
+- **Per-profile settings, the rest.** The metadata language per profile is done (phase 7). Still to bring under the same model (the config sets the default, a profile overrides it, choosing only among what the config prepares): the subtitle language, now remembered per browser, and the UI language. Encoding, providers and fetched languages stay in the config only.
 - **Multi-language UI**, including right-to-left layout for Hebrew and Arabic.
 
 ## Open questions & decision log
@@ -424,6 +432,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-23 | Phase 7, languages: posters per metadata language (and without text); every language in `catalog.db`, picked per request for the profile's metadata language (its choice, else `default_metadata`), field by field; profile settings and a header switch; the guest has its own choice |
 | 2026-11-23 | Language defaults live under `languages:` in `openkino.yaml`: `default_subtitles` (was the top-level `subtitle_lang`, now refused with a hint) and `default_metadata` (the language shown first; the rest of `metadata` is the fallback); each is optional and defaults to the first of its list. Profiles will override them in the per-profile settings phase |
 | 2026-11-23 | Phase 6, deferred encode: ingest places titles with their source as is; `encode.sh`, run by hand from a terminal, encodes them one at a time in the order people set in the UI; one copy at all times except during an encode; the replaced source is deleted, not trashed; remux/audio-only fixes stay in ingest |
 | 2026-11-23 | Phase 5: `refresh.sh` brings library titles up to date with the config (metadata and subtitle languages only); searches that found nothing wait 30 days; re-encoding, per-profile settings and a multi-language UI are future phases |

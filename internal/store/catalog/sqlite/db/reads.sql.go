@@ -99,6 +99,38 @@ func (q *Queries) ListAudioTracks(ctx context.Context, videoID string) ([]AudioT
 	return items, nil
 }
 
+const listBiosOf = `-- name: ListBiosOf :many
+SELECT language, bio FROM person_bios WHERE person_id = ?1 ORDER BY language
+`
+
+type ListBiosOfRow struct {
+	Language string
+	Bio      string
+}
+
+func (q *Queries) ListBiosOf(ctx context.Context, personID string) ([]ListBiosOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, listBiosOf, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBiosOfRow
+	for rows.Next() {
+		var i ListBiosOfRow
+		if err := rows.Scan(&i.Language, &i.Bio); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCompanies = `-- name: ListCompanies :many
 SELECT id, name, logo FROM companies ORDER BY id
 `
@@ -156,6 +188,40 @@ func (q *Queries) ListCredits(ctx context.Context, titleID string) ([]ListCredit
 			&i.Role,
 			&i.Character,
 			&i.BillingOrder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEpisodeLangs = `-- name: ListEpisodeLangs :many
+SELECT l.episode_id, l.language, l.title, l.overview FROM episode_langs l
+JOIN episodes e ON e.id = l.episode_id
+WHERE e.series_id = ?1 ORDER BY l.episode_id, l.language
+`
+
+func (q *Queries) ListEpisodeLangs(ctx context.Context, seriesID string) ([]EpisodeLang, error) {
+	rows, err := q.db.QueryContext(ctx, listEpisodeLangs, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EpisodeLang
+	for rows.Next() {
+		var i EpisodeLang
+		if err := rows.Scan(
+			&i.EpisodeID,
+			&i.Language,
+			&i.Title,
+			&i.Overview,
 		); err != nil {
 			return nil, err
 		}
@@ -229,6 +295,33 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 			&i.Photo,
 			&i.TmdbID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPersonBios = `-- name: ListPersonBios :many
+SELECT person_id, language, bio FROM person_bios ORDER BY person_id, language
+`
+
+func (q *Queries) ListPersonBios(ctx context.Context) ([]PersonBio, error) {
+	rows, err := q.db.QueryContext(ctx, listPersonBios)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonBio
+	for rows.Next() {
+		var i PersonBio
+		if err := rows.Scan(&i.PersonID, &i.Language, &i.Bio); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -353,6 +446,45 @@ func (q *Queries) ListTitleIDs(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTitleLangs = `-- name: ListTitleLangs :many
+SELECT language, title, overview, poster FROM title_langs WHERE title_id = ?1 ORDER BY language
+`
+
+type ListTitleLangsRow struct {
+	Language string
+	Title    string
+	Overview string
+	Poster   string
+}
+
+func (q *Queries) ListTitleLangs(ctx context.Context, titleID string) ([]ListTitleLangsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTitleLangs, titleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTitleLangsRow
+	for rows.Next() {
+		var i ListTitleLangsRow
+		if err := rows.Scan(
+			&i.Language,
+			&i.Title,
+			&i.Overview,
+			&i.Poster,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

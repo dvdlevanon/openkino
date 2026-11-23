@@ -47,7 +47,7 @@
 {:else}
   {#if !bare}<Header />{/if}
   <main id="main" class:bare>
-    {#key router.path + router.search}
+    {#key router.path + router.search + (session.profile.metadata_lang ?? '')}
       <page.component {...page.params} />
     {/key}
   </main>

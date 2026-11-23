@@ -42,8 +42,11 @@
 | 34 | Deferred encode: ingest without video encodes | done | See below. e2e: after `ingest.sh` Heat's MKV is in the library as `video.mkv`, served as `video/x-matroska`, with its embedded subtitles extracted, nothing in `raw/` or the trash, and `check` clean |
 | 35 | Deferred encode: `encode <video id>`, `queue`, `encode.sh` | done | See below. e2e: the queue follows the order in `state.db`, `encode.sh --limit 1` encodes just the first, a half-written file is thrown away, a swap cut short is finished, the source is deleted (not trashed), the catalog is rebuilt, and an empty queue says so |
 | 36 | Deferred encode: the encode queue in the API and UI | done | See below. e2e: `GET`/`PUT /api/encode-queue` (an id that does not wait is a 400; `openkino queue` follows the new order; encoded videos leave it); in Chromium, the queue page's "Top" and a title page's "Encode next" reorder it |
+| 37 | Languages: posters per metadata language | done | See below. e2e: after Hebrew is added, `refresh` downloads Heat's Hebrew poster and resizes it; the English one is the poster ingest chose |
+| 38 | Languages: every language in the catalog, picked per request | done | See below. e2e: the guest sees Heat as "היט" with the Hebrew overview and poster, Breaking Bad's overview in English (no Hebrew one), the Hebrew episode name and bio; Dana switches to English and sees all in English at once, the guest still Hebrew; search finds Heat by its Hebrew name |
+| 39 | Languages: metadata language per profile in the UI | done | See below. Browser test: Heat's heading is Hebrew, laid out right to left; the header switch shows "Heat" at once, and a new page load keeps it |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh) and 6 (Deferred encode) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode) and 7 (Languages) are waiting for review.
 
 ### Task 33: refresh
 
@@ -86,6 +89,29 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Tasks 37-39: languages
+
+- TMDB artwork now also returns the best poster in each language asked and the best without text
+  (`provider.Artwork.Posters`, key `xx` for no text; `provider.Image.Language`). Ingest saves them
+  as `poster.<lang>.jpg` next to `poster.jpg` (reusing `poster.jpg` when it is the same picture)
+  and lists them in `meta.json` `posters`; `images` resizes them (`img/poster.he-200.jpg`), `place`
+  moves them. `refresh` fills in missing ones (lookups kind `poster`, state.db migration 0005).
+- `catalog.db` migration 0002: `title_langs`, `episode_langs`, `person_bios`. The API keeps the
+  library in memory as before and makes, per language order, a copy with each title's, episode's
+  and person's text and poster picked (`library.localized`, cached until the catalog changes), so
+  every endpoint follows the profile's language without change. Order: the profile's language,
+  then `languages.metadata` (default first); a poster takes one without text before other
+  languages.
+- `openkino.yaml` `languages.default_metadata` decides the order for profiles without a choice;
+  changing it needs a `serve` restart (it reads the config at start), no `build`.
+- state.db migration 0006: `profiles.metadata_lang`; `PUT /api/profiles/{id}/metadata-language`;
+  `GET /api/languages` also lists the metadata languages and the default.
+- UI: a header button with the language's short native name ("עב", "EN") moves to the next
+  language; profile settings have "Titles and descriptions in" (the default, or a language).
+  Titles, overviews and bios have `dir="auto"`.
+- After deploying, `catalog.db` must be rebuilt once (`openkino build`): the server refuses an
+  older catalog schema.
 
 ### Task 36: the encode queue in the UI
 

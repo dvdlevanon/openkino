@@ -43,7 +43,7 @@
         <div class="hero" style:background-image={hero.title.backdrop ? `url(${src(hero.title.backdrop, 1280)})` : undefined}>
           <div class="shade">
             <span class="kicker">CONTINUE WATCHING</span>
-            <h1>{hero.title.title}</h1>
+            <h1 dir="auto">{hero.title.title}</h1>
             <span class="muted">{meta(hero.episode, hero.title.year, hero.title.genres?.slice(0, 2).join(', '), runtime(hero.title.runtime_min))}</span>
             <div class="prog">
               <div class="bar"><span style:width="{percent(hero.progress)}%"></span></div>

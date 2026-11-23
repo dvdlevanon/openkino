@@ -39,7 +39,7 @@
       {/if}
       <div class="head">
         <div class="names">
-          <h1>{title.title}</h1>
+          <h1 dir="auto">{title.title}</h1>
           {#if title.original_title}<p class="orig muted">{title.original_title}</p>{/if}
           <div class="facts muted">
             {#if title.year}<span>{title.year}</span>{/if}
@@ -56,7 +56,7 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <EncodeNext titleId={title.id} />
-      {#if title.overview}<p class="overview">{title.overview}</p>{/if}
+      {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
       {#if video}<Choices {video} titleId={title.id} onchange={reload} />{/if}
     </div>
     <UpNext items={title.up_next} />

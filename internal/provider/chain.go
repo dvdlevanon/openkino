@@ -164,11 +164,17 @@ type ArtworkChain struct{ chain[ArtworkProvider] }
 // Artwork implements ArtworkProvider. A provider with no picture at all is
 // treated as not found.
 func (c *ArtworkChain) Artwork(ctx context.Context, ref ArtRef, langs []string) (Artwork, error) {
-	return try(ctx, &c.chain, "artwork", func(a Artwork) bool { return a == Artwork{} }, func(p ArtworkProvider) (Artwork, error) {
+	empty := func(a Artwork) bool {
+		return a.Poster == nil && a.Backdrop == nil && a.Still == nil && len(a.Posters) == 0
+	}
+	return try(ctx, &c.chain, "artwork", empty, func(p ArtworkProvider) (Artwork, error) {
 		a, err := p.Artwork(ctx, ref, langs)
 		stamp(a.Poster, p.Name())
 		stamp(a.Backdrop, p.Name())
 		stamp(a.Still, p.Name())
+		for _, img := range a.Posters {
+			stamp(img, p.Name())
+		}
 		return a, err
 	})
 }

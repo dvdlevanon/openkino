@@ -8,6 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -98,6 +99,14 @@ func (s *Store) PutPerson(ctx context.Context, p catalog.Person) error {
 		}); err != nil {
 			return fmt.Errorf("person %s: %w", p.ID, err)
 		}
+		if err := q.DeletePersonBios(ctx, p.ID); err != nil {
+			return err
+		}
+		for _, l := range slices.Sorted(maps.Keys(p.Bios)) {
+			if err := q.InsertPersonBio(ctx, db.InsertPersonBioParams{PersonID: p.ID, Language: l, Bio: p.Bios[l]}); err != nil {
+				return fmt.Errorf("person %s bio %s: %w", p.ID, l, err)
+			}
+		}
 		return q.UpsertSearchDoc(ctx, db.UpsertSearchDocParams{Kind: catalog.HitPerson, RefID: p.ID, Name: p.Name})
 	})
 }
@@ -161,6 +170,18 @@ func putTitle(ctx context.Context, q *db.Queries, t catalog.Title) error {
 			Still: nullString(e.Still), ImdbID: nullString(e.IMDbID), TmdbID: nullInt(e.TMDBID),
 		}); err != nil {
 			return fmt.Errorf("episode %s: %w", e.ID, err)
+		}
+		for _, l := range slices.Sorted(maps.Keys(e.Langs)) {
+			x := e.Langs[l]
+			if err := q.InsertEpisodeLang(ctx, db.InsertEpisodeLangParams{EpisodeID: e.ID, Language: l, Title: x.Title, Overview: x.Overview}); err != nil {
+				return fmt.Errorf("episode %s %s: %w", e.ID, l, err)
+			}
+		}
+	}
+	for _, l := range slices.Sorted(maps.Keys(t.Langs)) {
+		x := t.Langs[l]
+		if err := q.InsertTitleLang(ctx, db.InsertTitleLangParams{TitleID: t.ID, Language: l, Title: x.Title, Overview: x.Overview, Poster: x.Poster}); err != nil {
+			return fmt.Errorf("%s: %w", l, err)
 		}
 	}
 	for _, v := range t.Videos {
@@ -269,16 +290,39 @@ func (s *Store) fillTitle(ctx context.Context, q *db.Queries, t *catalog.Title) 
 			PersonID: c.PersonID, Name: c.Name, Role: c.Role, Character: c.Character, BillingOrder: int(c.BillingOrder),
 		})
 	}
+	langs, err := q.ListTitleLangs(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	for _, l := range langs {
+		if t.Langs == nil {
+			t.Langs = map[string]catalog.Local{}
+		}
+		t.Langs[l.Language] = catalog.Local{Title: l.Title, Overview: l.Overview, Poster: l.Poster}
+	}
 	episodes, err := q.ListEpisodes(ctx, t.ID)
 	if err != nil {
 		return err
 	}
+	epLangs, err := q.ListEpisodeLangs(ctx, t.ID)
+	if err != nil {
+		return err
+	}
 	for _, e := range episodes {
-		t.Episodes = append(t.Episodes, catalog.Episode{
+		ep := catalog.Episode{
 			ID: e.ID, Season: int(e.Season), Number: int(e.Number), Title: e.Title, Overview: e.Overview,
 			RuntimeMin: int(e.RuntimeMin.Int64), Folder: e.Folder, Still: e.Still.String,
 			IMDbID: e.ImdbID.String, TMDBID: e.TmdbID.Int64,
-		})
+		}
+		for _, l := range epLangs {
+			if l.EpisodeID == e.ID {
+				if ep.Langs == nil {
+					ep.Langs = map[string]catalog.Local{}
+				}
+				ep.Langs[l.Language] = catalog.Local{Title: l.Title, Overview: l.Overview}
+			}
+		}
+		t.Episodes = append(t.Episodes, ep)
 	}
 	videos, err := q.ListVideos(ctx, t.ID)
 	if err != nil {
@@ -328,7 +372,18 @@ func (s *Store) Person(ctx context.Context, id string) (catalog.Person, error) {
 	if err != nil {
 		return catalog.Person{}, notFound(err, "person", id)
 	}
-	return catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: p.Photo.String, TMDBID: p.TmdbID.Int64}, nil
+	out := catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: p.Photo.String, TMDBID: p.TmdbID.Int64}
+	bios, err := s.q.ListBiosOf(ctx, id)
+	if err != nil {
+		return catalog.Person{}, err
+	}
+	for _, b := range bios {
+		if out.Bios == nil {
+			out.Bios = map[string]string{}
+		}
+		out.Bios[b.Language] = b.Bio
+	}
+	return out, nil
 }
 
 // Company returns a company.
@@ -367,9 +422,20 @@ func (s *Store) People(ctx context.Context) ([]catalog.Person, error) {
 	if err != nil {
 		return nil, err
 	}
+	bios, err := s.q.ListPersonBios(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byPerson := map[string]map[string]string{}
+	for _, b := range bios {
+		if byPerson[b.PersonID] == nil {
+			byPerson[b.PersonID] = map[string]string{}
+		}
+		byPerson[b.PersonID][b.Language] = b.Bio
+	}
 	out := make([]catalog.Person, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: p.Photo.String, TMDBID: p.TmdbID.Int64})
+		out = append(out, catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Bios: byPerson[p.ID], Photo: p.Photo.String, TMDBID: p.TmdbID.Int64})
 	}
 	return out, nil
 }

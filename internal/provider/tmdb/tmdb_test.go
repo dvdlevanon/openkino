@@ -276,26 +276,34 @@ func TestEpisode(t *testing.T) {
 
 func TestArtwork(t *testing.T) {
 	c, srv, _ := newClient(t)
-	img := func(path string, w, h int) *provider.Image {
-		return &provider.Image{Provider: "tmdb", URL: srv.URL() + "/t/p/original" + path, Width: w, Height: h}
+	img := func(path string, w, h int, lang string) *provider.Image {
+		return &provider.Image{Provider: "tmdb", URL: srv.URL() + "/t/p/original" + path, Width: w, Height: h, Language: lang}
 	}
 
 	// Posters prefer the first language that has one; backdrops prefer no
-	// text, then the best voted, then the widest.
+	// text, then the best voted, then the widest. Posters also come one per
+	// language, and one without text.
 	got, err := c.Artwork(ctx, provider.ArtRef{IDs: meta.IDs{TMDB: 949}, Kind: meta.KindMovie}, []string{"he", "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := provider.Artwork{Poster: img("/heat-poster-he.jpg", 1000, 1500), Backdrop: img("/heat-backdrop.jpg", 1920, 1080)}
+	want := provider.Artwork{
+		Poster: img("/heat-poster-he.jpg", 1000, 1500, "he"), Backdrop: img("/heat-backdrop.jpg", 1920, 1080, provider.NoText),
+		Posters: map[string]*provider.Image{
+			"he": img("/heat-poster-he.jpg", 1000, 1500, "he"),
+			"en": img("/heat-poster.jpg", 2000, 3000, "en"),
+			"xx": img("/heat-poster-textless.jpg", 2000, 3000, provider.NoText),
+		},
+	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %+v %+v\nwant %+v %+v", got.Poster, got.Backdrop, want.Poster, want.Backdrop)
+		t.Errorf("got  %+v %+v %v\nwant %+v %+v %v", got.Poster, got.Backdrop, got.Posters, want.Poster, want.Backdrop, want.Posters)
 	}
 
 	ep, err := c.Artwork(ctx, provider.ArtRef{IDs: meta.IDs{TMDB: 1396}, Kind: meta.KindSeries, Season: 1, Number: 4}, []string{"en"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ep.Poster != nil || ep.Backdrop != nil || !reflect.DeepEqual(ep.Still, img("/bb-s01e04.jpg", 1920, 1080)) {
+	if ep.Poster != nil || ep.Backdrop != nil || len(ep.Posters) != 0 || !reflect.DeepEqual(ep.Still, img("/bb-s01e04.jpg", 1920, 1080, provider.NoText)) {
 		t.Errorf("episode artwork %+v", ep)
 	}
 
@@ -322,7 +330,7 @@ func TestArtwork(t *testing.T) {
 		t.Errorf("fetched %d bytes, want %d", len(data), len(want2))
 	}
 	srv.Handle(http.MethodGet, "/t/p/original/gone.jpg", func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
-	if _, err := c.Fetch(ctx, *img("/gone.jpg", 0, 0)); !errors.Is(err, provider.ErrNotFound) {
+	if _, err := c.Fetch(ctx, *img("/gone.jpg", 0, 0, "")); !errors.Is(err, provider.ErrNotFound) {
 		t.Errorf("Fetch(gone) = %v", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 )
@@ -30,6 +31,10 @@ type library struct {
 	genres    []genreCount
 	loadedAt  time.Time
 	store     *catalogsqlite.Store // for search
+
+	// Views in other language orders (see localized), made on first use.
+	mu    sync.Mutex
+	views map[string]*library
 }
 
 // videoRef locates a video: its title and, for an episode, the episode.
@@ -57,19 +62,37 @@ func emptyLibrary() *library {
 }
 
 func loadLibrary(ctx context.Context, st *catalogsqlite.Store) (*library, error) {
-	lib := emptyLibrary()
-	lib.store = st
 	tids, err := st.TitleIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	genres := map[string]*genreCount{}
+	var titles []*catalog.Title
 	for _, id := range tids {
 		t, err := st.Title(ctx, id)
 		if err != nil {
 			return nil, err
 		}
-		tp := &t
+		titles = append(titles, &t)
+	}
+	people, err := st.People(ctx)
+	if err != nil {
+		return nil, err
+	}
+	companies, err := st.Companies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib := indexLibrary(titles, people, companies)
+	lib.store = st
+	return lib, nil
+}
+
+// indexLibrary makes a library of titles, people and companies.
+func indexLibrary(titles []*catalog.Title, people []catalog.Person, companies []catalog.Company) *library {
+	lib := emptyLibrary()
+	genres := map[string]*genreCount{}
+	for _, tp := range titles {
+		id := tp.ID
 		lib.titles[id] = tp
 		lib.order = append(lib.order, tp)
 		for i := range tp.Videos {
@@ -104,22 +127,87 @@ func loadLibrary(ctx context.Context, st *catalogsqlite.Store) (*library, error)
 		lib.genres = append(lib.genres, *g)
 	}
 	sort.Slice(lib.genres, func(i, j int) bool { return lib.genres[i].Name < lib.genres[j].Name })
-	people, err := st.People(ctx)
-	if err != nil {
-		return nil, err
-	}
 	for i := range people {
 		lib.people[people[i].ID] = &people[i]
-	}
-	companies, err := st.Companies(ctx)
-	if err != nil {
-		return nil, err
 	}
 	for i := range companies {
 		lib.companies[companies[i].ID] = &companies[i]
 	}
 	lib.loadedAt = time.Now()
-	return lib, nil
+	return lib
+}
+
+// localized is the library as seen in langs (the language wanted, then
+// the rest as fallback): each title's, episode's and person's text and
+// each title's poster picked for them, and titles sorted by that name. It
+// is made once per order, while this catalog is loaded.
+func (l *library) localized(langs []string) *library {
+	if len(langs) == 0 {
+		return l
+	}
+	key := strings.Join(langs, ",")
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if v, ok := l.views[key]; ok {
+		return v
+	}
+	titles := make([]*catalog.Title, 0, len(l.order))
+	for _, t := range l.order {
+		c := *t
+		c.Title = pickText(t.Langs, langs, func(x catalog.Local) string { return x.Title }, t.Title)
+		c.Overview = pickText(t.Langs, langs, func(x catalog.Local) string { return x.Overview }, t.Overview)
+		c.Poster = ingest.PickPoster(posters(t.Langs), t.Poster, langs)
+		c.Episodes = slices.Clone(t.Episodes)
+		for i := range c.Episodes {
+			e := &c.Episodes[i]
+			e.Title = pickText(e.Langs, langs, func(x catalog.Local) string { return x.Title }, e.Title)
+			e.Overview = pickText(e.Langs, langs, func(x catalog.Local) string { return x.Overview }, e.Overview)
+		}
+		c.Videos = slices.Clone(t.Videos)
+		titles = append(titles, &c)
+	}
+	people := make([]catalog.Person, 0, len(l.people))
+	for _, p := range l.people {
+		c := *p
+		for _, lang := range langs {
+			if b := p.Bios[lang]; b != "" {
+				c.Bio = b
+				break
+			}
+		}
+		people = append(people, c)
+	}
+	companies := make([]catalog.Company, 0, len(l.companies))
+	for _, c := range l.companies {
+		companies = append(companies, *c)
+	}
+	v := indexLibrary(titles, people, companies)
+	v.store = l.store
+	if l.views == nil {
+		l.views = map[string]*library{}
+	}
+	l.views[key] = v
+	return v
+}
+
+// pickText is the first non-empty field of langs in order, else fallback.
+func pickText(byLang map[string]catalog.Local, langs []string, field func(catalog.Local) string, fallback string) string {
+	for _, l := range langs {
+		if s := field(byLang[l]); s != "" {
+			return s
+		}
+	}
+	return fallback
+}
+
+func posters(byLang map[string]catalog.Local) map[string]string {
+	out := map[string]string{}
+	for l, x := range byLang {
+		if x.Poster != "" {
+			out[l] = x.Poster
+		}
+	}
+	return out
 }
 
 // title finds a title by its id, or by an IMDb id an ok- title was later

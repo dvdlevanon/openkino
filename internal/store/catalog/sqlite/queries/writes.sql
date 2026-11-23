@@ -65,3 +65,17 @@ ON CONFLICT (kind, ref_id) DO UPDATE SET name = excluded.name, alt = excluded.al
 
 -- name: DeleteSearchDoc :exec
 DELETE FROM search_docs WHERE kind = sqlc.arg(kind) AND ref_id = sqlc.arg(ref_id);
+
+-- name: InsertTitleLang :exec
+INSERT INTO title_langs (title_id, language, title, overview, poster)
+VALUES (sqlc.arg(title_id), sqlc.arg(language), sqlc.arg(title), sqlc.arg(overview), sqlc.arg(poster));
+
+-- name: InsertEpisodeLang :exec
+INSERT INTO episode_langs (episode_id, language, title, overview)
+VALUES (sqlc.arg(episode_id), sqlc.arg(language), sqlc.arg(title), sqlc.arg(overview));
+
+-- name: DeletePersonBios :exec
+DELETE FROM person_bios WHERE person_id = sqlc.arg(person_id);
+
+-- name: InsertPersonBio :exec
+INSERT INTO person_bios (person_id, language, bio) VALUES (sqlc.arg(person_id), sqlc.arg(language), sqlc.arg(bio));

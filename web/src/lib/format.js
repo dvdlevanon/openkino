@@ -77,6 +77,18 @@ export function tint(id) {
 }
 
 // initials of a name: "Robert De Niro" → "RD".
+// langLabel is a language's short name in its own script, for a small
+// switch: "עב" for Hebrew, "EN" for English.
+export function langLabel(code) {
+  let name = code;
+  try {
+    name = new Intl.DisplayNames([code], { type: 'language' }).of(code) || code;
+  } catch {
+    // an unknown code: show it
+  }
+  return Array.from(name).slice(0, 2).join('').toLocaleUpperCase(code);
+}
+
 export function initials(name) {
   const words = String(name).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '?';

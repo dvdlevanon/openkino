@@ -1,6 +1,7 @@
 <script>
   import Avatar from '../components/Avatar.svelte';
   import ProfileEditor from '../components/ProfileEditor.svelte';
+  import { setLang } from '../lib/langs.svelte.js';
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -30,14 +31,16 @@
     navigate(router.path === '/profiles' ? '/' : router.path + router.search, { replace: true });
   }
 
-  async function save(fields) {
+  async function save(fields, lang) {
     error = '';
     try {
       if (editing === 'new') {
-        const p = await api.post('/api/profiles', fields);
+        let p = await api.post('/api/profiles', fields);
+        if (lang) p = await setLang(p.id, lang);
         profiles = sorted([...profiles, p]);
       } else {
-        const p = await api.put(`/api/profiles/${editing.id}`, fields);
+        let p = await api.put(`/api/profiles/${editing.id}`, fields);
+        if (lang !== (p.metadata_lang ?? '')) p = await setLang(p.id, lang);
         profiles = sorted(profiles.map((x) => (x.id === p.id ? p : x)));
         if (session.profile?.id === p.id) choose(p);
       }

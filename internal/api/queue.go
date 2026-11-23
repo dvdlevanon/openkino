@@ -34,6 +34,9 @@ func (s *Server) getEncodeQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lib, _ := s.catalog.get(r.Context()) // pictures only: the queue works without the catalog
+	if lib != nil {
+		lib = lib.localized(s.langsFor(r))
+	}
 	out := queueView{Items: make([]queueItem, 0, len(q))}
 	for _, v := range q {
 		it := queueItem{QueuedVideo: v, Kind: "movie"}

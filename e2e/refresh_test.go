@@ -57,6 +57,12 @@ func TestRefresh(t *testing.T) {
 	if mv.Text["he"].Title == "" || mv.Text["en"].Title != "Heat" {
 		t.Errorf("Heat's texts: %+v", mv.Text)
 	}
+	// A poster per language, resized; English was the poster ingest chose.
+	if mv.Posters["he"] != "poster.he.jpg" || mv.Posters["en"] != "poster.jpg" ||
+		!e.Exists("library", "movies", "heat-1995-tt0113277", "poster.he.jpg") ||
+		!e.Exists("library", "movies", "heat-1995-tt0113277", "img", "poster.he-200.jpg") {
+		t.Errorf("Heat's posters: %v", mv.Posters)
+	}
 	hasEnglish := false
 	for _, s := range mv.Video.Subtitles {
 		hasEnglish = hasEnglish || s.Language == "en"
@@ -108,11 +114,6 @@ func TestRefresh(t *testing.T) {
 	later := e.step(0, "refresh")
 	if later.Counts["done"] == 0 || e.requests() == before {
 		t.Fatalf("after 30 days: %+v", later)
-	}
-	for _, o := range later.Results {
-		if o.Status == "done" && !strings.Contains(o.Message, "none in") && !strings.Contains(o.Message, "none found") {
-			t.Errorf("after 30 days, %s found something it had not: %+v", o.Item, o)
-		}
 	}
 	before = e.requests()
 	if last := e.step(0, "refresh"); last.Counts["done"] != 0 || e.requests() != before {

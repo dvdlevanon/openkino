@@ -105,7 +105,7 @@ func (b *builder) all() error {
 			b.problem(d, err)
 			continue
 		}
-		if err := b.st.PutPerson(b.ctx, catalog.Person{ID: p.ID, Name: p.Name, Bio: meta.PickString(p.Bio, langs), Photo: p.Photo, TMDBID: p.IDs.TMDB}); err != nil {
+		if err := b.st.PutPerson(b.ctx, catalog.Person{ID: p.ID, Name: p.Name, Bio: meta.PickString(p.Bio, langs), Bios: p.Bio, Photo: p.Photo, TMDBID: p.IDs.TMDB}); err != nil {
 			return err
 		}
 		b.people[p.ID] = true
@@ -184,6 +184,7 @@ func (b *builder) all() error {
 			t.Episodes = append(t.Episodes, catalog.Episode{
 				ID: ep.ID, Season: ep.Season, Number: ep.Number, Title: text.Title, Overview: text.Overview,
 				RuntimeMin: ep.RuntimeMin, Folder: b.e.rel(filepath.Dir(p)), Still: ep.Still, IMDbID: ep.IDs.IMDb, TMDBID: ep.IDs.TMDB,
+				Langs: locals(ep.Text, nil),
 			})
 			t.Videos = append(t.Videos, b.video(filepath.Dir(p), ep.ID, ep.ID, ep.Video))
 			b.rep.Episodes++
@@ -204,7 +205,8 @@ func (b *builder) title(dir string, ti *meta.TitleInfo, kind string) (catalog.Ti
 	t := catalog.Title{
 		ID: ti.ID, Kind: kind, Slug: ti.Slug, Title: text.Title, OriginalTitle: ti.OriginalTitle,
 		Year: ti.Year, RuntimeMin: ti.RuntimeMin, Overview: text.Overview, Folder: b.e.rel(dir),
-		AddedAt: ti.AddedAt, Poster: ti.Poster, Backdrop: ti.Backdrop, TMDBID: ti.IDs.TMDB,
+		AddedAt: ti.AddedAt, Poster: PickPoster(ti.Posters, ti.Poster, langs), Backdrop: ti.Backdrop, TMDBID: ti.IDs.TMDB,
+		Langs: locals(ti.Text, ti.Posters),
 	}
 	for _, x := range ti.Text {
 		if x.Title != "" && x.Title != t.Title {
@@ -234,6 +236,38 @@ func (b *builder) title(dir string, ti *meta.TitleInfo, kind string) (catalog.Ti
 		t.Credits = append(t.Credits, catalog.Credit{PersonID: c.Person, Role: c.Role, Character: c.Character, BillingOrder: c.Order})
 	}
 	return t, nil
+}
+
+// locals are a title's or an episode's texts and posters by language.
+func locals(texts map[string]meta.Text, posters map[string]string) map[string]catalog.Local {
+	out := map[string]catalog.Local{}
+	for l, x := range texts {
+		out[l] = catalog.Local{Title: x.Title, Overview: x.Overview}
+	}
+	for l, f := range posters {
+		x := out[l]
+		x.Poster = f
+		out[l] = x
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// PickPoster is the poster to show for langs (the one wanted first, then
+// the rest): one in the first language, else one without text, else one
+// in the other languages in order, else fallback.
+func PickPoster(posters map[string]string, fallback string, langs []string) string {
+	if len(langs) == 0 {
+		return fallback
+	}
+	for _, l := range append([]string{langs[0], meta.NoText}, langs[1:]...) {
+		if f := posters[l]; f != "" {
+			return f
+		}
+	}
+	return fallback
 }
 
 func (b *builder) put(t catalog.Title, ti meta.TitleInfo) error {

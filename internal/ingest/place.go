@@ -74,7 +74,7 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 	if err := os.MkdirAll(stage, 0o755); err != nil {
 		return "", err
 	}
-	for _, name := range []string{"poster.jpg", "backdrop.jpg", "still.jpg", "img", subsDir} {
+	for _, name := range append([]string{"poster.jpg", "backdrop.jpg", "still.jpg", "img", subsDir}, posterFiles(j.Dir())...) {
 		if err := renameIfExists(filepath.Join(j.Dir(), name), filepath.Join(stage, name)); err != nil {
 			return "", err
 		}
@@ -175,12 +175,22 @@ func (e *Env) placeSeries(j *job.Job, dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	for _, name := range []string{"poster.jpg", "backdrop.jpg", "img"} {
+	for _, name := range append([]string{"poster.jpg", "backdrop.jpg", "img"}, posterFiles(src)...) {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			continue
 		}
 		if err := renameIfExists(filepath.Join(src, name), filepath.Join(dir, name)); err != nil {
 			return err
+		}
+	}
+	// Posters per language the folder has but this job did not bring stay listed.
+	for _, f := range posterFiles(dir) {
+		l := strings.TrimSuffix(strings.TrimPrefix(f, "poster."), ".jpg")
+		if _, ok := s.Posters[l]; !ok {
+			if s.Posters == nil {
+				s.Posters = map[string]string{}
+			}
+			s.Posters[l] = f
 		}
 	}
 	// Pictures the folder has but this job did not bring stay named.
@@ -194,6 +204,16 @@ func (e *Env) placeSeries(j *job.Job, dir string) error {
 	}
 	_, err = meta.Save(filepath.Join(dir, meta.FileName), s)
 	return err
+}
+
+// posterFiles are the posters per language in dir (poster.<lang>.jpg).
+func posterFiles(dir string) []string {
+	paths, _ := filepath.Glob(filepath.Join(dir, "poster.*.jpg"))
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		out = append(out, filepath.Base(p))
+	}
+	return out
 }
 
 // cleanRaw sends what is left of the source in raw/ to the trash.

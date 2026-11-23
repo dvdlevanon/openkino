@@ -1,13 +1,16 @@
 <script>
   import Avatar from './Avatar.svelte';
-  // Name, colour and icon of a profile, new or existing.
+  import { langs, loadLangs } from '../lib/langs.svelte.js';
+  import { languageName } from '../lib/catalog.js';
+  // Name, colour, icon and metadata language of a profile, new or existing.
+  loadLangs();
   let { profile = null, onsave, oncancel } = $props();
 
   const colors = ['#F2B33D', '#7FB7E8', '#9ED3A4', '#E89A7F', '#C7B8F0', '#E8D27F', '#F28DB2', '#808080'];
   const icons = ['🦁', '🐯', '🐻', '🐼', '🐨', '🐸', '🐵', '🦊', '🐱', '🐶', '🐰', '🦄', '🐙', '🐢', '🦉', '🐧',
     '🦖', '🐬', '🚀', '⚽', '🎸', '🎨', '🌈', '⭐', '🌻', '🍕', '🍦', '👑', '🤖', '👻', '🧙', '🦸'];
 
-  const start = () => ({ name: profile?.name ?? '', color: profile?.color ?? colors[1], icon: profile?.icon ?? '' });
+  const start = () => ({ name: profile?.name ?? '', color: profile?.color ?? colors[1], icon: profile?.icon ?? '', lang: profile?.metadata_lang ?? '' });
   let draft = $state(start());
   let busy = $state(false);
 
@@ -15,7 +18,7 @@
     e.preventDefault();
     busy = true;
     try {
-      await onsave({ name: draft.name.trim(), color: draft.color, icon: draft.icon });
+      await onsave({ name: draft.name.trim(), color: draft.color, icon: draft.icon }, draft.lang);
     } finally {
       busy = false;
     }
@@ -48,6 +51,14 @@
         {/each}
       </div>
     </fieldset>
+    {#if langs.metadata.length > 1}
+      <label class="name">Titles and descriptions in
+        <select bind:value={draft.lang} name="metadata-lang">
+          <option value="">The default ({languageName(langs.default)})</option>
+          {#each langs.metadata as l}<option value={l}>{languageName(l)}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <div class="buttons">
       <button type="button" class="btn" onclick={oncancel}>Cancel</button>
       <button class="btn primary" disabled={!draft.name.trim() || busy}>{profile ? 'Save' : 'Create'}</button>
@@ -63,6 +74,7 @@
   .preview { flex: 0 0 auto; }
   .fields { flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .name { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .name select { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; color: var(--text); }
   .name input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; color: var(--text); }
   fieldset { border: 0; padding: 0; margin: 0; }
   legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }

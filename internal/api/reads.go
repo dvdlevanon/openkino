@@ -25,6 +25,9 @@ type profileView struct {
 	Icon        string    `json:"icon"`
 	KeepHistory bool      `json:"keep_history"`
 	Style       styleView `json:"subtitle_style"`
+	// MetadataLang is the language the profile sees titles, overviews, bios
+	// and posters in; "" is languages.default_metadata.
+	MetadataLang string `json:"metadata_lang"`
 }
 
 type styleView struct {
@@ -35,7 +38,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 
@@ -190,12 +193,15 @@ func genresOf(lib *library) []genreView {
 
 // languagesView is the configured subtitle languages, for filters.
 type languagesView struct {
-	Subtitles []string `json:"subtitles"`
-	Default   string   `json:"default"`
+	Subtitles       []string `json:"subtitles"`
+	Default         string   `json:"default"`
+	Metadata        []string `json:"metadata"`
+	DefaultMetadata string   `json:"default_metadata"`
 }
 
 func (s *Server) getLanguages(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, languagesView{Subtitles: s.Cfg.SubtitleLangs, Default: s.Cfg.SubtitleLang})
+	writeJSON(w, http.StatusOK, languagesView{Subtitles: s.Cfg.SubtitleLangs, Default: s.Cfg.SubtitleLang,
+		Metadata: s.Cfg.MetadataLangs, DefaultMetadata: s.Cfg.MetadataLangs[0]})
 }
 
 func (s *Server) getGenres(w http.ResponseWriter, r *http.Request) {

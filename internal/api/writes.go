@@ -108,6 +108,42 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, profileOfState(p))
 }
 
+// putMetadataLang sets the language a profile sees metadata in: one of
+// languages.metadata, or "" for the default.
+func (s *Server) putMetadataLang(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
+		return
+	}
+	var in struct {
+		Language string `json:"language"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if in.Language != "" && !slices.Contains(s.Cfg.MetadataLangs, in.Language) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not one of languages.metadata %v", in.Language, s.Cfg.MetadataLangs))
+		return
+	}
+	err = s.State.SetMetadataLang(r.Context(), id, in.Language)
+	switch {
+	case errors.Is(err, state.ErrNotFound):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	p, err := s.State.Profile(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileOfState(p))
+}
+
 func (s *Server) putStyle(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

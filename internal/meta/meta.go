@@ -118,8 +118,11 @@ type TitleInfo struct {
 	Credits          []Credit        `json:"credits,omitempty"`
 	Companies        []CompanyRef    `json:"companies,omitempty"`
 	Poster           string          `json:"poster,omitempty"` // file name in the folder
-	Backdrop         string          `json:"backdrop,omitempty"`
-	AddedAt          time.Time       `json:"added_at,omitzero"`
+	// Posters are the posters in each metadata language (and under NoText
+	// the one without text), by language; a file may be Poster itself.
+	Posters  map[string]string `json:"posters,omitempty"`
+	Backdrop string            `json:"backdrop,omitempty"`
+	AddedAt  time.Time         `json:"added_at,omitzero"`
 }
 
 // Movie is library/movies/<slug>/meta.json.
@@ -231,6 +234,12 @@ type Subtitle struct {
 	Score       float64 `json:"score,omitempty"`
 	Reason      string  `json:"reason,omitempty"`
 }
+
+// NoText is the key, in TitleInfo.Posters, of a poster with no text on it.
+const NoText = "xx"
+
+// PosterFile is the file name of a poster in a language (or NoText).
+func PosterFile(language string) string { return "poster." + language + ".jpg" }
 
 // VideoExts are the video file extensions openkino takes in raw/, and that
 // a library video waiting for its encode may have.

@@ -24,16 +24,17 @@ type Lookup struct {
 }
 
 type Profile struct {
-	ID          int64
-	Name        string
-	Color       string
-	KeepHistory int64
-	SubSize     int64
-	SubColor    string
-	SubOutline  int64
-	SubFont     string
-	CreatedAt   int64
-	Icon        string
+	ID           int64
+	Name         string
+	Color        string
+	KeepHistory  int64
+	SubSize      int64
+	SubColor     string
+	SubOutline   int64
+	SubFont      string
+	CreatedAt    int64
+	Icon         string
+	MetadataLang string
 }
 
 type Progress struct {

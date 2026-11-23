@@ -65,6 +65,10 @@ type Title struct {
 	TMDBID        int64
 	// AltTitles are its titles in other languages, for search only.
 	AltTitles []string
+	// Langs are its title, overview and poster in each metadata language,
+	// and under NoText its poster without text. Title, Overview and Poster
+	// above are the default language's.
+	Langs map[string]Local
 
 	Genres    []Genre
 	Companies []Company // ID only is needed to write; reads fill Name and Logo
@@ -85,7 +89,19 @@ type Episode struct {
 	Still      string
 	IMDbID     string // the episode's own IMDb id, informational only
 	TMDBID     int64
+	Langs      map[string]Local // title and overview by language
 }
+
+// Local is a title's or an episode's text, and a title's poster, in one
+// language.
+type Local struct {
+	Title    string
+	Overview string
+	Poster   string // file name in the title's folder
+}
+
+// NoText is the Langs key of a poster without text.
+const NoText = "xx"
 
 // Video is one playable file. Its ID is the movie's or the episode's ID.
 type Video struct {
@@ -137,8 +153,9 @@ type Credit struct {
 type Person struct {
 	ID     string
 	Name   string
-	Bio    string
-	Photo  string // file name in people/<id>/
+	Bio    string            // in the default language
+	Bios   map[string]string // by language
+	Photo  string            // file name in people/<id>/
 	TMDBID int64
 }
 

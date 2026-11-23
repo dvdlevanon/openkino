@@ -173,6 +173,13 @@ func (v *validator) title(t *TitleInfo) {
 		seen[c.ID] = true
 	}
 	v.fileName("poster", t.Poster, ".jpg")
+	for l, f := range t.Posters {
+		if l != NoText && !lang.Valid(l) {
+			v.add("posters", "%q is not an ISO 639-1 language code or %q", l, NoText)
+		}
+		v.required("posters."+l, f)
+		v.fileName("posters."+l, f, ".jpg")
+	}
 	v.fileName("backdrop", t.Backdrop, ".jpg")
 }
 

@@ -18,9 +18,10 @@ import (
 
 // Refresh steps, as outcomes name them.
 const (
-	refreshText = "text"
-	refreshBio  = "bio"
-	refreshSubs = "subtitles"
+	refreshText   = "text"
+	refreshBio    = "bio"
+	refreshPoster = "posters"
+	refreshSubs   = "subtitles"
 )
 
 // Refresh brings library titles (all, or those targets name by id or
@@ -35,6 +36,7 @@ func (e *Env) Refresh(ctx context.Context, targets []string, dryRun bool) Result
 	titles := r.titles(targets)
 	for _, t := range titles {
 		r.text(t.dir, t.id, t.kind, t.doc, t.info, meta.IDs{})
+		r.posters(t.dir, t.id, t.kind, t.doc, t.info)
 		for _, ep := range t.episodes {
 			r.text(ep.dir, ep.doc.ID, meta.KindEpisode, ep.doc, nil, titleRef(t.info))
 		}
@@ -291,6 +293,60 @@ func (r *refresher) text(dir, item, kind string, doc meta.Doc, info *meta.TitleI
 	}
 	r.save(item, refreshText, filepath.Join(dir, meta.FileName), doc, added, want, func() error {
 		return e.recordTexts(r.ctx, item, want, got)
+	})
+}
+
+// posters fills a title's missing posters: one per metadata language, and
+// one without text.
+func (r *refresher) posters(dir, item, kind string, doc meta.Doc, info *meta.TitleInfo) {
+	e := r.e
+	if titleRef(info) == (meta.IDs{}) {
+		return
+	}
+	keys := append(slices.Clone(e.Cfg.MetadataLangs), meta.NoText)
+	has := func(l string) bool { _, ok := info.Posters[l]; return ok }
+	want, ok := r.due(item, refreshPoster, provider.CapArtwork, state.LookupPoster, keys, has)
+	if !ok {
+		return
+	}
+	set, err := e.Providers(r.ctx, provider.CapArtwork)
+	if err != nil {
+		r.failed(item, refreshPoster, provider.CapArtwork, err)
+		return
+	}
+	a, err := set.Artwork.Artwork(r.ctx, provider.ArtRef{IDs: titleRef(info), Kind: kind}, e.Cfg.MetadataLangs)
+	if err != nil && !errors.Is(err, provider.ErrNotFound) {
+		r.failed(item, refreshPoster, provider.CapArtwork, err)
+		return
+	}
+	only := map[string]*provider.Image{}
+	for _, l := range want {
+		if img := a.Posters[l]; img != nil {
+			only[l] = img
+		}
+	}
+	// No a.Poster: the folder's poster.jpg may be another picture, so each is downloaded.
+	if err := e.fetchPosters(r.ctx, set.Artwork, provider.Artwork{Posters: only}, dir, info); err != nil {
+		r.failed(item, refreshPoster, provider.CapArtwork, err)
+		return
+	}
+	var added []string
+	for _, l := range want {
+		if f, ok := info.Posters[l]; ok {
+			added = append(added, l)
+			if _, err := resizePicture(dir, f, "poster"); err != nil {
+				r.add(item, refreshPoster, StatusFailed, err.Error())
+				return
+			}
+		}
+	}
+	r.save(item, refreshPoster, filepath.Join(dir, meta.FileName), doc, added, want, func() error {
+		for _, l := range want {
+			if err := e.recordLookup(r.ctx, item, state.LookupPoster, l, has(l)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

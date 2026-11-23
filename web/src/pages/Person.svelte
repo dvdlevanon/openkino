@@ -61,7 +61,7 @@
       <div class="info">
         <span class="kicker">{roles.map((r) => roleNames[r].toUpperCase()).join(' · ')}</span>
         <h1>{person.name}</h1>
-        {#if person.bio}<p class="bio">{person.bio}</p>{/if}
+        {#if person.bio}<p class="bio" dir="auto">{person.bio}</p>{/if}
       </div>
     </section>
     <section class="titles">

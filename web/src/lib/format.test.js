@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runtime, clock, clockTenths, percent, left, status, meta, srcset, src, tint, initials } from './format.js';
+import { runtime, clock, clockTenths, percent, left, status, meta, srcset, src, tint, initials, langLabel } from './format.js';
 
 test('runtime and clock', () => {
   assert.equal(runtime(170), '2h 50m');
@@ -48,4 +48,10 @@ test('tint and initials', () => {
   assert.equal(initials('Cher'), 'C');
   assert.equal(initials('  '), '?');
   assert.equal(initials('אל פצ׳ינו'), 'אפ');
+});
+
+test('langLabel', () => {
+  assert.equal(langLabel('en'), 'EN');
+  assert.equal(langLabel('he'), 'עב');
+  assert.equal(langLabel('fr'), 'FR');
 });

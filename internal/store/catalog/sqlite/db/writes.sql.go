@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deletePersonBios = `-- name: DeletePersonBios :exec
+DELETE FROM person_bios WHERE person_id = ?1
+`
+
+func (q *Queries) DeletePersonBios(ctx context.Context, personID string) error {
+	_, err := q.db.ExecContext(ctx, deletePersonBios, personID)
+	return err
+}
+
 const deleteSearchDoc = `-- name: DeleteSearchDoc :exec
 DELETE FROM search_docs WHERE kind = ?1 AND ref_id = ?2
 `
@@ -129,6 +138,43 @@ func (q *Queries) InsertEpisode(ctx context.Context, arg InsertEpisodeParams) er
 	return err
 }
 
+const insertEpisodeLang = `-- name: InsertEpisodeLang :exec
+INSERT INTO episode_langs (episode_id, language, title, overview)
+VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertEpisodeLangParams struct {
+	EpisodeID string
+	Language  string
+	Title     string
+	Overview  string
+}
+
+func (q *Queries) InsertEpisodeLang(ctx context.Context, arg InsertEpisodeLangParams) error {
+	_, err := q.db.ExecContext(ctx, insertEpisodeLang,
+		arg.EpisodeID,
+		arg.Language,
+		arg.Title,
+		arg.Overview,
+	)
+	return err
+}
+
+const insertPersonBio = `-- name: InsertPersonBio :exec
+INSERT INTO person_bios (person_id, language, bio) VALUES (?1, ?2, ?3)
+`
+
+type InsertPersonBioParams struct {
+	PersonID string
+	Language string
+	Bio      string
+}
+
+func (q *Queries) InsertPersonBio(ctx context.Context, arg InsertPersonBioParams) error {
+	_, err := q.db.ExecContext(ctx, insertPersonBio, arg.PersonID, arg.Language, arg.Bio)
+	return err
+}
+
 const insertTitle = `-- name: InsertTitle :exec
 INSERT INTO titles (id, kind, slug, title, original_title, year, runtime_min, overview, folder, added_at, poster, backdrop, tmdb_id)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
@@ -195,6 +241,30 @@ type InsertTitleGenreParams struct {
 
 func (q *Queries) InsertTitleGenre(ctx context.Context, arg InsertTitleGenreParams) error {
 	_, err := q.db.ExecContext(ctx, insertTitleGenre, arg.TitleID, arg.GenreID)
+	return err
+}
+
+const insertTitleLang = `-- name: InsertTitleLang :exec
+INSERT INTO title_langs (title_id, language, title, overview, poster)
+VALUES (?1, ?2, ?3, ?4, ?5)
+`
+
+type InsertTitleLangParams struct {
+	TitleID  string
+	Language string
+	Title    string
+	Overview string
+	Poster   string
+}
+
+func (q *Queries) InsertTitleLang(ctx context.Context, arg InsertTitleLangParams) error {
+	_, err := q.db.ExecContext(ctx, insertTitleLang,
+		arg.TitleID,
+		arg.Language,
+		arg.Title,
+		arg.Overview,
+		arg.Poster,
+	)
 	return err
 }
 

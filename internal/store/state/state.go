@@ -20,8 +20,11 @@ type Profile struct {
 	Color       string
 	Icon        string // an emoji shown on the colour; "" shows the initial
 	KeepHistory bool   // false for the guest
-	Style       SubtitleStyle
-	CreatedAt   time.Time
+	// MetadataLang is the language the profile sees titles, overviews, bios
+	// and posters in; "" means the config's default.
+	MetadataLang string
+	Style        SubtitleStyle
+	CreatedAt    time.Time
 }
 
 // SubtitleStyle is how a profile wants subtitles drawn.
@@ -97,6 +100,7 @@ const (
 	LookupSubtitles = "subtitles" // subtitles for a video
 	LookupText      = "text"      // a title's or an episode's title, overview and tagline
 	LookupBio       = "bio"       // a person's bio
+	LookupPoster    = "poster"    // a title's poster in a language (or none: xx)
 )
 
 // Lookup is the last search for something in one language.
@@ -117,6 +121,8 @@ type Profiles interface {
 	// UpdateProfile changes a profile's name, colour and icon.
 	UpdateProfile(ctx context.Context, id int64, name, color, icon string) error
 	SetSubtitleStyle(ctx context.Context, profileID int64, s SubtitleStyle) error
+	// SetMetadataLang sets the profile's metadata language; "" is the default.
+	SetMetadataLang(ctx context.Context, id int64, language string) error
 }
 
 // Watching records progress and history.

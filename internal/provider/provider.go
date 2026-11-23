@@ -131,13 +131,21 @@ type Image struct {
 	URL      string
 	Width    int // 0 if unknown
 	Height   int
+	Language string // the language of its text; NoText for a picture without any
 }
+
+// NoText is the Language of a picture with no text on it (a textless
+// poster), and its key in Artwork.Posters.
+const NoText = "xx"
 
 // Artwork is a title's or an episode's pictures; nil when there is none.
 type Artwork struct {
-	Poster   *Image
+	Poster   *Image // the best for the languages asked, in order
 	Backdrop *Image
 	Still    *Image // episodes only
+	// Posters is the best poster in each language asked that has one, and
+	// under NoText the best without text.
+	Posters map[string]*Image
 }
 
 // ArtRef says whose artwork to fetch: a title, or one episode of a series

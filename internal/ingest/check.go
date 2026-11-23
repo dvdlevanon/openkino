@@ -153,6 +153,9 @@ func (c *checker) title(dir string, t *meta.TitleInfo) {
 		c.add(dir, fmt.Sprintf("folder name differs from the slug %q", t.Slug))
 	}
 	c.files(dir, t.Poster, t.Backdrop)
+	for _, f := range t.Posters {
+		c.files(dir, f)
+	}
 	for _, cr := range t.Credits {
 		c.people[cr.Person] = true
 		if _, err := os.Stat(filepath.Join(c.e.L.People(), cr.Person, meta.FileName)); err != nil {
