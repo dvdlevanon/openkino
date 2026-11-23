@@ -33,6 +33,7 @@
 | 25 | API: read endpoints | done | `internal/api` and `openkino serve` (see below). e2e against a library built by the real pipeline: profiles, browse with every filter, sort and paging, title and season detail, video (player) data, people, companies, search, home, history, errors, and a catalog swapped by `build` while serving |
 | 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
 | 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests || 28 | UI: Svelte shell, API client, profile picker | done | `web/` (see below). Smoke test in a real Chromium: pick a profile, stay on it across a reload and a deep link, add one and switch to it; the server serves the embedded UI with a client-side-routing fallback |
+| 29 | UI: home, movie, series pages | done | See below. Smoke tests: home as a new and a returning profile (resume card, rows with reasons, genres, "Surprise me", a card opening a title without reloading the app), the movie page (facts, credits, companies, up next, audio and subtitle choice, mark watched) and the series page (play next, seasons, episodes, series-wide subtitles, mark an episode watched) |
 
 **Phases 0-3 complete, reviewed 2026-11-23.** Phase 4 (web UI, tasks 28-32) in progress.
 
@@ -65,6 +66,24 @@
 - Tests: JavaScript logic with Node's own `node --test` (`make ui-test`, offline); smoke tests in
   `e2e/` drive the system Chromium with chromedp v0.24.0 (test-only dependency; skips without a
   browser) and fail on any console error or uncaught exception.
+
+### Task 29: home, movie and series pages
+
+- Home: a "continue watching" card (else a welcome), "Surprise me" narrowed by kind and genre
+  (`/api/home?surprise_kind=&surprise_genre=`), the suggestion rows with their reasons (an item's own
+  reason shows when it differs from the row's), and the genre grid.
+- Movie: play (or resume, with "Play from start"), facts with genre links, mark watched, audio and
+  subtitles before playing, up next with reasons, cast, crew (one chip per person, roles joined),
+  companies (logos when there are some).
+- Series: play or resume the next episode, season tabs (`?season=n`, default: the next episode's),
+  episodes with stills, progress and a "mark watched" button that shows on hover.
+- **Subtitles, decided here** (the spec does not say who owns what): the *language* shown is the
+  profile's, remembered in the browser (per title, falling back to the last one picked, then the
+  configured default); which *file* in a language is the shared choice in `state.db`, as the spec
+  says. The series page's "subtitles for all episodes" sets the profile's language for the series
+  and saves the shared series default (scope `series`, the best candidate of the next episode).
+  An episode whose chosen file is another episode's (a series default) shows its own best match.
+- Svelte warnings (accessibility, reactivity) fail the build.
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

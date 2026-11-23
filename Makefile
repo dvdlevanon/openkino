@@ -24,7 +24,7 @@ SQLC_OUT := internal/store/catalog/sqlite/db internal/store/state/sqlite/db
 # The web UI is built with the first Node.js on PATH that is new enough.
 NODE_DIR = $(or $(shell scripts/node-dir.sh),$(error the web UI needs Node.js 20.19 or later on PATH))
 NPM       = PATH="$(NODE_DIR):$$PATH" npm --prefix web
-UI_SRC   := $(shell find web/src web/public -type f 2>/dev/null) web/index.html web/vite.config.js
+UI_SRC   := $(shell find web/src web/public -type f 2>/dev/null) web/index.html web/vite.config.js web/svelte.config.js
 
 .PHONY: all build ui ui-test static vet lint test e2e fixtures gen gen-check check install tools clean
 

@@ -2,6 +2,7 @@
   import Header from './components/Header.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
+  import Title from './pages/Title.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
@@ -9,6 +10,7 @@
 
   const routes = [
     ['/', Home],
+    ['/title/:id', Title],
   ];
 
   const page = $derived.by(() => {

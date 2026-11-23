@@ -1,0 +1,90 @@
+<script>
+  import Choices from '../components/Choices.svelte';
+  import Credits from '../components/Credits.svelte';
+  import GenreLinks from '../components/GenreLinks.svelte';
+  import UpNext from '../components/UpNext.svelte';
+  import { api } from '../lib/api.js';
+  import { links } from '../lib/paths.js';
+  import { runtime, clock, src } from '../lib/format.js';
+
+  let { title, reload } = $props();
+  const video = $derived(title.video);
+  const p = $derived(video?.progress);
+  const resumable = $derived(p && !p.watched && p.position_ms > 0);
+  let error = $state('');
+
+  async function toggleWatched() {
+    error = '';
+    try {
+      await api.put(`/api/watched/${encodeURIComponent(video.id)}`, { watched: !title.watched });
+      await reload();
+    } catch (e) {
+      error = e.message;
+    }
+  }
+</script>
+
+<div class="page">
+  <div class="layout">
+    <div class="main">
+      {#if video}
+        <a class="play" href={links.watch(video.id)} aria-label={resumable ? `Resume ${title.title} from ${clock(p.position_ms)}` : `Play ${title.title}`}
+          style:background-image={title.backdrop ? `url(${src(title.backdrop, 1280)})` : undefined}>
+          <span class="disc"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></span>
+          {#if resumable}<span class="from">Resume from {clock(p.position_ms)}</span>{/if}
+        </a>
+      {:else}
+        <div class="play"><span class="from">This movie has no video yet.</span></div>
+      {/if}
+      <div class="head">
+        <div class="names">
+          <h1>{title.title}</h1>
+          {#if title.original_title}<p class="orig muted">{title.original_title}</p>{/if}
+          <div class="facts muted">
+            {#if title.year}<span>{title.year}</span>{/if}
+            {#if title.runtime_min}<span>{runtime(title.runtime_min)}</span>{/if}
+            <GenreLinks genres={title.genres} />
+          </div>
+        </div>
+        <div class="buttons">
+          {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>Play from start</a>{/if}
+          {#if video}
+            <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ Watched' : 'Mark as watched'}</button>
+          {/if}
+        </div>
+      </div>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if title.overview}<p class="overview">{title.overview}</p>{/if}
+      {#if video}<Choices {video} titleId={title.id} onchange={reload} />{/if}
+    </div>
+    <UpNext items={title.up_next} />
+  </div>
+  <Credits {title} />
+</div>
+
+<style>
+  .layout { display: flex; flex-wrap: wrap; gap: 40px; }
+  .main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .layout > :global(.upnext) { flex: 1 1 300px; }
+  .play {
+    position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
+    border-radius: 14px; background: var(--panel) center / cover no-repeat; overflow: hidden;
+  }
+  .disc {
+    width: 88px; height: 88px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s;
+  }
+  .play:hover .disc { transform: scale(1.08); }
+  .from {
+    position: absolute; left: 16px; bottom: 14px; font-size: 14px; color: var(--text);
+    background: rgba(0, 0, 0, 0.6); padding: 6px 10px; border-radius: 6px;
+  }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .names { flex: 1 1 360px; }
+  h1 { font-size: clamp(32px, 4vw, 44px); font-weight: 700; margin-bottom: 8px; }
+  .orig { margin: -4px 0 8px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .overview { margin: 0; font-size: 16px; line-height: 1.6; color: var(--soft); max-width: 760px; }
+</style>

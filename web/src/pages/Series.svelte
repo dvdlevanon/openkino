@@ -1,0 +1,205 @@
+<script>
+  import Credits from '../components/Credits.svelte';
+  import GenreLinks from '../components/GenreLinks.svelte';
+  import Poster from '../components/Poster.svelte';
+  import TitleCard from '../components/TitleCard.svelte';
+  import Row from '../components/Row.svelte';
+  import { api } from '../lib/api.js';
+  import { links } from '../lib/paths.js';
+  import { router, navigate } from '../lib/router.svelte.js';
+  import { runtime, percent, status, src, meta } from '../lib/format.js';
+  import { languageName } from '../lib/catalog.js';
+  import { candidates } from '../lib/subs.js';
+  import { seasonOf } from '../lib/media.js';
+  import { getPref, setPref } from '../lib/prefs.js';
+  import { session } from '../lib/profile.svelte.js';
+
+  let { title, reload } = $props();
+
+  // The next episode to play, from the server's up next.
+  const next = $derived(title.up_next.find((u) => u.video_id && u.title.id === title.id));
+  const others = $derived(title.up_next.filter((u) => u !== next));
+  const season = $derived(
+    Number(router.query.get('season')) || seasonOf(next?.video_id) || title.seasons[0]?.number || 1,
+  );
+
+  let episodes = $state(null);
+  let error = $state('');
+  async function loadSeason(n) {
+    try {
+      episodes = await api.get(`/api/titles/${encodeURIComponent(title.id)}/seasons/${n}`);
+    } catch (e) {
+      error = e.message;
+    }
+  }
+  $effect(() => {
+    loadSeason(season);
+  });
+
+  const nextEp = $derived(episodes?.find((e) => e.video_id === next?.video_id));
+  const resuming = $derived(nextEp?.progress && nextEp.progress.position_ms > 0 && !nextEp.progress.watched);
+  const nextLabel = $derived(next ? next.reason.replace(/^Next: /, '').replace(/:.*$/, '') : '');
+
+  // Series-wide subtitles: a language for every episode. It is this
+  // profile's language for the series, and the shared default version.
+  const pid = session.profile.id;
+  const langs = $derived([...new Set((episodes || []).flatMap((e) => e.subtitle_languages))]);
+  const startLang = () => getPref(pid, 'subs.' + title.id, '');
+  let seriesLang = $state(startLang());
+  async function setSeriesLanguage(e) {
+    const lang = e.currentTarget.value;
+    seriesLang = lang;
+    setPref(pid, 'subs.' + title.id, lang);
+    if (lang === 'off' || lang === '') return;
+    const ep = nextEp || episodes?.find((x) => x.subtitle_languages.includes(lang));
+    if (!ep) return;
+    try {
+      const v = await api.get('/api/videos/' + encodeURIComponent(ep.video_id));
+      const best = candidates(v, lang)[0];
+      if (best) await api.put(`/api/subtitles/${encodeURIComponent(v.id)}/choice`, { language: lang, file: best.file, scope: 'series' });
+    } catch (err) {
+      error = err.message;
+    }
+  }
+
+  async function toggleWatched(ep) {
+    error = '';
+    try {
+      await api.put(`/api/watched/${encodeURIComponent(ep.video_id)}`, { watched: !ep.progress?.watched });
+      await Promise.all([loadSeason(season), reload()]);
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  const creators = $derived((title.directors.length ? title.directors : title.writers).slice(0, 2).map((p) => p.name).join(', '));
+</script>
+
+<div class="page">
+  <section class="top">
+    <div class="poster"><Poster {title} sizes="240px" eager /></div>
+    <div class="info">
+      <span class="kicker">SERIES</span>
+      <h1>{title.title}</h1>
+      <div class="facts muted">
+        {#if title.year}<span>{title.year}</span>{/if}
+        <span>{title.seasons.length} season{title.seasons.length === 1 ? '' : 's'}</span>
+        {#if title.runtime_min}<span>{runtime(title.runtime_min)} episodes</span>{/if}
+        <GenreLinks genres={title.genres} />
+        {#if creators}<span>Created by {creators}</span>{/if}
+      </div>
+      {#if title.overview}<p class="overview">{title.overview}</p>{/if}
+      <div class="actions">
+        {#if next}
+          <a class="btn primary" href={links.watch(next.video_id)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
+            {resuming ? 'Resume' : 'Play'} {nextLabel}
+          </a>
+        {:else if title.watched}
+          <span class="muted done">You have watched every episode.</span>
+        {/if}
+        {#if langs.length}
+          <label class="seriesubs">
+            <span>Subtitles for all episodes</span>
+            <select class="select" value={seriesLang} onchange={setSeriesLanguage} name="series-subtitles">
+              <option value="">Your usual language</option>
+              {#each langs as l}<option value={l}>{languageName(l)}</option>{/each}
+              <option value="off">Off</option>
+            </select>
+          </label>
+        {/if}
+      </div>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+    </div>
+  </section>
+
+  <section class="seasons">
+    <div class="tabs" role="tablist" aria-label="Seasons">
+      {#each title.seasons as s (s.number)}
+        <button class="pill" role="tab" aria-selected={s.number === season}
+          onclick={() => navigate(links.season(title.id, s.number), { replace: true })}>
+          Season {s.number}<span class="count">{s.watched}/{s.episodes}</span>
+        </button>
+      {/each}
+    </div>
+    {#if episodes}
+      <div role="tabpanel" aria-label="Season {season}"><ol class="episodes">
+        {#each episodes as e (e.id)}
+          <li class="ep">
+            <a class="open" href={links.watch(e.video_id)} aria-label="Play episode {e.number}: {e.title || ''}">
+              <span class="num">{e.number}</span>
+              <div class="still" style:background-image={e.still ? `url(${src(e.still, 400)})` : undefined}>
+                {#if e.progress}<div class="bar"><span style:width="{percent(e.progress)}%"></span></div>{/if}
+              </div>
+              <div class="text">
+                <span class="t">{e.title || `Episode ${e.number}`}</span>
+                <span class="muted d">{meta(`Season ${e.season} · Episode ${e.number}`, runtime(e.runtime_min))}</span>
+                {#if e.overview}<span class="o">{e.overview}</span>{/if}
+              </div>
+              <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>
+            </a>
+            <button class="btn ghost mark" onclick={() => toggleWatched(e)} aria-pressed={!!e.progress?.watched}
+              aria-label="{e.progress?.watched ? 'Mark unwatched' : 'Mark watched'}: episode {e.number}">
+              {e.progress?.watched ? '✓' : 'Mark watched'}
+            </button>
+          </li>
+        {/each}
+      </ol></div>
+    {:else if !error}
+      <p class="muted" aria-busy="true">Loading…</p>
+    {/if}
+  </section>
+
+  {#if others.length}
+    <Row label="More like this" id="row-more">
+      {#each others as it (it.title.id)}
+        <TitleCard title={it.title} href={links.title(it.title.id)} sub={meta(it.title.year)} note={it.reason} />
+      {/each}
+    </Row>
+  {/if}
+  <Credits {title} />
+</div>
+
+<style>
+  .top { display: flex; flex-wrap: wrap; gap: 40px; }
+  .poster { flex: 0 0 240px; }
+  .info { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px; justify-content: flex-end; }
+  .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
+  h1 { font-size: clamp(32px, 4vw, 48px); font-weight: 700; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+  .overview { margin: 0; max-width: 720px; font-size: 16px; line-height: 1.6; color: var(--soft); }
+  .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 6px; }
+  .actions .btn.primary { min-height: 48px; }
+  .done { align-self: center; }
+  .seriesubs { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .seriesubs select { color: var(--text); min-width: 220px; }
+  .seasons { margin-top: 40px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .count { margin-left: 8px; font-weight: 400; font-size: 13px; opacity: 0.75; }
+  .episodes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .ep { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+  .ep:hover { background: var(--surface-2); }
+  .open { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px; }
+  .num { width: 32px; font-family: var(--display); font-size: 22px; color: var(--muted); text-align: center; }
+  .still {
+    flex: 0 0 200px; height: 112px; border-radius: 8px; background: var(--panel) center / cover no-repeat;
+    display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+  }
+  .still .bar { border-radius: 0; }
+  .text { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .t { font-weight: 600; font-size: 16px; }
+  .d { font-size: 13px; }
+  .o { font-size: 14px; color: var(--soft); line-height: 1.45; }
+  .st { font-size: 13px; color: var(--muted); min-width: 90px; text-align: right; }
+  .st.watched { color: var(--good); }
+  .mark { flex: 0 0 auto; margin-right: 8px; font-weight: 500; font-size: 14px; opacity: 0; }
+  .ep:hover .mark, .mark:focus-visible, .mark[aria-pressed='true'] { opacity: 1; }
+  @media (hover: none) { .mark { opacity: 1; } }
+  @media (max-width: 720px) {
+    .top { gap: 20px; }
+    .poster { flex-basis: 140px; }
+    .still { flex-basis: 132px; height: 74px; }
+    .num { display: none; }
+    .st { min-width: 0; text-align: left; }
+  }
+</style>

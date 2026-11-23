@@ -5,8 +5,16 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 // OPENKINO_URL (default http://localhost:8080).
 const server = process.env.OPENKINO_URL || 'http://localhost:8080';
 
-export default defineConfig({
-  plugins: [svelte()],
+export default defineConfig(({ command }) => ({
+  plugins: [
+    svelte({
+      // A build with a Svelte warning (a11y, reactivity) fails.
+      onwarn(warning, handler) {
+        if (command === 'build') throw new Error(`${warning.filename}:${warning.start?.line}: ${warning.message}`);
+        handler(warning);
+      },
+    }),
+  ],
   build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
   server: { proxy: { '/api': server, '/media': server, '/img': server } },
-});
+}));
