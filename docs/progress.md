@@ -24,8 +24,22 @@
 | 16 | Brain: `NameParser` (movies, series conventions, hints) | done | `internal/brain/nameparse` (see below). Table tests over 50 real-world names: release names, folder layouts, multi-episode files, hints, .nfo |
 | 17 | Brain: `Matcher` | done | `internal/brain/match` (see below). Ambiguous cases (same title without a year, remakes, a wrong year) stay at confidence ≤ 0.5 with a reason naming both candidates |
 | 18 | Brain: `LanguageDetector` | done | `internal/brain/langdetect` (see below). The untagged Hebrew fixture and the windows-1255 one (decoded with only the configured languages) come out Hebrew; English fixtures English; 20 languages in the table |
+| 19 | Brain: `SubtitleScorer` | done | `internal/brain/subscore` (see below). A hash match scores 1 and wins over a candidate perfect on every other count; ranking tests for group, frame rate, partial tracks, other cuts, popularity, embedded |
 
 **Phase 0 complete, reviewed 2026-11-23.** Phase 1 (Primitives, tasks 8-22) in progress.
+
+### Task 19: SubtitleScorer
+
+- `Scorer` interface, `Rules` first. `Rank(video, candidates)` scores every candidate 0-1 with a
+  reason and returns them best first; `Best(ranked, lang)` picks the default per language.
+- A hash match on the original source scores 1 and wins outright; nothing else can reach 1.
+- Otherwise: release similarity 40% (shared words, with the release group worth half, since a
+  group's subtitles fit its own cut), frame rate 20% (equal, or 0 when it differs), duration fit
+  25% (the last cue in the last 15% of the video, or up to 30 s past it, is a fit; down to 0 at 60%
+  — a partial or forced track — or at 3 minutes past the end — another cut), popularity 15%
+  (log of downloads, relative to the most downloaded candidate). Unknown parts count 0.5.
+  Embedded subtitles count as the same release and frame rate.
+- Ties: more downloads, then file name, so the order is stable.
 
 ### Task 18: LanguageDetector
 
