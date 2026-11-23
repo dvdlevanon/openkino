@@ -53,8 +53,9 @@
   {#if language !== 'off'}
     <div class="find">
       <button class="btn" onclick={() => onfind(language)} disabled={findState.busy}>
-        {findState.busy ? 'Searching…' : `Find more ${languageName(language)} subtitles`}
+        {findState.busy ? 'Searching…' : `Search ${languageName(language)} subtitles again`}
       </button>
+      <p class="hint">Finds new ones, and removes downloaded ones that turn out to be for another film.</p>
       {#if findState.message}<p class="msg" role="status">{findState.message}</p>{/if}
     </div>
   {/if}

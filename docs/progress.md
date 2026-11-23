@@ -156,6 +156,14 @@
   remembered per profile in the browser. Phones keep only the mute button (their own buttons set
   the volume).
 
+- **Subtitles of another film (Black Creek, 2017).** OpenSubtitles has no Hebrew subtitles for it;
+  the search fell back to the release name as free text, which found other "Black … 2017" films
+  (Black Butterfly), and the best of those was picked. Release-name results that name another
+  title are now dropped when the title's id is known (ones naming no title are kept). "Find more"
+  (now "Search … subtitles again" in the player) also repairs a title already in the library:
+  the language's OpenSubtitles candidates the search no longer finds for it go to `trash/`,
+  unless someone chose one.
+
 ### Phase 4 review (2026-11-23)
 
 - Keep `GET /api/languages`.

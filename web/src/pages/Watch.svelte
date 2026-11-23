@@ -267,7 +267,10 @@
       const r = await api.post(`/api/subtitles/${enc(videoId)}/requests`, { language: l });
       const fresh = await api.get('/api/videos/' + enc(videoId));
       video.subtitles = fresh.subtitles;
+      video.subtitle_choice = fresh.subtitle_choice;
       video.subtitle_requests = fresh.subtitle_requests;
+      // The one showing may have been removed (it was another title's).
+      if (language === l && !video.subtitles.some((s) => s.file === sub?.file)) await showSubtitle(chosen(video, l));
       findState = { busy: false, message: r.message || (r.status === 'done' ? 'Done.' : 'Queued for the next ingest run.') };
     } catch (e) {
       findState = { busy: false, message: e.message };

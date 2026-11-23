@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,11 @@ import (
 // folder's subs/), re-ranks the language's candidates in meta.json, and
 // suggests the best in state.db. It is what a queued request runs, and
 // what the server's "find more" runs when it has internet.
+//
+// It also refreshes: the language's OpenSubtitles candidates that the
+// search no longer finds for this title (an older search took them from
+// another title with an alike name) go to trash/, unless someone chose
+// one.
 func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, error) {
 	dir, _, err := e.FindVideo(videoID)
 	if err != nil {
@@ -41,9 +47,14 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 		return "", err
 	}
 	found, err := set.Subtitles.SearchSubtitles(ctx, q)
-	if errors.Is(err, provider.ErrNotFound) {
-		return "none found", nil
+	if err != nil && !errors.Is(err, provider.ErrNotFound) {
+		return "", err
 	}
+	st, err := e.State(ctx)
+	if err != nil {
+		return "", err
+	}
+	removed, err := e.dropStale(ctx, st, dir, videoID, v, language, found)
 	if err != nil {
 		return "", err
 	}
@@ -80,8 +91,21 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 		})
 		added++
 	}
-	if added == 0 {
+	gone := ""
+	if removed > 0 {
+		gone = fmt.Sprintf("; removed %d that were not for this title", removed)
+	}
+	if added == 0 && removed == 0 {
+		if len(found) == 0 {
+			return "none found", nil
+		}
 		return "nothing new found", nil
+	}
+	if !slices.ContainsFunc(v.Subtitles, func(s meta.Subtitle) bool { return s.Language == language }) {
+		if _, err := meta.Save(path, doc); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("no %s subtitles for this title%s", language, gone), nil
 	}
 	best, err := e.rerank(dir, v, q.ReleaseName, language)
 	if err != nil {
@@ -90,14 +114,40 @@ func (e *Env) FindMore(ctx context.Context, videoID, language string) (string, e
 	if _, err := meta.Save(path, doc); err != nil {
 		return "", err
 	}
-	st, err := e.State(ctx)
-	if err != nil {
-		return "", err
-	}
 	if _, err := st.SuggestSubtitle(ctx, state.SubtitleChoice{TargetID: videoID, Scope: state.ScopeVideo, Language: language, File: best}); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d new %s candidate(s); best %s", added, language, best), nil
+	return fmt.Sprintf("%d new %s candidate(s); best %s%s", added, language, best, gone), nil
+}
+
+// dropStale moves to trash/ the language's OpenSubtitles candidates that
+// a fresh search (found) no longer returns, except one someone chose for
+// this video. It returns how many went.
+func (e *Env) dropStale(ctx context.Context, st state.Store, dir, videoID string, v *meta.Video, language string, found []provider.SubtitleResult) (int, error) {
+	choices, err := st.SubtitleChoices(ctx, videoID)
+	if err != nil {
+		return 0, err
+	}
+	still := map[string]bool{}
+	for _, r := range found {
+		still[r.ID] = true
+	}
+	kept := v.Subtitles[:0]
+	removed := 0
+	for _, s := range v.Subtitles {
+		chosen := slices.ContainsFunc(choices, func(c state.SubtitleChoice) bool { return c.Confirmed && c.File == s.File })
+		if s.Language != language || s.Source != meta.SourceOpenSubtitles || still[s.SourceID] || chosen {
+			kept = append(kept, s)
+			continue
+		}
+		if _, err := e.blob.Trash(e.rel(filepath.Join(dir, s.File))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return removed, err
+		}
+		e.Log.Info("subtitle no longer found for this title: trashed", "video", videoID, "file", s.File, "release", s.ReleaseName)
+		removed++
+	}
+	v.Subtitles = kept
+	return removed, nil
 }
 
 // libraryQuery describes a library video for a subtitle search.

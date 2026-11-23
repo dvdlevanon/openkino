@@ -1,0 +1,95 @@
+{
+  "note": "hand-written in the shape of a live answer (2026-11-23): a text search for Black Creek's release name finds other 'Black ... 2017' films (Black Butterfly), as the live API did. 8402 names no title.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "query": "black.creek.2017.1080p.amzn.web-dl.ddp.2.0.h.264-onlyweb"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 1,
+      "total_count": 3,
+      "per_page": 50,
+      "page": 1,
+      "data": [
+        {
+          "id": "8401",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "8401",
+            "language": "he",
+            "download_count": 5000,
+            "hearing_impaired": false,
+            "fps": 25,
+            "moviehash_match": false,
+            "release": "Black.Butterfly.2017.1080p.WEB-DL.DD5.H264-FGT",
+            "feature_details": {
+              "feature_type": "Movie",
+              "year": 2017,
+              "title": "Black Butterfly",
+              "imdb_id": 5432564,
+              "tmdb_id": 407449
+            },
+            "files": [
+              {
+                "file_id": 401,
+                "cd_number": 1,
+                "file_name": "Black.Butterfly.2017.1080p.WEB-DL.DD5.H264-FGT"
+              }
+            ]
+          }
+        },
+        {
+          "id": "8402",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "8402",
+            "language": "he",
+            "download_count": 5000,
+            "hearing_impaired": false,
+            "fps": 25,
+            "moviehash_match": false,
+            "release": "Black.Creek.2017.WEB",
+            "feature_details": {},
+            "files": [
+              {
+                "file_id": 402,
+                "cd_number": 1,
+                "file_name": "Black.Creek.2017.WEB"
+              }
+            ]
+          }
+        },
+        {
+          "id": "8403",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "8403",
+            "language": "he",
+            "download_count": 5000,
+            "hearing_impaired": false,
+            "fps": 25,
+            "moviehash_match": false,
+            "release": "Black.Creek.2017.WEB-DL.x264-FGT",
+            "feature_details": {
+              "feature_type": "Movie",
+              "year": 2017,
+              "title": "Black Creek",
+              "imdb_id": 5940448,
+              "tmdb_id": 505496
+            },
+            "files": [
+              {
+                "file_id": 403,
+                "cd_number": 1,
+                "file_name": "Black.Creek.2017.WEB-DL.x264-FGT"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

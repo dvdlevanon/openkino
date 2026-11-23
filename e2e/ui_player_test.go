@@ -134,7 +134,7 @@ func TestUIPlayer(t *testing.T) {
 	b.wait(`document.querySelector('.cue')?.dir !== "rtl"`)
 
 	// Find more, live against the fake OpenSubtitles.
-	b.clickText("Find more English subtitles")
+	b.clickText("Search English subtitles again")
 	b.wait(`(document.querySelector('.find .msg')?.textContent || "").length > 0`)
 
 	// Volume: the slider, mute, and both remembered for the profile.

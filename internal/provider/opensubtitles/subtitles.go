@@ -83,7 +83,9 @@ func (c *Client) SearchSubtitles(ctx context.Context, q provider.SubtitleQuery) 
 	if len(out) == 0 && q.ReleaseName != "" {
 		v := base()
 		v.Set("query", strings.ToLower(q.ReleaseName))
-		if err := c.search(ctx, search{v, nil}, q.Languages, &out); err != nil {
+		// A text search also finds other titles with alike names: when
+		// the title is known, a result naming another title is dropped.
+		if err := c.search(ctx, search{v, unlessOther(q)}, q.Languages, &out); err != nil {
 			return nil, err
 		}
 	}
@@ -145,6 +147,18 @@ func owns(q provider.SubtitleQuery) func(feature) bool {
 		}
 	}
 	return func(f feature) bool { return same(f.IMDb, f.TMDB) }
+}
+
+// unlessOther is owns, except that a result naming no title at all is
+// kept: nothing shows it is wrong. nil when q names no id.
+func unlessOther(q provider.SubtitleQuery) func(feature) bool {
+	own := owns(q)
+	if own == nil {
+		return nil
+	}
+	return func(f feature) bool {
+		return (f.IMDb == 0 && f.TMDB == 0 && f.ParentIMDb == 0 && f.ParentTMDB == 0) || own(f)
+	}
 }
 
 // search is one search's query and, if set, the filter its results pass.

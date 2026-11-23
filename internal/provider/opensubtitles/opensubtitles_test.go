@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -176,6 +177,28 @@ func TestHashMatchesOfOtherTitlesAreDropped(t *testing.T) {
 	}
 	if got, err := c.SearchSubtitles(ctx, vikings(2, 2)); !errors.Is(err, provider.ErrNotFound) {
 		t.Errorf("Vikings S02E02 = %+v, %v", got, err)
+	}
+}
+
+// A release-name search finds other titles with alike names; with the
+// title's id known, only results that are it (or name no title) count.
+func TestReleaseNameResultsOfOtherTitlesAreDropped(t *testing.T) {
+	srv := fakes.OpenSubtitles(t)
+	c := newClient(t, srv, openState(t))
+	q := provider.SubtitleQuery{Languages: []string{"he"}, ReleaseName: "Black.Creek.2017.1080p.AMZN.WEB-DL.DDP.2.0.H.264-OnlyWeb"}
+	got, err := c.SearchSubtitles(ctx, q)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("no id known, all three: %+v, %v", got, err)
+	}
+	q.IDs = meta.IDs{IMDb: "tt5940448"}
+	got, err = c.SearchSubtitles(ctx, q)
+	ids := []string{}
+	for _, r := range got {
+		ids = append(ids, r.ID)
+	}
+	slices.Sort(ids)
+	if err != nil || !slices.Equal(ids, []string{"402", "403"}) {
+		t.Errorf("with the id: %v, %v (Black Butterfly is 401)", ids, err)
 	}
 }
 
