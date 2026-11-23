@@ -30,6 +30,7 @@ func TestParseDefaults(t *testing.T) {
 		},
 		ProviderSettings: map[string]Settings{},
 		TrashDays:        DefaultTrashDays,
+		Width:            DefaultWidth,
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got  %+v\nwant %+v", c, want)
@@ -118,6 +119,7 @@ func TestParseErrors(t *testing.T) {
 		{"crf range", minimal + "encode: {crf: 64}\n", []string{"encode.crf: 64 is out of range (0-63)"}},
 		{"preset range", minimal + "encode: {preset: -1}\n", []string{"encode.preset: -1 is out of range (0-13)"}},
 		{"trash days", minimal + "gc: {trash_days: 0}\n", []string{"gc.trash_days: 0 must be at least 1"}},
+		{"width", minimal + "cli: {width: 20}\n", []string{"cli.width: 20 must be at least 40"}},
 		{"unknown top key", minimal + "prot: 1\n", []string{`line 3: unknown key "prot"`}},
 		{"unknown nested key", minimal + "encode: {crf: 1, speed: 2}\n", []string{`line 3: unknown key "speed"`}},
 		{"unknown capability", minimal + "providers: {posters: [tmdb]}\n", []string{`unknown key "posters"`}},

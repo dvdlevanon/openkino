@@ -71,6 +71,7 @@ func runConfig(_ context.Context, stdio *IO, args []string) error {
 	fmt.Fprintf(&b, "encode:     crf %d, preset %d\n", e.Encode.CRF, e.Encode.Preset)
 	fmt.Fprintf(&b, "port:       %d\n", e.Port)
 	fmt.Fprintf(&b, "gc:         trash kept %d days\n", e.GC.TrashDays)
+	fmt.Fprintf(&b, "cli:        %d characters wide\n", e.CLI.Width)
 	_, err = fmt.Fprint(stdio.Stdout, b.String())
 	return err
 }

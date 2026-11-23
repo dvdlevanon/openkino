@@ -340,3 +340,13 @@ func TestMeta(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestStopped: a probe stopped by its context (Ctrl-C) is not a broken file.
+func TestStopped(t *testing.T) {
+	stopped, cancel := context.WithCancel(ctx)
+	cancel()
+	_, err := Prober{}.Probe(stopped, testkit.Media(t, testkit.H264AAC))
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrNotVideo) {
+		t.Errorf("stopped probe: %v", err)
+	}
+}

@@ -136,6 +136,9 @@ func (p Prober) Probe(ctx context.Context, path string) (*Result, error) {
 	}
 	streams, err := p.run(ctx, "-show_format", "-show_streams", path)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err() // stopped (Ctrl-C), not a broken file
+		}
 		return nil, fmt.Errorf("probe %s: %w: %w", path, err, ErrNotVideo)
 	}
 	r, err := parse(streams)

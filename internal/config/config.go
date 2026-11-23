@@ -30,6 +30,8 @@ const (
 	DefaultCRF          = 28
 	DefaultPreset       = 5
 	DefaultTrashDays    = 30
+	DefaultWidth        = 150
+	minWidth            = 40
 	defaultMetadataLang = "en"
 )
 
@@ -60,6 +62,8 @@ type Config struct {
 	ProviderSettings map[string]Settings
 	// TrashDays is how long gc keeps trash before --purge deletes it.
 	TrashDays int
+	// Width is how many characters wide the admin commands' tables are.
+	Width int
 }
 
 // Encode holds the SVT-AV1 encoder settings.
@@ -108,6 +112,9 @@ type file struct {
 	GC               struct {
 		TrashDays *int `yaml:"trash_days"`
 	} `yaml:"gc"`
+	CLI struct {
+		Width *int `yaml:"width"`
+	} `yaml:"cli"`
 }
 
 // Error lists every problem found in a config file.
@@ -221,6 +228,7 @@ func (f *file) validate() (*Config, []string) {
 			Preset: intOr(f.Encode.Preset, DefaultPreset),
 		},
 		TrashDays: intOr(f.GC.TrashDays, DefaultTrashDays),
+		Width:     intOr(f.CLI.Width, DefaultWidth),
 		Providers: map[string][]string{
 			CapMetadata:  listOr(f.Providers.Metadata, "tmdb"),
 			CapArtwork:   listOr(f.Providers.Artwork, "tmdb"),
@@ -261,6 +269,9 @@ func (f *file) validate() (*Config, []string) {
 	}
 	if c.TrashDays < 1 {
 		add("gc.trash_days: %d must be at least 1", c.TrashDays)
+	}
+	if c.Width < minWidth {
+		add("cli.width: %d must be at least %d", c.Width, minWidth)
 	}
 
 	for _, capability := range []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles} {

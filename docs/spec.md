@@ -141,7 +141,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `gc` | Clean up (see below) |
 | `serve` | Run the server |
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
-| `jobs` | List jobs; `--ready` for ingest.sh, `--summary` for its report |
+| `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
 | `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
 | `subs requests` | Run queued subtitle searches (quota left them pending, or "find more" without internet) |
 

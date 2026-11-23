@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dvdlevanon/openkino/internal/job"
 )
@@ -21,7 +23,7 @@ func TestJobsShowProgress(t *testing.T) {
 	e.runSteps("probe")
 	dir := e.Path("work", id)
 
-	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "next: encode  raw/") {
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "1 job: 1 waiting") || !regexp.MustCompile(`\n  state +waiting for encode\n`).MatchString(r.Stdout) {
 		t.Errorf("waiting job:\n%s", r.Stdout)
 	}
 
@@ -37,7 +39,7 @@ func TestJobsShowProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := e.Run("jobs")
-	if !strings.Contains(r.Stdout, "RUNNING encode: 34% · 0:34:10 of 1:41:02 · 1.8x · 1.2 GB · ETA 37m") {
+	if !regexp.MustCompile(`\n  state +running encode\n  progress +34% · 0:34:10 of 1:41:02 · 1\.8x · 1\.2 GB · ETA 37m\n`).MatchString(r.Stdout) {
 		t.Errorf("running job:\n%s", r.Stdout)
 	}
 	var listed []struct {
@@ -56,7 +58,7 @@ func TestJobsShowProgress(t *testing.T) {
 
 	// The process is gone (Ctrl-C, a crash): stopped, starts over.
 	_ = unlock()
-	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "next: encode (stopped at 34%; starts over)") {
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "waiting for encode (stopped at 34% last time; starts over)") {
 		t.Errorf("stopped job:\n%s", r.Stdout)
 	}
 
@@ -68,8 +70,27 @@ func TestJobsShowProgress(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "progress.json")); !os.IsNotExist(err) {
 		t.Errorf("progress.json left after the encode: %v", err)
 	}
-	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "next: meta  raw/") {
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "waiting for meta") {
 		t.Errorf("after encode:\n%s", r.Stdout)
+	}
+
+	// Every line fits the width: cli.width in openkino.yaml, or --width.
+	e.WriteConfig(e.Config() + "cli: {width: 60}\n")
+	for _, args := range [][]string{{"jobs"}, {"jobs", "--width", "45"}} {
+		r := e.Run(args...)
+		max := 60
+		if len(args) > 1 {
+			max = 45
+		}
+		lines := strings.Split(strings.TrimSuffix(r.Stdout, "\n"), "\n")
+		if r.Code != 0 || utf8.RuneCountInString(lines[1]) != max {
+			t.Errorf("%v: exit %d, rule %q", args, r.Code, lines[1])
+		}
+		for _, l := range lines {
+			if utf8.RuneCountInString(l) > max {
+				t.Errorf("%v: line wider than %d: %q", args, max, l)
+			}
+		}
 	}
 }
 

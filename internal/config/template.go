@@ -51,6 +51,10 @@ provider_settings:
 gc:
   # Days trash is kept before "openkino gc --purge" deletes it.
   trash_days: {{.TrashDays}}
+
+cli:
+  # How many characters wide "openkino jobs" is (--width overrides it).
+  width: {{.Width}}
 `))
 
 // Template returns a commented default openkino.yaml with the given subtitle
@@ -72,6 +76,7 @@ func Template(subtitleLangs []string) ([]byte, error) {
 		"CRF":       DefaultCRF,
 		"Preset":    DefaultPreset,
 		"TrashDays": DefaultTrashDays,
+		"Width":     DefaultWidth,
 	})
 	return b.Bytes(), err
 }

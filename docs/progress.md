@@ -61,6 +61,16 @@
 - Titles placed before this task have no lookups recorded, so the first refresh searches once
   what they lack (e.g. Black Creek's Hebrew subtitles), then waits 30 days.
 
+### After phase 5: a readable `openkino jobs` (2026-11-23)
+
+- `jobs` prints a count line, then one block per job with labelled lines (state, progress, title,
+  source, last error) under a rule. No line is wider than `cli.width` (new `openkino.yaml` key,
+  default 150, at least 40) or `--width`: long values wrap at spaces, and past a few lines are cut
+  with "…". A running job's old error is not shown.
+- Ctrl-C is no longer recorded as a job's error, and never moves a job to `failed/`: a probe
+  stopped by its context used to say "not a readable video" (and the probe step would then have
+  sent the job to `failed/`). Errors older versions recorded for Ctrl-C are not shown.
+
 ### TMDB checked against the live API (2026-11-23)
 
 - With a real API key, the TMDB provider ran against the live API: search, lookup by IMDb id,

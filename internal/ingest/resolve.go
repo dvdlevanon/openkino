@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -126,8 +127,12 @@ func (e *Env) ListJobs() ([]JobInfo, error) {
 		if j.Match != nil {
 			info.Match = j.Match.ID + " " + j.Match.Title
 		}
-		if n := len(j.Errors); n > 0 {
-			info.Error = j.Errors[n-1].Step + ": " + j.Errors[n-1].Message
+		// The last error, but not a Ctrl-C an older openkino recorded.
+		for _, x := range slices.Backward(j.Errors) {
+			if !strings.Contains(x.Message, context.Canceled.Error()) {
+				info.Error = x.Step + ": " + x.Message
+				break
+			}
 		}
 		if !failed {
 			p, hasProgress := LoadProgress(j.Dir())

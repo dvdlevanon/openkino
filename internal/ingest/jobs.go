@@ -173,6 +173,10 @@ func (e *Env) runOne(ctx context.Context, step, dir string, explicit bool, opts 
 				e.Log.Warn("could not trash the finished job", "job", j.ID, "err", err)
 			}
 		}
+	case ctx.Err() != nil:
+		// Stopped (Ctrl-C) mid-step: not the job's fault, so not recorded,
+		// and never a reason to move it to failed/.
+		o.Status, o.Message = StatusFailed, err.Error()
 	case errors.Is(err, ErrDropped):
 		o.Status, o.Message = StatusDone, err.Error()
 		_ = j.Fail(step, err.Error(), false)

@@ -102,6 +102,7 @@ func runJobs(_ context.Context, stdio *IO, args []string) error {
 	ready := fs.Bool("ready", false, "only the ids of jobs ready to process, one per line")
 	summary := fs.Bool("summary", false, "what was added and what is left")
 	since := fs.String("since", "", "with --summary: count titles added from this time (RFC 3339)")
+	width := fs.Int("width", 0, "characters per line (default: cli.width in openkino.yaml)")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -154,38 +155,15 @@ func runJobs(_ context.Context, stdio *IO, args []string) error {
 		}
 		return writeJSON(stdio.Stdout, jobs)
 	}
-	for _, j := range jobs {
-		where := "work/"
-		if j.Failed {
-			where = "failed/"
-		}
-		now := "next: " + orDash(j.Next)
-		switch {
-		case j.Running != nil:
-			now = "RUNNING " + j.Running.Step
-			if p := j.Running.Progress; p != nil {
-				now += ": " + describe(*p)
-			}
-			if !j.Running.Since.IsZero() {
-				now += " (for " + words(env.Now().Sub(j.Running.Since)) + ")"
-			}
-		case j.Stopped != nil:
-			now += fmt.Sprintf(" (stopped at %.0f%%; starts over)", j.Stopped.Percent())
-		}
-		fmt.Fprintf(stdio.Stdout, "%-11s %s%s  %s  %s", j.Status, where, j.ID, now, j.Source)
-		if j.Error != "" {
-			fmt.Fprintf(stdio.Stdout, "  (%s)", j.Error)
-		}
-		fmt.Fprintln(stdio.Stdout)
+	w := *width
+	if w == 0 {
+		w = env.Cfg.Width
 	}
+	if w < 40 {
+		return errors.New("--width: at least 40")
+	}
+	printJobs(stdio.Stdout, jobs, env.Now(), w)
 	return nil
-}
-
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
 }
 
 func runGC(ctx context.Context, stdio *IO, args []string) error {
