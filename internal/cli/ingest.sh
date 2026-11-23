@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# ingest.sh: turns everything in raw/ into finished library titles.
+#
+# Two phases, so every question comes first and the long work runs
+# unattended (overnight), one job at a time:
+#   1. plan:    scan raw/, identify every job; unclear matches and
+#               duplicates are asked right away, one after another.
+#   2. process: per job, probe, encode, metadata, people, pictures,
+#               subtitles, place.
+# Then the queued subtitle searches, the catalog, and a summary.
+#
+# Every step is an openkino subcommand that can also be run alone, and
+# running this again only does what is left.
+#
+# managed by openkino init: it rewrites this file when openkino changes.
+# Delete this line to keep your own edits.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+
+ok=./openkino
+[ -x "$ok" ] || ok=openkino # the binary next to this script, else on PATH
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+say() { printf '\n== %s\n' "$*"; }
+
+say "plan: scan raw/"
+"$ok" scan || exit 1
+
+say "plan: identify (questions now, so the rest runs on its own)"
+"$ok" identify # exit 2: some jobs still wait for a person; the rest go on
+
+say "process"
+for job in $("$ok" jobs --ready); do
+	say "job $job"
+	for step in probe encode meta people images "subs fetch" "subs convert" "subs pick" place; do
+		# shellcheck disable=SC2086 # "subs fetch" is two words on purpose
+		"$ok" $step "$job" || break # a failed step stops this job, not the run
+	done
+done
+
+say "subtitle searches queued earlier (quota, find more)"
+"$ok" subs requests
+
+say "catalog"
+"$ok" build || exit 1
+
+say "summary"
+"$ok" jobs --summary --since "$started"

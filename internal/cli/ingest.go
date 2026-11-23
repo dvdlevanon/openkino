@@ -231,11 +231,14 @@ func runSubs(ctx context.Context, stdio *IO, args []string) error {
 		"pick":    {job.StepSubsPick, func(e *ingest.Env) ingest.StepFunc { return e.SubsPick }},
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stdio.Stderr, "usage: openkino subs fetch|convert|pick [flags] [job…]\n       openkino subs export [flags] <video id or folder>")
+		fmt.Fprintln(stdio.Stderr, "usage: openkino subs fetch|convert|pick [flags] [job…]\n       openkino subs export [flags] <video id or folder>\n       openkino subs requests [flags]")
 		return reported{ExitFailed}
 	}
-	if args[0] == "export" {
+	switch args[0] {
+	case "export":
 		return runSubsExport(ctx, stdio, args[1:])
+	case "requests":
+		return runSubsRequests(ctx, stdio, args[1:])
 	}
 	s, ok := steps[args[0]]
 	if !ok {
@@ -266,6 +269,23 @@ func runSubsExport(ctx context.Context, stdio *IO, args []string) error {
 		o.Status, o.Message = ingest.StatusFailed, err.Error()
 	}
 	return report(stdio, *f.asJSON, "subs export", ingest.Results{o})
+}
+
+func runSubsRequests(ctx context.Context, stdio *IO, args []string) error {
+	f := newStepFlags(stdio, "subs requests", "subs requests [flags]")
+	pos, err := parse(f.fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected arguments: %v", pos)
+	}
+	env, err := openEnv(stdio, *f.verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	return report(stdio, *f.asJSON, "subs requests", env.ProcessRequests(ctx))
 }
 
 func runBuild(ctx context.Context, stdio *IO, args []string) error {

@@ -132,6 +132,14 @@ func (e *Env) runOne(ctx context.Context, step, dir string, explicit bool, opts 
 		o.Status, o.Message = StatusFailed, err.Error()
 		return o
 	}
+	if j.Status == job.StatusNeedsHuman && e.Ask == nil {
+		// Still nobody to ask: say so without touching the job.
+		o.Status, o.Message = StatusNeedsHuman, "waits for a person"
+		if n := len(j.Errors); n > 0 {
+			o.Message = j.Errors[n-1].Message
+		}
+		return o
+	}
 	if j.Done(step) && !opts.Force {
 		o.Status = StatusSkipped
 		if explicit {

@@ -245,7 +245,8 @@ func (j *Job) Begin(step string) error {
 	return j.Save()
 }
 
-// Finish records that step is done and saves. After place, the job is done.
+// Finish records that step is done and saves. A job that waited for a
+// person is active again; after place, it is done.
 func (j *Job) Finish(step string) error {
 	if err := checkStep(step); err != nil {
 		return err
@@ -257,6 +258,9 @@ func (j *Job) Finish(step string) error {
 	}
 	s.DoneAt = j.now()
 	j.Steps[step] = s
+	if j.Status == StatusNeedsHuman {
+		j.Status = StatusActive
+	}
 	if step == StepPlace {
 		j.Status = StatusDone
 	}

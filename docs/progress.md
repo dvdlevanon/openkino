@@ -29,8 +29,35 @@
 | 21 | Sync map: apply and export (hold vs slide) | done | `internal/syncmap` (see below). Exact cue times tested before, inside and after slides and holds, across a backward jump, at 0, and through export |
 | 22 | Job state: `job.json`, step markers | done | `internal/job` (see below). A worker process is killed with SIGKILL inside the encode step; the job then resumes at encode, with probe still done and the lock free |
 | 23 | CLI: subcommands over the primitives | done | `internal/ingest` (the steps) and `internal/cli` (thin commands); see below. e2e: each command alone, a movie and an episode through every step, unclear matches asked and not asked, a broken source to `failed/`, duplicates kept or replaced, quota → queued requests, `subs export`, `check`, and a full rerun that changes nothing |
+| 24 | CLI: `ingest.sh` (plan + process), prompts, `resolve`, `gc` | done | See below. e2e: `ingest.sh` takes a movie, an episode and an unknown title from `raw/` to `library/` and `catalog.db`, a second run changes nothing, and a run on a terminal answers the waiting question; `resolve` (from `work/` and `failed/`), `gc` (dry run, trash, purge) |
 
-**Phase 0 and Phase 1 complete, reviewed 2026-11-23.** Phase 2 (CLI, tasks 23-24) in progress.
+**Phase 0 and Phase 1 complete, reviewed 2026-11-23. Phase 2 (CLI, tasks 23-24) complete: waiting for review.**
+
+### Task 24: ingest.sh, resolve, gc
+
+- **`ingest.sh`** (written by `openkino init` into the root; rewritten when openkino changes unless
+  you delete its "managed by openkino init" line): plan (`scan`, `identify`, so every question
+  comes first), then per ready job `probe` → `encode` → `meta` → `people` → `images` → `subs
+  fetch/convert/pick` → `place` (a failed step stops that job, not the run; `encode` checks disk
+  space first), then `subs requests`, `build`, and a summary: added, waiting for you, failed,
+  will retry. It uses `./openkino` next to it, else `openkino` on PATH.
+- A job that waits for a person is left untouched when nobody can answer, so a rerun changes
+  nothing; on a terminal it is asked again. Answering ends the wait.
+- **`resolve <job> <imdb id | none>`**: sets the match by hand (the season and episode still come
+  from the name), brings a job back from `failed/`, and runs identify again (which keeps the
+  person's match and asks about duplicates), so the job continues on the next run.
+- **`gc`** (everything to `trash/` first; `--dry-run` lists): unchosen subtitle candidates of
+  titles older than `gc.trash_days` once a subtitle in that language is confirmed (also removed
+  from `meta.json`); library folders without `meta.json`; half-finished jobs untouched that long;
+  temporary files over a day old; people and companies no title credits. Empty folders are
+  removed (never the layout's own). `--purge` deletes trash past `gc.trash_days`; `--purge --now`
+  empties it.
+- **`subs requests`**: runs the queued subtitle searches (languages a quota or an outage left
+  pending; later the UI's "find more"): searches, downloads, converts into the title's `subs/`,
+  re-ranks that language in `meta.json`, suggests the best. Still no quota: stays queued.
+  `ingest.FindMore` is what the server will call.
+- **`jobs`**: lists jobs in `work/` and `failed/`; `--ready` prints the ids ready to process (for
+  `ingest.sh`); `--summary [--since]` is the end-of-run report.
 
 ### Task 23: subcommands
 
@@ -417,7 +444,10 @@ gc: {trash_days: 30}
 
 ## Spec questions
 
-None open.
+- **Two subcommands not in the spec's table (task 24)**: `openkino jobs` (lists jobs; `--ready`
+  gives `ingest.sh` the jobs to process one at a time, `--summary` prints the end-of-run report)
+  and `openkino subs requests` (runs the queued subtitle searches: "subs pending" after a quota ran
+  out, and later the UI's "find more" without internet). Keep them?
 
 ### Accepted at the Phase 1 review (2026-11-23)
 
@@ -455,6 +485,5 @@ None open.
   it at runtime.
 
 - `web/` and the embedded UI: phase 4 (task 28).
-- `init` does not install `ingest.sh` yet: task 24.
 - The login response's `base_url` (VIP accounts get `vip-api.opensubtitles.com`) is ignored; all
   requests go to the configured `base_url`.

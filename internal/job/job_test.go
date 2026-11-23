@@ -113,9 +113,16 @@ func TestResetAndFail(t *testing.T) {
 	if err := j.Fail(StepIdentify, "Heat (1995) and Heat (1986) fit about equally", true); err != nil || j.Status != StatusNeedsHuman {
 		t.Errorf("needs human: %v %s", err, j.Status)
 	}
+	// A person answers: finishing the step ends the wait.
+	if err := j.Finish(StepIdentify); err != nil || j.Status != StatusActive {
+		t.Errorf("after the answer: %v %s", err, j.Status)
+	}
+	if err := j.Fail(StepIdentify, "asked again", true); err != nil {
+		t.Fatal(err)
+	}
 	// All of it is on disk.
 	got, err := Load(dir, clock())
-	if err != nil || got.Status != StatusNeedsHuman || len(got.Errors) != 2 || got.Done(StepProbe) {
+	if err != nil || got.Status != StatusNeedsHuman || len(got.Errors) != 3 || got.Done(StepProbe) {
 		t.Errorf("loaded %+v, %v", got, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
@@ -526,5 +527,214 @@ func TestStepOrder(t *testing.T) {
 	}
 	if f := only(t, e.step(1, "meta", "no-such-job"), "failed"); !strings.Contains(f.Message, "no job") {
 		t.Errorf("meta: %+v", f)
+	}
+}
+
+// TestIngestScript runs ingest.sh as the admin would: raw/ in, library/
+// and catalog.db out; then again, and nothing changes.
+func TestIngestScript(t *testing.T) {
+	e := newEnv(t)
+	e.TMDB.AllowUnmatched() // an unknown title gets TMDB's 404
+	e.installBinary()
+	e.addHeat()
+	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
+	e.AddRaw(testkit.Media(t, testkit.AV1AAC), "Unknown.Thing.2001.mkv")
+
+	r := e.script("")
+	if r.Code != 0 {
+		t.Fatalf("ingest.sh: exit %d\n%s\n%s", r.Code, r.Stdout, r.Stderr)
+	}
+	for _, want := range []string{
+		"== plan: scan raw/", "== plan: identify", "== job heat-1995-1080p-bluray-x264-amiable-", "== catalog",
+		"added: 2", "library/movies/heat-1995-tt0113277", "library/series/breaking-bad-2008-tt0903747/s01/e04",
+		"waiting for you: 1", "unknown-thing-2001-",
+	} {
+		if !strings.Contains(r.Stdout, want) {
+			t.Errorf("ingest.sh output lacks %q:\n%s", want, r.Stdout)
+		}
+	}
+	ctx := context.Background()
+	cat, err := catalogsqlite.Open(ctx, e.Path("db", "catalog.db"), catalogsqlite.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err1 := cat.Title(ctx, "tt0113277")
+	bb, err2 := cat.Title(ctx, "tt0903747")
+	cat.Close()
+	if err1 != nil || err2 != nil || len(bb.Episodes) != 1 {
+		t.Errorf("catalog: %v %v %+v", err1, err2, bb.Episodes)
+	}
+
+	// Again: nothing to do, nothing changes. (A second later, so the
+	// summary's "added since" does not count the first run's titles.)
+	time.Sleep(time.Second)
+	before := snapshot(t, e.Root)
+	r = e.script("")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "added: 0") || !strings.Contains(r.Stdout, "waiting for you: 1") {
+		t.Fatalf("second run: exit %d\n%s\n%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if after := snapshot(t, e.Root); !slices.Equal(before, after) {
+		t.Errorf("the second run changed files:\n%s", diffLists(before, after))
+	}
+
+	// On a terminal, the waiting job is asked about; "n": not on IMDb.
+	r = e.script("n\n")
+	if r.Code != 0 || !strings.Contains(r.Stderr, "Which title is raw/Unknown.Thing.2001.mkv?") || !strings.Contains(r.Stdout, "added: 1") {
+		t.Fatalf("answered run: exit %d\n%s\n%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if dirs, _ := filepath.Glob(e.Path("library", "movies", "unknown-thing-2001-ok-*")); len(dirs) != 1 {
+		t.Errorf("the ok- title: %v", dirs)
+	}
+}
+
+// installBinary puts openkino next to ingest.sh, as on a real drive.
+func (e *env) installBinary() {
+	e.t.Helper()
+	testkit.Copy(e.t, bin, e.Path("openkino"))
+	if err := os.Chmod(e.Path("openkino"), 0o755); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// script runs ingest.sh; a non-empty stdin is answered as on a terminal.
+func (e *env) script(stdin string) result {
+	e.t.Helper()
+	return openkinoScript(e.t, e.Root, stdin)
+}
+
+func TestResolve(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv")
+	id := only(t, e.step(0, "scan"), "done").Item
+	only(t, e.step(2, "identify"), "needs-human")
+
+	r := only(t, e.step(0, "resolve", id, "tt0113277"), "done")
+	if !strings.Contains(r.Message, "Heat (1995) tt0113277 (human, set by hand with resolve)") {
+		t.Errorf("resolve: %s", r.Message)
+	}
+	e.runSteps("place")
+	if !e.Exists("library", "movies", "heat-1995-tt0113277", "video.mp4") {
+		t.Error("the resolved job did not continue into the library")
+	}
+	if f := only(t, e.step(1, "resolve", "nope", "tt0113277"), "failed"); !strings.Contains(f.Message, "no job") {
+		t.Errorf("resolve unknown: %s", f.Message)
+	}
+}
+
+func TestResolveFailedJob(t *testing.T) {
+	e := newEnv(t)
+	e.TMDB.AllowUnmatched()
+	// Identified wrongly by its hint, and the source is cut short: probe sends it to failed/.
+	e.AddRaw(testkit.Media(t, testkit.Truncated), "Heat (1995)/Heat.1995.mkv")
+	id := only(t, e.step(0, "scan"), "done").Item
+	e.step(0, "identify")
+	only(t, e.step(1, "probe"), "failed")
+	if !e.Exists("failed", id, "reason.txt") {
+		t.Fatal("not in failed/")
+	}
+	// resolve brings it back to work/ with the person's match...
+	r := only(t, e.step(0, "resolve", id, "none"), "done")
+	if !strings.Contains(r.Message, "Heat (1995) ok-") || e.Exists("failed", id) || !e.Exists("work", id, "job.json") {
+		t.Errorf("resolve: %s", r.Message)
+	}
+	// ...but the file is still broken: back to failed/.
+	only(t, e.step(1, "probe"), "failed")
+}
+
+func TestGC(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	e.step(0, "scan")
+	e.runSteps("place")
+	ctx := context.Background()
+	dir := e.Path("library", "movies", "heat-1995-tt0113277")
+
+	// The title is old and a person confirmed the Hebrew subtitle... make a
+	// second Hebrew candidate to be cleaned up.
+	m, err := meta.LoadAs[*meta.Movie](filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.AddedAt = m.AddedAt.AddDate(0, 0, -60)
+	extra := meta.Subtitle{File: "subs/he.opensubtitles-999.vtt", Language: "he", Source: "opensubtitles", SourceID: "999"}
+	m.Video.Subtitles = append(m.Video.Subtitles, extra)
+	if _, err := meta.Save(filepath.Join(dir, "meta.json"), m); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Copy(t, filepath.Join(dir, "subs", "he.opensubtitles-102.vtt"), filepath.Join(dir, extra.File))
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ConfirmSubtitle(ctx, state.SubtitleChoice{TargetID: "tt0113277", Scope: state.ScopeVideo, Language: "he", File: "subs/he.opensubtitles-102.vtt"}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	// An orphan folder, a person nobody credits, an old temp file.
+	if err := os.MkdirAll(e.Path("library", "movies", "stray"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Copy(t, e.Path("people", "nm0000134", "meta.json"), e.Path("people", "nm9999999", "meta.json"))
+	tmp := e.Path("library", "movies", "heat-1995-tt0113277", ".meta.json.123.tmp")
+	if err := os.WriteFile(tmp, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := m.AddedAt
+	if err := os.Chtimes(tmp, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dry run: listed, nothing changes.
+	before := snapshot(t, e.Root)
+	r := e.Run("gc", "--dry-run")
+	for _, want := range []string{
+		"trash               library/movies/heat-1995-tt0113277/subs/he.opensubtitles-999.vtt: an unchosen he candidate",
+		"trash               library/movies/stray: a library folder without meta.json",
+		"trash               people/nm9999999: no title credits this person",
+		"trash               library/movies/heat-1995-tt0113277/.meta.json.123.tmp: a temporary file left over",
+	} {
+		if !strings.Contains(r.Stdout, want) {
+			t.Errorf("gc --dry-run lacks %q:\n%s", want, r.Stdout)
+		}
+	}
+	if after := snapshot(t, e.Root); !slices.Equal(before, after) {
+		t.Errorf("dry run changed files:\n%s", diffLists(before, after))
+	}
+	if strings.Contains(r.Stdout, "remove empty folder library/series") || strings.Count(r.Stdout, "library/movies/stray") != 1 {
+		t.Errorf("gc touches layout folders or lists twice:\n%s", r.Stdout)
+	}
+
+	if r := e.Run("gc"); r.Code != 0 {
+		t.Fatalf("gc: %d %s %s", r.Code, r.Stdout, r.Stderr)
+	}
+	m, _ = meta.LoadAs[*meta.Movie](filepath.Join(dir, "meta.json"))
+	for _, s := range m.Video.Subtitles {
+		if s.File == extra.File {
+			t.Error("the trashed candidate is still in meta.json")
+		}
+	}
+	if e.Exists("library", "movies", "stray") || e.Exists("people", "nm9999999") || e.Exists("library", "movies", "heat-1995-tt0113277", "subs", "he.opensubtitles-999.vtt") {
+		t.Error("gc left something")
+	}
+	if trash, _ := filepath.Glob(e.Path("trash", "*", "people", "nm9999999")); len(trash) != 1 {
+		t.Errorf("not in the trash: %v", trash)
+	}
+	if r := e.Run("check"); r.Code != 0 {
+		t.Errorf("check after gc: %s", r.Stdout)
+	}
+
+	// --purge keeps young trash; --purge --now empties it.
+	e.Run("gc", "--purge")
+	if trash, _ := os.ReadDir(e.Path("trash")); len(trash) == 0 {
+		t.Error("--purge deleted today's trash")
+	}
+	if r := e.Run("gc", "--purge", "--now"); r.Code != 0 {
+		t.Fatal(r.Stderr)
+	}
+	if trash, _ := os.ReadDir(e.Path("trash")); len(trash) != 0 {
+		t.Errorf("trash after --purge --now: %v", trash)
+	}
+	if r := e.Run("gc", "--now"); r.Code != 1 {
+		t.Errorf("--now alone: %d", r.Code)
 	}
 }

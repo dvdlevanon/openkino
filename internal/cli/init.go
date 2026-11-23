@@ -82,6 +82,12 @@ func runInit(ctx context.Context, stdio *IO, args []string) error {
 		return err
 	}
 	created = append(created, dbs...)
+	script := filepath.Join(l.Root, "ingest.sh")
+	if wrote, err := writeIngestScript(script); err != nil {
+		return err
+	} else if wrote {
+		created = append(created, script)
+	}
 
 	rel := make([]string, 0, len(created))
 	for _, c := range created {
