@@ -168,6 +168,10 @@ type Reader interface {
 	// Search finds titles, people and companies whose names start with the
 	// words in query, best matches first.
 	Search(ctx context.Context, query string, limit int) ([]SearchHit, error)
+	// TitleIDs lists every title's id; People and Companies list them all.
+	TitleIDs(ctx context.Context) ([]string, error)
+	People(ctx context.Context) ([]Person, error)
+	Companies(ctx context.Context) ([]Company, error)
 }
 
 // Writer changes the catalog. People, companies and genres are shared, so

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,6 +225,21 @@ func TestPeopleAndCompanies(t *testing.T) {
 	if _, err := s.Company(ctx, "tmdb-0"); !errors.Is(err, catalog.ErrNotFound) {
 		t.Errorf("missing company: %v", err)
 	}
+	people, err := s.People(ctx)
+	if err != nil || len(people) == 0 || !slices.ContainsFunc(people, func(p catalog.Person) bool { return p.ID == deNiro.ID && p.Bio == "Updated." }) {
+		t.Errorf("People = %+v, %v", people, err)
+	}
+	companies, err := s.Companies(ctx)
+	if err != nil || !slices.Contains(companies, regency) {
+		t.Errorf("Companies = %+v, %v", companies, err)
+	}
+	if err := s.PutTitle(ctx, heat()); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := s.TitleIDs(ctx)
+	if err != nil || !slices.Equal(ids, []string{heat().ID}) {
+		t.Errorf("TitleIDs = %v, %v", ids, err)
+	}
 }
 
 func TestPutSubtitles(t *testing.T) {
@@ -273,7 +289,9 @@ func TestSearch(t *testing.T) {
 	he := heat()
 	he.ID, he.Slug, he.Folder, he.Title, he.OriginalTitle = "tt9999999", "hom-tt9999999", "library/movies/hom", "חום", "Hom"
 	he.Videos, he.Credits, he.Companies = nil, nil, nil
-	seed(t, s, heat(), breakingBad(), he)
+	bb := breakingBad()
+	bb.AltTitles = []string{"שובר שורות"} // its Hebrew title, from the other metadata language
+	seed(t, s, heat(), bb, he)
 	ctx := context.Background()
 
 	tests := []struct {
@@ -287,6 +305,7 @@ func TestSearch(t *testing.T) {
 		{"breaking bad", []string{"tt0903747"}},
 		{"חו", []string{"tt9999999"}},    // Hebrew prefix
 		{"hom", []string{"tt9999999"}},   // original title
+		{"שובר", []string{"tt0903747"}},  // a title in another language
 		{`"heat`, []string{"tt0113277"}}, // FTS syntax in input is ignored
 		{"heat OR bad", nil},             // OR is a word, not an operator
 		{"   ", nil},

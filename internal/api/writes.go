@@ -1,0 +1,391 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/provider"
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+	"github.com/dvdlevanon/openkino/internal/store/state"
+	"github.com/dvdlevanon/openkino/internal/syncmap"
+)
+
+// watchedAt is how far into a video it counts as watched.
+const watchedAt = 0.9
+
+var reColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+type newProfile struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// createProfile adds a profile (one that keeps its history).
+func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
+	var in newProfile
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	switch {
+	case in.Name == "" || len([]rune(in.Name)) > 40:
+		writeError(w, http.StatusBadRequest, errors.New("name: 1 to 40 characters"))
+		return
+	case !reColor.MatchString(in.Color):
+		writeError(w, http.StatusBadRequest, errors.New(`color: "#rrggbb"`))
+		return
+	}
+	p, err := s.State.CreateProfile(r.Context(), in.Name, in.Color, true)
+	if err != nil {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, profileOfState(p))
+}
+
+func (s *Server) putStyle(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
+		return
+	}
+	var in styleView
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	var problems []error
+	if in.SizePercent < 50 || in.SizePercent > 300 {
+		problems = append(problems, fmt.Errorf("size_percent: %d is not between 50 and 300", in.SizePercent))
+	}
+	if !reColor.MatchString(in.Color) {
+		problems = append(problems, fmt.Errorf(`color: %q is not "#rrggbb"`, in.Color))
+	}
+	if in.Outline < 0 || in.Outline > 10 {
+		problems = append(problems, fmt.Errorf("outline: %d is not between 0 and 10", in.Outline))
+	}
+	if strings.TrimSpace(in.Font) == "" || len(in.Font) > 100 {
+		problems = append(problems, errors.New("font: a CSS font family, up to 100 characters"))
+	}
+	if err := errors.Join(problems...); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	err = s.State.SetSubtitleStyle(r.Context(), id, state.SubtitleStyle{SizePercent: in.SizePercent, Color: in.Color, Outline: in.Outline, Font: in.Font})
+	if errors.Is(err, state.ErrNotFound) {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %d", id))
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	p, err := s.State.Profile(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileOfState(p))
+}
+
+type progressIn struct {
+	PositionMS int64 `json:"position_ms"`
+	DurationMS int64 `json:"duration_ms"`
+}
+
+// putProgress saves a position; past 90% the video counts as watched. The
+// guest keeps no history: accepted, not saved.
+func (s *Server) putProgress(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in progressIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	dur := time.Duration(in.DurationMS) * time.Millisecond
+	if dur <= 0 {
+		dur = ref.video.Duration
+	}
+	pos := time.Duration(in.PositionMS) * time.Millisecond
+	if pos < 0 || dur <= 0 || pos > dur+5*time.Second {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("position %v is outside the video (%v)", pos, dur))
+		return
+	}
+	p := profileOf(r)
+	out := progressView{PositionMS: pos.Milliseconds(), DurationMS: dur.Milliseconds(), Watched: float64(pos) >= watchedAt*float64(dur), UpdatedAt: s.Now().UTC()}
+	if !p.KeepHistory {
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	prev, err := s.State.Progress(r.Context(), p.ID, ref.video.ID)
+	if err != nil && !errors.Is(err, state.ErrNotFound) {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out.Watched = out.Watched || prev.Watched // once watched, a rewind does not unwatch
+	if err := s.State.SaveProgress(r.Context(), state.Progress{ProfileID: p.ID, VideoID: ref.video.ID, Position: pos, Duration: dur, Watched: out.Watched}); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type watchedIn struct {
+	Watched bool `json:"watched"`
+}
+
+func (s *Server) putWatched(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in watchedIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	p := profileOf(r)
+	if p.KeepHistory {
+		if err := s.State.SetWatched(r.Context(), p.ID, ref.video.ID, in.Watched); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, in)
+}
+
+type audioIn struct {
+	Track int `json:"track"`
+}
+
+func (s *Server) putAudio(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in audioIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if !slices.ContainsFunc(ref.video.AudioTracks, func(a catalog.AudioTrack) bool { return a.Index == in.Track }) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("no audio track %d", in.Track))
+		return
+	}
+	if p := profileOf(r); p.KeepHistory {
+		if err := s.State.SetAudioChoice(r.Context(), p.ID, ref.video.ID, in.Track); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, in)
+}
+
+type choiceIn struct {
+	Language string `json:"language"`
+	File     string `json:"file"`
+	Scope    string `json:"scope"` // "video" (default) or "series"
+}
+
+// putSubtitleChoice confirms a subtitle for the video, or as the default
+// for its series. Shared by every profile.
+func (s *Server) putSubtitleChoice(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in choiceIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if !slices.ContainsFunc(ref.video.Subtitles, func(c catalog.Subtitle) bool { return c.File == in.File && c.Language == in.Language }) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%s is not a %s subtitle of %s", in.File, in.Language, ref.video.ID))
+		return
+	}
+	c := state.SubtitleChoice{TargetID: ref.video.ID, Scope: state.ScopeVideo, Language: in.Language, File: in.File}
+	switch in.Scope {
+	case "", state.ScopeVideo:
+	case state.ScopeSeries:
+		if ref.episode == nil {
+			writeError(w, http.StatusBadRequest, errors.New("scope series: this video is not an episode"))
+			return
+		}
+		c.TargetID, c.Scope = ref.title.ID, state.ScopeSeries
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`scope: %q must be "video" or "series"`, in.Scope))
+		return
+	}
+	if err := s.State.ConfirmSubtitle(r.Context(), c); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	c.Confirmed = true
+	writeJSON(w, http.StatusOK, choiceOf(c))
+}
+
+type syncIn struct {
+	File    string       `json:"file"`
+	Anchors []anchorView `json:"anchors"`
+}
+
+func (s *Server) putSync(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in syncIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if !slices.ContainsFunc(ref.video.Subtitles, func(c catalog.Subtitle) bool { return c.File == in.File }) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%s is not a subtitle of %s", in.File, ref.video.ID))
+		return
+	}
+	anchors := make([]state.Anchor, 0, len(in.Anchors))
+	for _, a := range in.Anchors {
+		anchors = append(anchors, state.Anchor{At: time.Duration(a.AtMS) * time.Millisecond, Offset: time.Duration(a.OffsetMS) * time.Millisecond, Mode: a.Mode})
+	}
+	if err := syncmap.Validate(anchors); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.State.SetSyncMap(r.Context(), ref.video.ID, in.File, anchors); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, in)
+}
+
+type fileIn struct {
+	File string `json:"file"`
+}
+
+type messageView struct {
+	Status  string `json:"status"`
+	Message string `json:"message"`
+}
+
+// postExport bakes a subtitle's sync map into its .vtt (and clears the map).
+func (s *Server) postExport(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in fileIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if !slices.ContainsFunc(ref.video.Subtitles, func(c catalog.Subtitle) bool { return c.File == in.File }) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%s is not a subtitle of %s", in.File, ref.video.ID))
+		return
+	}
+	msg, err := s.Ingest.SubsExport(r.Context(), ref.video.ID, in.File)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, messageView{Status: "done", Message: msg})
+}
+
+type requestIn struct {
+	Language string `json:"language"`
+}
+
+// liveSearch bounds a live "find more".
+const liveSearch = 45 * time.Second
+
+// postRequest is "find more": a live search when there is internet (and
+// quota); otherwise the request is queued for the next ingest.sh run.
+func (s *Server) postRequest(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	var in requestIn
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if !slices.Contains(s.Cfg.SubtitleLangs, in.Language) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not a configured subtitle language (%s)", in.Language, strings.Join(s.Cfg.SubtitleLangs, ", ")))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), liveSearch)
+	defer cancel()
+	msg, err := s.Ingest.FindMore(ctx, ref.video.ID, in.Language)
+	if err == nil {
+		if err := s.refreshSubtitles(r.Context(), ref); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, messageView{Status: state.RequestDone, Message: msg})
+		return
+	}
+	if !errors.Is(err, provider.ErrUnavailable) && !errors.Is(err, provider.ErrQuota) &&
+		!errors.Is(err, provider.ErrNoProviders) && !errors.Is(err, context.DeadlineExceeded) {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	req, qerr := s.State.AddSubtitleRequest(r.Context(), ref.video.ID, in.Language)
+	if qerr != nil {
+		writeError(w, http.StatusInternalServerError, qerr)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, requestView{ID: req.ID, Language: req.Language, Status: req.Status,
+		Message: "queued for the next ingest run: " + err.Error(), At: req.RequestedAt})
+}
+
+// refreshSubtitles copies a video's subtitles from its meta.json (which
+// find more updated) into catalog.db, and reloads the library.
+func (s *Server) refreshSubtitles(ctx context.Context, ref videoRef) error {
+	dir := filepath.Join(s.L.Root, filepath.FromSlash(path.Dir(ref.video.File)))
+	d, err := meta.Load(filepath.Join(dir, meta.FileName))
+	if err != nil {
+		return err
+	}
+	var v *meta.Video
+	switch x := d.(type) {
+	case *meta.Movie:
+		v = x.Video
+	case *meta.Episode:
+		v = x.Video
+	}
+	if v == nil {
+		return fmt.Errorf("%s: no video in meta.json", dir)
+	}
+	subs := make([]catalog.Subtitle, 0, len(v.Subtitles))
+	for _, sub := range v.Subtitles {
+		subs = append(subs, catalog.Subtitle{File: sub.File, Language: sub.Language, Source: sub.Source, SourceID: sub.SourceID, Score: sub.Score})
+	}
+	st, err := catalogsqlite.Open(ctx, s.L.CatalogDB(), catalogsqlite.Options{})
+	if err != nil {
+		return err
+	}
+	err = st.PutSubtitles(ctx, ref.video.ID, subs)
+	if serr := st.Seal(ctx); err == nil {
+		err = serr
+	}
+	if cerr := st.Close(); err == nil {
+		err = cerr
+	}
+	s.catalog.invalidate()
+	return err
+}

@@ -1,0 +1,229 @@
+// Package api is openkino's server: the JSON API the web UI uses, the
+// media files with HTTP range requests, and the embedded UI. It reads
+// catalog.db and the library and writes state.db; "find more" and export
+// also change a title's subtitle files, through the same code ingest uses.
+// Watching never needs the internet.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/config"
+	"github.com/dvdlevanon/openkino/internal/ingest"
+	"github.com/dvdlevanon/openkino/internal/layout"
+	"github.com/dvdlevanon/openkino/internal/store/state"
+)
+
+// Server is the openkino HTTP server.
+type Server struct {
+	L       layout.Layout
+	Cfg     *config.Config
+	State   state.Store
+	Ingest  *ingest.Env // find more, export
+	Log     *slog.Logger
+	catalog *catalogHolder
+	// Now is the clock; tests set it.
+	Now func() time.Time
+	// AllowRemote lets any address in (tests over a non-LAN interface).
+	AllowRemote bool
+}
+
+// New makes a server for a root.
+func New(l layout.Layout, cfg *config.Config, st state.Store, env *ingest.Env, log *slog.Logger) *Server {
+	return &Server{L: l, Cfg: cfg, State: st, Ingest: env, Log: log, catalog: &catalogHolder{path: l.CatalogDB()}, Now: time.Now}
+}
+
+// Close releases the catalog.
+func (s *Server) Close() { s.catalog.close() }
+
+// Handler is every route.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	// Reads.
+	mux.HandleFunc("GET /api/profiles", s.getProfiles)
+	mux.HandleFunc("POST /api/profiles", s.createProfile)
+	mux.HandleFunc("GET /api/home", s.withProfile(s.getHome))
+	mux.HandleFunc("GET /api/genres", s.getGenres)
+	mux.HandleFunc("GET /api/titles", s.withProfile(s.getTitles))
+	mux.HandleFunc("GET /api/titles/{id}", s.withProfile(s.getTitle))
+	mux.HandleFunc("GET /api/titles/{id}/seasons/{n}", s.withProfile(s.getSeason))
+	mux.HandleFunc("GET /api/videos/{videoId}", s.withProfile(s.getVideo))
+	mux.HandleFunc("GET /api/people/{id}", s.withProfile(s.getPerson))
+	mux.HandleFunc("GET /api/companies/{id}", s.withProfile(s.getCompany))
+	mux.HandleFunc("GET /api/search", s.getSearch)
+	mux.HandleFunc("GET /api/history", s.withProfile(s.getHistory))
+	// Writes.
+	mux.HandleFunc("PUT /api/profiles/{id}/subtitle-style", s.putStyle)
+	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
+	mux.HandleFunc("PUT /api/watched/{videoId}", s.withProfile(s.putWatched))
+	mux.HandleFunc("PUT /api/audio/{videoId}", s.withProfile(s.putAudio))
+	mux.HandleFunc("PUT /api/subtitles/{videoId}/choice", s.putSubtitleChoice)
+	mux.HandleFunc("PUT /api/subtitles/{videoId}/sync", s.putSync)
+	mux.HandleFunc("POST /api/subtitles/{videoId}/export", s.postExport)
+	mux.HandleFunc("POST /api/subtitles/{videoId}/requests", s.postRequest)
+	// Files.
+	mux.HandleFunc("GET /media/{videoId}/video", s.getVideoFile)
+	mux.HandleFunc("GET /media/{videoId}/subs/{file}", s.getSubtitleFile)
+	mux.HandleFunc("GET /img/{kind}/{id}/{name}", s.getImage)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, errors.New("no such API endpoint"))
+	})
+	mux.Handle("/", uiHandler())
+	return s.logRequests(s.recover(s.lanOnly(mux)))
+}
+
+// logRequests logs each request at info level (shown with --verbose).
+func (s *Server) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		s.Log.Info("request", "method", r.Method, "path", r.URL.Path, "status", rec.status, "took", time.Since(start).Round(time.Millisecond))
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// Serve listens on addr until ctx is done, then shuts down gracefully.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	srv := &http.Server{
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shut); err != nil {
+		return err
+	}
+	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// lanOnly refuses requests from addresses outside the local network.
+func (s *Server) lanOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.AllowRemote {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			ip := net.ParseIP(host)
+			if err != nil || ip == nil || !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() {
+				writeError(w, http.StatusForbidden, errors.New("openkino serves the local network only"))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) recover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler { //nolint:errorlint // re-panic the sentinel as net/http expects
+					panic(v)
+				}
+				s.Log.Error("panic", "path", r.URL.Path, "panic", v)
+				writeError(w, http.StatusInternalServerError, errors.New("internal error"))
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// profileKey is the request context key of the active profile.
+type profileKey struct{}
+
+// withProfile requires the X-Profile header naming an existing profile.
+func (s *Server) withProfile(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		v := r.Header.Get("X-Profile")
+		if v == "" {
+			writeError(w, http.StatusBadRequest, errors.New("the X-Profile header is required"))
+			return
+		}
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("X-Profile %q is not a profile id", v))
+			return
+		}
+		p, err := s.State.Profile(r.Context(), id)
+		if errors.Is(err, state.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("no profile %d", id))
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		h(w, r.WithContext(context.WithValue(r.Context(), profileKey{}, p)))
+	}
+}
+
+func profileOf(r *http.Request) state.Profile {
+	p, _ := r.Context().Value(profileKey{}).(state.Profile)
+	return p
+}
+
+func (s *Server) lib(w http.ResponseWriter, r *http.Request) (*library, bool) {
+	lib, err := s.catalog.get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err)
+		return nil, false
+	}
+	return lib, true
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+}
+
+type errorBody struct {
+	Error string `json:"error"`
+}
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	writeJSON(w, status, errorBody{Error: err.Error()})
+}
+
+// readJSON decodes a request body, refusing unknown fields.
+func readJSON(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("bad request body: %w", err)
+	}
+	return nil
+}

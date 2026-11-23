@@ -352,6 +352,37 @@ func (s *Store) ResolveID(ctx context.Context, id string) (string, error) {
 	return okID, nil
 }
 
+// TitleIDs lists every title's id.
+func (s *Store) TitleIDs(ctx context.Context) ([]string, error) {
+	return s.q.ListTitleIDs(ctx)
+}
+
+// People lists every person.
+func (s *Store) People(ctx context.Context) ([]catalog.Person, error) {
+	rows, err := s.q.ListPeople(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.Person, 0, len(rows))
+	for _, p := range rows {
+		out = append(out, catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: p.Photo.String, TMDBID: p.TmdbID.Int64})
+	}
+	return out, nil
+}
+
+// Companies lists every company.
+func (s *Store) Companies(ctx context.Context) ([]catalog.Company, error) {
+	rows, err := s.q.ListCompanies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.Company, 0, len(rows))
+	for _, c := range rows {
+		out = append(out, catalog.Company{ID: c.ID, Name: c.Name, Logo: c.Logo.String})
+	}
+	return out, nil
+}
+
 // Search finds titles, people and companies by name prefix.
 func (s *Store) Search(ctx context.Context, query string, limit int) ([]catalog.SearchHit, error) {
 	fts := ftsQuery(query)

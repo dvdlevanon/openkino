@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/dvdlevanon/openkino/internal/api"
 	"github.com/dvdlevanon/openkino/internal/cli"
 )
 
@@ -18,7 +19,7 @@ func main() {
 		Stderr:      os.Stderr,
 		Getwd:       os.Getwd,
 		Interactive: interactive(),
-	}, os.Args[1:])
+	}, os.Args[1:], api.Command)
 	stop()
 	os.Exit(code)
 }

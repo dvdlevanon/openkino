@@ -30,8 +30,36 @@
 | 22 | Job state: `job.json`, step markers | done | `internal/job` (see below). A worker process is killed with SIGKILL inside the encode step; the job then resumes at encode, with probe still done and the lock free |
 | 23 | CLI: subcommands over the primitives | done | `internal/ingest` (the steps) and `internal/cli` (thin commands); see below. e2e: each command alone, a movie and an episode through every step, unclear matches asked and not asked, a broken source to `failed/`, duplicates kept or replaced, quota → queued requests, `subs export`, `check`, and a full rerun that changes nothing |
 | 24 | CLI: `ingest.sh` (plan + process), prompts, `resolve`, `gc` | done | See below. e2e: `ingest.sh` takes a movie, an episode and an unknown title from `raw/` to `library/` and `catalog.db`, a second run changes nothing, and a run on a terminal answers the waiting question; `resolve` (from `work/` and `failed/`), `gc` (dry run, trash, purge) |
+| 25 | API: read endpoints | done | `internal/api` and `openkino serve` (see below). e2e against a library built by the real pipeline: profiles, browse with every filter, sort and paging, title and season detail, video (player) data, people, companies, search, home, history, errors, and a catalog swapped by `build` while serving |
 
-**Phase 0 and Phase 1 complete, reviewed 2026-11-23. Phase 2 (CLI, tasks 23-24) complete: waiting for review.**
+**Phases 0-2 complete, reviewed 2026-11-23.** Phase 3 (API, tasks 25-27) in progress.
+
+### Task 25: read endpoints
+
+- `openkino serve [--addr host:port] [--verbose]`: the API, the media files and (for now) a
+  placeholder page instead of the UI. Graceful stop on SIGTERM. It lives in `internal/api` and is
+  handed to the CLI by `main`, so the CLI layer never imports the API.
+- The server loads the whole catalog into memory (a family library is small; browsing is plain Go)
+  and stats `catalog.db` on each request: when `build` swaps in a new file it reloads, no restart.
+  No `catalog.db` yet: an empty library. Requests from outside the LAN (not loopback, private or
+  link-local) get 403.
+- Every profile-specific endpoint needs `X-Profile: <id>` of an existing profile (400 otherwise).
+  Errors are JSON `{"error": "..."}`.
+- Endpoints as in the spec, plus four the UI needs that the table lacks (see Spec questions):
+  `POST /api/profiles`, `GET /api/genres`, `GET /api/videos/{videoId}` (the player's data: file URL,
+  audio tracks, subtitle candidates with their sync maps and right-to-left flag, the choice per
+  language — the video's own, else the series default — progress, the profile's subtitle style,
+  open requests) and `PUT /api/audio/{videoId}`.
+- Browse filters: `genre`, `year`, `decade`, `person`, `company`, `kind`, `status`
+  (`watched`/`unwatched`/`in-progress` for the profile), `sublang` (every video has a subtitle in
+  it), `sort` (`title`, `year`, `-year`, `added`), `page`, `page_size` (≤ 200, default 48).
+- Pictures come as `{"original": url, "200": url, ...}` per the resized widths. Home: continue
+  watching (unfinished, most recent first), the Suggester's rows with each reason (they rotate per
+  visit; `?seed=` pins them), and the genre grid with counts. Title pages: credits by role,
+  companies, the movie's video, a series' seasons with watched counts, and "up next" (the next
+  episode; then unwatched titles by the same director, a lead actor, or a genre, each saying why).
+- Search: the FTS index (titles in every metadata language, people, companies); an IMDb or ok- id
+  finds its title directly.
 
 ### Task 24: ingest.sh, resolve, gc
 
@@ -444,10 +472,14 @@ gc: {trash_days: 30}
 
 ## Spec questions
 
-- **Two subcommands not in the spec's table (task 24)**: `openkino jobs` (lists jobs; `--ready`
-  gives `ingest.sh` the jobs to process one at a time, `--summary` prints the end-of-run report)
-  and `openkino subs requests` (runs the queued subtitle searches: "subs pending" after a quota ran
-  out, and later the UI's "find more" without internet). Keep them?
+- **API endpoints not in the spec's table (task 25)**: `POST /api/profiles` (the picker needs a way
+  to add a person), `GET /api/genres` (the browse filter list), `GET /api/videos/{videoId}` (all a
+  player needs for one video, movie or episode), `PUT /api/audio/{videoId}` (the audio choice the
+  data model has). Keep them?
+
+### Accepted at the Phase 2 review (2026-11-23)
+
+- `openkino jobs` and `openkino subs requests` stay (not in the spec's subcommand table).
 
 ### Accepted at the Phase 1 review (2026-11-23)
 

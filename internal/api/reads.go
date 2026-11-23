@@ -1,0 +1,806 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/brain/suggest"
+	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+	"github.com/dvdlevanon/openkino/internal/store/state"
+)
+
+type profileView struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Color       string    `json:"color"`
+	KeepHistory bool      `json:"keep_history"`
+	Style       styleView `json:"subtitle_style"`
+}
+
+type styleView struct {
+	SizePercent int    `json:"size_percent"`
+	Color       string `json:"color"`
+	Outline     int    `json:"outline"`
+	Font        string `json:"font"`
+}
+
+func profileOfState(p state.Profile) profileView {
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, KeepHistory: p.KeepHistory,
+		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
+}
+
+func (s *Server) getProfiles(w http.ResponseWriter, r *http.Request) {
+	ps, err := s.State.Profiles(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out := make([]profileView, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, profileOfState(p))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// watchingOf loads a profile's progress.
+func (s *Server) watchingOf(ctx context.Context, p state.Profile) (*watching, []state.Progress, error) {
+	hist, err := s.State.History(ctx, p.ID, 100000)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &watching{byVideo: map[string]state.Progress{}}
+	for _, h := range hist {
+		w.byVideo[h.VideoID] = h
+	}
+	return w, hist, nil
+}
+
+// resumeView is a video to continue.
+type resumeView struct {
+	Title    titleSummary `json:"title"`
+	VideoID  string       `json:"video_id"`
+	Episode  string       `json:"episode,omitempty"` // "S1 E4: Cancer Man"
+	Progress progressView `json:"progress"`
+}
+
+func episodeLabel(e *catalog.Episode) string {
+	if e == nil {
+		return ""
+	}
+	l := fmt.Sprintf("S%d E%d", e.Season, e.Number)
+	if e.Title != "" {
+		l += ": " + e.Title
+	}
+	return l
+}
+
+type rowView struct {
+	Kind   string    `json:"kind"`
+	Label  string    `json:"label"`
+	Reason string    `json:"reason"`
+	Items  []rowItem `json:"items"`
+}
+
+type rowItem struct {
+	Title   titleSummary `json:"title"`
+	VideoID string       `json:"video_id,omitempty"`
+	Reason  string       `json:"reason"`
+}
+
+type homeView struct {
+	Continue []resumeView `json:"continue"`
+	Rows     []rowView    `json:"rows"`
+	Genres   []genreView  `json:"genres"`
+}
+
+type genreView struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	p := profileOf(r)
+	wt, hist, err := s.watchingOf(r.Context(), p)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib)}
+	for _, h := range hist {
+		if h.Watched || h.Position <= 0 || len(home.Continue) == 10 {
+			continue
+		}
+		ref, ok := lib.videos[h.VideoID]
+		if !ok {
+			continue
+		}
+		home.Continue = append(home.Continue, resumeView{Title: summary(ref.title, wt), VideoID: h.VideoID,
+			Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
+	}
+
+	// Rows rotate on each visit; ?seed= pins them (tests).
+	seed := rand.Uint64()
+	if v := r.URL.Query().Get("seed"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			seed = n
+		}
+	}
+	in := suggest.Input{Now: s.Now(), Seed: seed, Surprise: suggest.Filter{Kind: r.URL.Query().Get("surprise_kind"), Genre: r.URL.Query().Get("surprise_genre")}}
+	for _, t := range lib.order {
+		in.Library = append(in.Library, suggestTitle(t))
+	}
+	for _, h := range hist {
+		in.History = append(in.History, suggest.Watch{VideoID: h.VideoID, Watched: h.Watched, UpdatedAt: h.UpdatedAt})
+	}
+	for _, row := range (suggest.Rules{}).Suggest(in) {
+		rv := rowView{Kind: row.Kind, Label: row.Label, Reason: row.Reason}
+		for _, it := range row.Items {
+			t, ok := lib.titles[it.TitleID]
+			if !ok {
+				continue
+			}
+			rv.Items = append(rv.Items, rowItem{Title: summary(t, wt), VideoID: it.VideoID, Reason: it.Reason})
+		}
+		if len(rv.Items) > 0 {
+			home.Rows = append(home.Rows, rv)
+		}
+	}
+	writeJSON(w, http.StatusOK, home)
+}
+
+func suggestTitle(t *catalog.Title) suggest.Title {
+	st := suggest.Title{ID: t.ID, Kind: t.Kind, Name: t.Title, Year: t.Year, AddedAt: t.AddedAt}
+	for _, g := range t.Genres {
+		st.Genres = append(st.Genres, suggest.Genre{ID: g.ID, Name: g.Name})
+	}
+	for _, c := range credits(t, catalog.RoleDirector) {
+		st.Directors = append(st.Directors, suggest.Person{ID: c.PersonID, Name: c.Name})
+	}
+	for _, c := range credits(t, catalog.RoleActor) {
+		st.Cast = append(st.Cast, suggest.Person{ID: c.PersonID, Name: c.Name})
+	}
+	for _, e := range t.Episodes {
+		st.Episodes = append(st.Episodes, suggest.Episode{ID: e.ID, Season: e.Season, Number: e.Number})
+	}
+	return st
+}
+
+func genresOf(lib *library) []genreView {
+	out := make([]genreView, 0, len(lib.genres))
+	for _, g := range lib.genres {
+		out = append(out, genreView(g))
+	}
+	return out
+}
+
+func (s *Server) getGenres(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, genresOf(lib))
+}
+
+type pageView struct {
+	Items    []titleSummary `json:"items"`
+	Total    int            `json:"total"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"page_size"`
+}
+
+// getTitles is browse: filters, sort, pages.
+func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	q := r.URL.Query()
+	intParam := func(name string) (int, error) {
+		v := q.Get(name)
+		if v == "" {
+			return 0, nil
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %q is not a number", name, v)
+		}
+		return n, nil
+	}
+	year, err1 := intParam("year")
+	decade, err2 := intParam("decade")
+	page, err3 := intParam("page")
+	size, err4 := intParam("page_size")
+	if err := errors.Join(err1, err2, err3, err4); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	genre, person, company, kind, status, sublang, sortBy := q.Get("genre"), q.Get("person"), q.Get("company"),
+		q.Get("kind"), q.Get("status"), q.Get("sublang"), q.Get("sort")
+	switch status {
+	case "", "watched", "unwatched", "in-progress":
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf("status: %q must be watched, unwatched or in-progress", status))
+		return
+	}
+	var list []*catalog.Title
+	for _, t := range lib.order {
+		if kind != "" && t.Kind != kind ||
+			year != 0 && t.Year != year ||
+			decade != 0 && t.Year/10*10 != decade ||
+			genre != "" && !slices.ContainsFunc(t.Genres, func(g catalog.Genre) bool { return g.ID == genre }) ||
+			person != "" && !slices.ContainsFunc(t.Credits, func(c catalog.Credit) bool { return c.PersonID == person }) ||
+			company != "" && !slices.ContainsFunc(t.Companies, func(c catalog.Company) bool { return c.ID == company }) ||
+			sublang != "" && !hasSubtitles(t, sublang) {
+			continue
+		}
+		switch status {
+		case "watched":
+			if !wt.titleWatched(t) {
+				continue
+			}
+		case "unwatched":
+			if wt.titleWatched(t) || wt.inProgress(t) {
+				continue
+			}
+		case "in-progress":
+			if !wt.inProgress(t) {
+				continue
+			}
+		}
+		list = append(list, t)
+	}
+	switch sortBy {
+	case "", "title":
+	case "year":
+		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return cmp.Compare(a.Year, b.Year) })
+	case "-year":
+		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return cmp.Compare(b.Year, a.Year) })
+	case "added", "-added":
+		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return b.AddedAt.Compare(a.AddedAt) })
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf("sort: %q must be title, year, -year or added", sortBy))
+		return
+	}
+	if size <= 0 || size > 200 {
+		size = 48
+	}
+	if page < 1 {
+		page = 1
+	}
+	out := pageView{Items: []titleSummary{}, Total: len(list), Page: page, PageSize: size}
+	if from := (page - 1) * size; from < len(list) {
+		out.Items = summaries(list[from:min(from+size, len(list))], wt)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// hasSubtitles: every video of the title has a subtitle in language.
+func hasSubtitles(t *catalog.Title, language string) bool {
+	if len(t.Videos) == 0 {
+		return false
+	}
+	for _, v := range t.Videos {
+		if !slices.ContainsFunc(v.Subtitles, func(s catalog.Subtitle) bool { return s.Language == language }) {
+			return false
+		}
+	}
+	return true
+}
+
+// titleView is a movie's or series' page.
+type titleView struct {
+	titleSummary
+	OriginalTitle string        `json:"original_title,omitempty"`
+	Overview      string        `json:"overview,omitempty"`
+	Cast          []personView  `json:"cast"`
+	Directors     []personView  `json:"directors"`
+	Writers       []personView  `json:"writers"`
+	Producers     []personView  `json:"producers"`
+	Companies     []companyView `json:"companies"`
+	Video         *videoView    `json:"video,omitempty"`   // movies
+	Seasons       []seasonView  `json:"seasons,omitempty"` // series
+	SeriesDefault []choiceView  `json:"series_subtitles,omitempty"`
+	UpNext        []upNextView  `json:"up_next"`
+}
+
+type seasonView struct {
+	Number   int `json:"number"`
+	Episodes int `json:"episodes"`
+	Watched  int `json:"watched"`
+}
+
+type upNextView struct {
+	Title   titleSummary `json:"title"`
+	VideoID string       `json:"video_id,omitempty"`
+	Reason  string       `json:"reason"`
+}
+
+func (s *Server) findTitle(w http.ResponseWriter, r *http.Request) (*library, *catalog.Title, bool) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return nil, nil, false
+	}
+	t, found := lib.title(r.Context(), r.PathValue("id"))
+	if !found {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no title %q", r.PathValue("id")))
+		return nil, nil, false
+	}
+	return lib, t, true
+}
+
+func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
+	lib, t, ok := s.findTitle(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	wt, _, err := s.watchingOf(ctx, profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	v := titleView{titleSummary: summary(t, wt), OriginalTitle: t.OriginalTitle, Overview: t.Overview,
+		Cast: []personView{}, Directors: []personView{}, Writers: []personView{}, Producers: []personView{},
+		Companies: []companyView{}, UpNext: []upNextView{}}
+	if v.OriginalTitle == t.Title {
+		v.OriginalTitle = ""
+	}
+	for _, role := range []struct {
+		name string
+		dst  *[]personView
+	}{{catalog.RoleActor, &v.Cast}, {catalog.RoleDirector, &v.Directors}, {catalog.RoleWriter, &v.Writers}, {catalog.RoleProducer, &v.Producers}} {
+		for _, c := range credits(t, role.name) {
+			*role.dst = append(*role.dst, lib.person(c))
+		}
+	}
+	for _, c := range t.Companies {
+		v.Companies = append(v.Companies, companyOf(c))
+	}
+	if t.Kind == catalog.KindSeries {
+		seasons := map[int]*seasonView{}
+		for _, e := range t.Episodes {
+			if seasons[e.Season] == nil {
+				seasons[e.Season] = &seasonView{Number: e.Season}
+			}
+			seasons[e.Season].Episodes++
+			if wt.byVideo[e.ID].Watched {
+				seasons[e.Season].Watched++
+			}
+		}
+		for _, sv := range seasons {
+			v.Seasons = append(v.Seasons, *sv)
+		}
+		slices.SortFunc(v.Seasons, func(a, b seasonView) int { return a.Number - b.Number })
+		choices, err := s.State.SubtitleChoices(ctx, t.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		for _, c := range choices {
+			v.SeriesDefault = append(v.SeriesDefault, choiceOf(c))
+		}
+		if next, ok := nextEpisode(t, wt); ok {
+			v.UpNext = append(v.UpNext, upNextView{Title: summary(t, wt), VideoID: next.ID, Reason: "Next: " + episodeLabel(next)})
+		}
+	} else if len(t.Videos) > 0 {
+		vv, err := s.videoView(ctx, lib.videos[t.Videos[0].ID], profileOf(r), wt)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		v.Video = &vv
+	}
+	v.UpNext = append(v.UpNext, upNext(lib, t, wt)...)
+	writeJSON(w, http.StatusOK, v)
+}
+
+// nextEpisode is the first episode after the last one watched (the first
+// episode for a series not started).
+func nextEpisode(t *catalog.Title, wt *watching) (*catalog.Episode, bool) {
+	eps := make([]*catalog.Episode, 0, len(t.Episodes))
+	for i := range t.Episodes {
+		eps = append(eps, &t.Episodes[i])
+	}
+	slices.SortFunc(eps, func(a, b *catalog.Episode) int { return cmp.Or(a.Season-b.Season, a.Number-b.Number) })
+	last := -1
+	for i, e := range eps {
+		if wt.byVideo[e.ID].Watched {
+			last = i
+		}
+	}
+	for _, e := range eps[last+1:] {
+		if !wt.byVideo[e.ID].Watched {
+			return e, true
+		}
+	}
+	return nil, false
+}
+
+// upNext suggests other unwatched titles: same director, then a lead
+// actor, then a genre; each says why.
+func upNext(lib *library, t *catalog.Title, wt *watching) []upNextView {
+	var out []upNextView
+	seen := map[string]bool{t.ID: true}
+	add := func(reason string, match func(*catalog.Title) bool) {
+		for _, o := range lib.order {
+			if len(out) == 8 {
+				return
+			}
+			if !seen[o.ID] && !wt.titleWatched(o) && match(o) {
+				seen[o.ID] = true
+				out = append(out, upNextView{Title: summary(o, wt), Reason: reason})
+			}
+		}
+	}
+	for _, d := range credits(t, catalog.RoleDirector) {
+		add("Directed by "+d.Name, func(o *catalog.Title) bool {
+			return slices.ContainsFunc(credits(o, catalog.RoleDirector), func(c catalog.Credit) bool { return c.PersonID == d.PersonID })
+		})
+	}
+	cast := credits(t, catalog.RoleActor)
+	for _, a := range cast[:min(len(cast), 2)] {
+		add("With "+a.Name, func(o *catalog.Title) bool {
+			c := credits(o, catalog.RoleActor)
+			return slices.ContainsFunc(c[:min(len(c), 3)], func(c catalog.Credit) bool { return c.PersonID == a.PersonID })
+		})
+	}
+	for _, g := range t.Genres {
+		add("More "+strings.ToLower(g.Name), func(o *catalog.Title) bool {
+			return slices.ContainsFunc(o.Genres, func(x catalog.Genre) bool { return x.ID == g.ID })
+		})
+	}
+	return out
+}
+
+func choiceOf(c state.SubtitleChoice) choiceView {
+	return choiceView{Language: c.Language, File: c.File, Scope: c.Scope, Confirmed: c.Confirmed}
+}
+
+// videoView is everything the player needs for one video.
+type videoView struct {
+	ID          string         `json:"id"`
+	TitleID     string         `json:"title_id"`
+	Episode     string         `json:"episode,omitempty"`
+	URL         string         `json:"url"`
+	DurationMS  int64          `json:"duration_ms"`
+	Width       int            `json:"width"`
+	Height      int            `json:"height"`
+	HDR         string         `json:"hdr"`
+	SizeBytes   int64          `json:"size_bytes"`
+	Audio       []audioView    `json:"audio"`
+	AudioChoice *int           `json:"audio_choice,omitempty"`
+	Subtitles   []subtitleView `json:"subtitles"`
+	Chosen      []choiceView   `json:"subtitle_choice"` // per language: this video's, else the series default
+	DefaultLang string         `json:"default_subtitle_language"`
+	Progress    *progressView  `json:"progress,omitempty"`
+	Style       styleView      `json:"subtitle_style"`
+	Requests    []requestView  `json:"subtitle_requests,omitempty"`
+}
+
+type requestView struct {
+	ID       int64     `json:"id"`
+	Language string    `json:"language"`
+	Status   string    `json:"status"`
+	Message  string    `json:"message,omitempty"`
+	At       time.Time `json:"requested_at"`
+}
+
+func (s *Server) videoView(ctx context.Context, ref videoRef, p state.Profile, wt *watching) (videoView, error) {
+	v := ref.video
+	out := videoView{
+		ID: v.ID, TitleID: ref.title.ID, Episode: episodeLabel(ref.episode), URL: mediaURL(v.ID),
+		DurationMS: v.Duration.Milliseconds(), Width: v.Width, Height: v.Height, HDR: v.HDR, SizeBytes: v.SizeBytes,
+		Audio: []audioView{}, Subtitles: []subtitleView{}, Chosen: []choiceView{}, DefaultLang: s.Cfg.SubtitleLang,
+		Style: profileOfState(p).Style,
+	}
+	for _, a := range v.AudioTracks {
+		out.Audio = append(out.Audio, audioView{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels})
+	}
+	for _, sub := range v.Subtitles {
+		anchors, err := s.State.SyncMap(ctx, v.ID, sub.File)
+		if err != nil {
+			return out, err
+		}
+		sv := subtitleView{File: sub.File, URL: subtitleURL(v.ID, sub.File), Language: sub.Language, Source: sub.Source,
+			Score: sub.Score, RTL: rtlLanguages[sub.Language]}
+		for _, a := range anchors {
+			sv.Sync = append(sv.Sync, anchorView{AtMS: a.At.Milliseconds(), OffsetMS: a.Offset.Milliseconds(), Mode: a.Mode})
+		}
+		out.Subtitles = append(out.Subtitles, sv)
+	}
+	// The video's own choice wins over the series default, per language.
+	own, err := s.State.SubtitleChoices(ctx, v.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, c := range own {
+		out.Chosen = append(out.Chosen, choiceOf(c))
+	}
+	if ref.episode != nil {
+		series, err := s.State.SubtitleChoices(ctx, ref.title.ID)
+		if err != nil {
+			return out, err
+		}
+		for _, c := range series {
+			if !slices.ContainsFunc(own, func(o state.SubtitleChoice) bool { return o.Language == c.Language && o.Confirmed }) {
+				out.Chosen = slices.DeleteFunc(out.Chosen, func(x choiceView) bool { return x.Language == c.Language })
+				out.Chosen = append(out.Chosen, choiceOf(c))
+			}
+		}
+	}
+	if p, ok := wt.byVideo[v.ID]; ok {
+		out.Progress = progressOf(p)
+	}
+	if track, err := s.State.AudioChoice(ctx, p.ID, v.ID); err == nil {
+		out.AudioChoice = &track
+	} else if !errors.Is(err, state.ErrNotFound) {
+		return out, err
+	}
+	for _, status := range []string{state.RequestQueued, state.RequestRunning, state.RequestFailed} {
+		reqs, err := s.State.SubtitleRequests(ctx, status)
+		if err != nil {
+			return out, err
+		}
+		for _, rq := range reqs {
+			if rq.VideoID == v.ID {
+				out.Requests = append(out.Requests, requestView{ID: rq.ID, Language: rq.Language, Status: rq.Status, Message: rq.Message, At: rq.RequestedAt})
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) findVideo(w http.ResponseWriter, r *http.Request) (*library, videoRef, bool) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return nil, videoRef{}, false
+	}
+	ref, found := lib.videos[r.PathValue("videoId")]
+	if !found {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no video %q", r.PathValue("videoId")))
+		return nil, videoRef{}, false
+	}
+	return lib, ref, true
+}
+
+func (s *Server) getVideo(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	v, err := s.videoView(r.Context(), ref, profileOf(r), wt)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+type episodeView struct {
+	ID         string        `json:"id"`
+	VideoID    string        `json:"video_id"`
+	Season     int           `json:"season"`
+	Number     int           `json:"number"`
+	Title      string        `json:"title,omitempty"`
+	Overview   string        `json:"overview,omitempty"`
+	RuntimeMin int           `json:"runtime_min,omitempty"`
+	Still      imageView     `json:"still,omitempty"`
+	DurationMS int64         `json:"duration_ms"`
+	Subtitles  []string      `json:"subtitle_languages"`
+	Progress   *progressView `json:"progress,omitempty"`
+}
+
+func (s *Server) getSeason(w http.ResponseWriter, r *http.Request) {
+	lib, t, ok := s.findTitle(w, r)
+	if !ok {
+		return
+	}
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || t.Kind != catalog.KindSeries {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no season %q of %s", r.PathValue("n"), t.ID))
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out := []episodeView{}
+	for _, e := range t.Episodes {
+		if e.Season != n {
+			continue
+		}
+		ev := episodeView{ID: e.ID, VideoID: e.ID, Season: e.Season, Number: e.Number, Title: e.Title, Overview: e.Overview,
+			RuntimeMin: e.RuntimeMin, Still: picture(imgEpisode, e.ID, e.Still, "still"), Subtitles: []string{}}
+		if ref, ok := lib.videos[e.ID]; ok {
+			ev.DurationMS = ref.video.Duration.Milliseconds()
+			for _, sub := range ref.video.Subtitles {
+				if !slices.Contains(ev.Subtitles, sub.Language) {
+					ev.Subtitles = append(ev.Subtitles, sub.Language)
+				}
+			}
+		}
+		if p, ok := wt.byVideo[e.ID]; ok {
+			ev.Progress = progressOf(p)
+		}
+		out = append(out, ev)
+	}
+	if len(out) == 0 {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no season %d of %s", n, t.ID))
+		return
+	}
+	slices.SortFunc(out, func(a, b episodeView) int { return a.Number - b.Number })
+	writeJSON(w, http.StatusOK, out)
+}
+
+type creditedTitle struct {
+	titleSummary
+	Character string `json:"character,omitempty"`
+}
+
+type personPage struct {
+	ID     string                     `json:"id"`
+	Name   string                     `json:"name"`
+	Bio    string                     `json:"bio,omitempty"`
+	Photo  imageView                  `json:"photo,omitempty"`
+	Titles map[string][]creditedTitle `json:"titles"` // by role
+}
+
+func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	p, found := lib.people[id]
+	if !found {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no person %q", id))
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	role := r.URL.Query().Get("role")
+	out := personPage{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: picture(imgPerson, p.ID, p.Photo, "photo"), Titles: map[string][]creditedTitle{}}
+	for _, c := range lib.byPerson[id] {
+		if role != "" && c.credit.Role != role {
+			continue
+		}
+		list := out.Titles[c.credit.Role]
+		if slices.ContainsFunc(list, func(x creditedTitle) bool { return x.ID == c.title.ID }) {
+			continue
+		}
+		out.Titles[c.credit.Role] = append(list, creditedTitle{titleSummary: summary(c.title, wt), Character: c.credit.Character})
+	}
+	for _, list := range out.Titles {
+		slices.SortStableFunc(list, func(a, b creditedTitle) int { return cmp.Compare(b.Year, a.Year) })
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type companyPage struct {
+	companyView
+	Titles []titleSummary `json:"titles"`
+}
+
+func (s *Server) getCompany(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	c, found := lib.companies[id]
+	if !found {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no company %q", id))
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	titles := slices.Clone(lib.byCompany[id])
+	slices.SortStableFunc(titles, func(a, b *catalog.Title) int { return cmp.Compare(b.Year, a.Year) })
+	writeJSON(w, http.StatusOK, companyPage{companyView: companyOf(*c), Titles: summaries(titles, wt)})
+}
+
+type searchView struct {
+	Titles    []titleSummary `json:"titles"`
+	People    []personView   `json:"people"`
+	Companies []companyView  `json:"companies"`
+}
+
+func (s *Server) getSearch(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	out := searchView{Titles: []titleSummary{}, People: []personView{}, Companies: []companyView{}}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" || lib.store == nil {
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	// An IMDb id finds its title directly.
+	if ids.IsIMDbTitle(q) || ids.IsOK(q) {
+		if t, ok := lib.title(r.Context(), q); ok {
+			out.Titles = append(out.Titles, summary(t, nil))
+		}
+	}
+	hits, err := lib.store.Search(r.Context(), q, 40)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, h := range hits {
+		switch h.Kind {
+		case catalog.HitTitle:
+			if t, ok := lib.titles[h.ID]; ok && !slices.ContainsFunc(out.Titles, func(x titleSummary) bool { return x.ID == t.ID }) {
+				out.Titles = append(out.Titles, summary(t, nil))
+			}
+		case catalog.HitPerson:
+			if p, ok := lib.people[h.ID]; ok {
+				out.People = append(out.People, personView{ID: p.ID, Name: p.Name, Photo: picture(imgPerson, p.ID, p.Photo, "photo")})
+			}
+		case catalog.HitCompany:
+			if c, ok := lib.companies[h.ID]; ok {
+				out.Companies = append(out.Companies, companyOf(*c))
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type historyView struct {
+	Title    titleSummary `json:"title"`
+	VideoID  string       `json:"video_id"`
+	Episode  string       `json:"episode,omitempty"`
+	Progress progressView `json:"progress"`
+}
+
+func (s *Server) getHistory(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	wt, hist, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out := []historyView{}
+	for _, h := range hist {
+		ref, ok := lib.videos[h.VideoID]
+		if !ok {
+			continue
+		}
+		out = append(out, historyView{Title: summary(ref.title, wt), VideoID: h.VideoID, Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
+	}
+	writeJSON(w, http.StatusOK, out)
+}

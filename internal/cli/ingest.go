@@ -43,6 +43,10 @@ func newStepFlags(stdio *IO, name, usage string) stepFlags {
 	return f
 }
 
+// OpenEnv finds the root, loads and checks the config and makes the
+// ingest Env, as every command does. For commands from higher layers.
+func OpenEnv(stdio *IO, verbose bool) (*ingest.Env, error) { return openEnv(stdio, verbose) }
+
 // openEnv finds the root, loads the config and makes the ingest Env.
 func openEnv(stdio *IO, verbose bool) (*ingest.Env, error) {
 	root, cfg, err := loadRoot(stdio)

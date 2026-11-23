@@ -42,7 +42,15 @@ type command struct {
 	run func(ctx context.Context, io *IO, args []string) error
 }
 
-func commands() []command {
+// Command is a subcommand from a higher layer (serve, from the API),
+// passed in by main so the CLI never imports it.
+type Command struct {
+	Name    string
+	Summary string
+	Run     func(ctx context.Context, io *IO, args []string) error
+}
+
+func commands(extra []Command) []command {
 	cmds := []command{
 		{name: "version", summary: "print the openkino version", run: runVersion},
 		{name: "init", summary: "create the openkino layout and a default openkino.yaml", run: runInit},
@@ -50,20 +58,23 @@ func commands() []command {
 	}
 	cmds = append(cmds, ingestCommands()...)
 	cmds = append(cmds, moreCommands()...)
+	for _, c := range extra {
+		cmds = append(cmds, command{name: c.Name, summary: c.Summary, run: c.Run})
+	}
 	sort.Slice(cmds, func(i, j int) bool { return cmds[i].name < cmds[j].name })
 	return cmds
 }
 
 // Run executes the subcommand named by args[0] and returns the process exit code.
-func Run(ctx context.Context, stdio *IO, args []string) int {
+func Run(ctx context.Context, stdio *IO, args []string, extra ...Command) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		usage(stdio.Stderr)
+		usage(stdio.Stderr, extra)
 		if len(args) == 0 {
 			return ExitFailed
 		}
 		return ExitOK
 	}
-	for _, c := range commands() {
+	for _, c := range commands(extra) {
 		if c.name != args[0] {
 			continue
 		}
@@ -85,14 +96,14 @@ func Run(ctx context.Context, stdio *IO, args []string) int {
 		}
 	}
 	fmt.Fprintf(stdio.Stderr, "openkino: unknown command %q\n\n", args[0])
-	usage(stdio.Stderr)
+	usage(stdio.Stderr, extra)
 	return ExitFailed
 }
 
-func usage(w io.Writer) {
+func usage(w io.Writer, extra []Command) {
 	var b strings.Builder
 	b.WriteString("usage: openkino <command> [flags]\n\ncommands:\n")
-	for _, c := range commands() {
+	for _, c := range commands(extra) {
 		fmt.Fprintf(&b, "  %-9s %s\n", c.name, c.summary)
 	}
 	fmt.Fprint(w, b.String())
@@ -127,6 +138,14 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 		args = rest[1:]
 	}
 }
+
+// NewFlags is the flag set every command starts from (it has --json);
+// Parse parses it with flags allowed anywhere. For commands from higher
+// layers.
+func NewFlags(stdio *IO, name string) (*flag.FlagSet, *bool) { return newFlags(stdio, name) }
+
+// Parse parses fs allowing flags anywhere and returns the positional args.
+func Parse(fs *flag.FlagSet, args []string) ([]string, error) { return parse(fs, args) }
 
 // writeJSON writes v as indented JSON followed by a newline.
 func writeJSON(w io.Writer, v any) error {

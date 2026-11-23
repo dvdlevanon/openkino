@@ -1,0 +1,121 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+)
+
+// Files never change in place (a replaced title gets new files), so they
+// can be cached; ServeContent still answers If-Modified-Since and ranges.
+const fileCache = "private, max-age=3600"
+
+// serveFile serves a file inside the root with ranges, a validator and
+// the given Cache-Control.
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, rel, contentType, cache string) {
+	f, err := os.Open(filepath.Join(s.L.Root, filepath.FromSlash(rel)))
+	if errors.Is(err, fs.ErrNotExist) {
+		writeError(w, http.StatusNotFound, fmt.Errorf("%s is missing", rel))
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		writeError(w, http.StatusNotFound, fmt.Errorf("%s is not a file", rel))
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", cache)
+	w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, fi.Size(), fi.ModTime().UnixNano()))
+	http.ServeContent(w, r, path.Base(rel), fi.ModTime(), f)
+}
+
+// getVideoFile is the MP4, with range requests for seeking.
+func (s *Server) getVideoFile(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	s.serveFile(w, r, ref.video.File, "video/mp4", fileCache)
+}
+
+// getSubtitleFile is one of a video's WebVTT candidates.
+func (s *Server) getSubtitleFile(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	name := r.PathValue("file")
+	i := slices.IndexFunc(ref.video.Subtitles, func(c catalog.Subtitle) bool { return path.Base(c.File) == name })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, fmt.Errorf("%s has no subtitle %q", ref.video.ID, name))
+		return
+	}
+	// Export changes a subtitle in place: revalidate every time.
+	s.serveFile(w, r, path.Join(path.Dir(ref.video.File), ref.video.Subtitles[i].File), "text/vtt; charset=utf-8", "no-cache")
+}
+
+// reImage is a picture's name: an original (poster.jpg) or a resized copy
+// (poster-400.jpg). Nothing else, so no path can leave its folder.
+var reImage = regexp.MustCompile(`^(poster|backdrop|still|photo|logo)(-[0-9]{2,4})?\.(jpg|png)$`)
+
+// getImage serves /img/{kind}/{id}/{name}.
+func (s *Server) getImage(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	kind, id, name := r.PathValue("kind"), r.PathValue("id"), r.PathValue("name")
+	m := reImage.FindStringSubmatch(name)
+	if m == nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no picture %q", name))
+		return
+	}
+	var folder string
+	switch kind {
+	case imgTitle:
+		if t, ok := lib.titles[id]; ok {
+			folder = t.Folder
+		}
+	case imgEpisode:
+		if ref, ok := lib.videos[id]; ok && ref.episode != nil {
+			folder = ref.episode.Folder
+		}
+	case imgPerson:
+		if p, ok := lib.people[id]; ok {
+			folder = s.L.Rel(filepath.Join(s.L.People(), p.ID))
+		}
+	case imgCompany:
+		if c, ok := lib.companies[id]; ok {
+			folder = s.L.Rel(filepath.Join(s.L.Companies(), c.ID))
+		}
+	}
+	if folder == "" {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no %s %q", kind, id))
+		return
+	}
+	rel := path.Join(filepath.ToSlash(folder), name)
+	if m[2] != "" {
+		if _, err := strconv.Atoi(m[2][1:]); err == nil {
+			rel = path.Join(filepath.ToSlash(folder), "img", name)
+		}
+	}
+	ct := "image/jpeg"
+	if m[3] == "png" {
+		ct = "image/png"
+	}
+	s.serveFile(w, r, rel, ct, fileCache)
+}

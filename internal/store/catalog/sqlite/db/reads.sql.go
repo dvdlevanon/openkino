@@ -42,7 +42,9 @@ const getTitle = `-- name: GetTitle :one
 SELECT id, kind, slug, title, original_title, year, runtime_min, overview, folder, added_at, poster, backdrop, tmdb_id FROM titles WHERE id = ?1
 `
 
-// Reads, used by the server and the CLI. Browse and home queries arrive with the API.
+// Reads, used by the server and the CLI. The server loads the whole catalog
+// into memory (ListTitleIDs + GetTitle, ListPeople, ListCompanies) and
+// browses there.
 func (q *Queries) GetTitle(ctx context.Context, id string) (Title, error) {
 	row := q.db.QueryRowContext(ctx, getTitle, id)
 	var i Title
@@ -84,6 +86,33 @@ func (q *Queries) ListAudioTracks(ctx context.Context, videoID string) ([]AudioT
 			&i.Label,
 			&i.Channels,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCompanies = `-- name: ListCompanies :many
+SELECT id, name, logo FROM companies ORDER BY id
+`
+
+func (q *Queries) ListCompanies(ctx context.Context) ([]Company, error) {
+	rows, err := q.db.QueryContext(ctx, listCompanies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Company
+	for rows.Next() {
+		var i Company
+		if err := rows.Scan(&i.ID, &i.Name, &i.Logo); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -165,6 +194,39 @@ func (q *Queries) ListEpisodes(ctx context.Context, seriesID string) ([]Episode,
 			&i.Folder,
 			&i.Still,
 			&i.ImdbID,
+			&i.TmdbID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeople = `-- name: ListPeople :many
+SELECT id, name, bio, photo, tmdb_id FROM people ORDER BY id
+`
+
+func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
+	rows, err := q.db.QueryContext(ctx, listPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Person
+	for rows.Next() {
+		var i Person
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Bio,
+			&i.Photo,
 			&i.TmdbID,
 		); err != nil {
 			return nil, err
@@ -264,6 +326,33 @@ func (q *Queries) ListTitleGenres(ctx context.Context, titleID string) ([]Genre,
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTitleIDs = `-- name: ListTitleIDs :many
+SELECT id FROM titles ORDER BY id
+`
+
+func (q *Queries) ListTitleIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listTitleIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

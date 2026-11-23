@@ -130,7 +130,8 @@ func (e *Env) Providers(ctx context.Context, capability string) (*provider.Set, 
 			return provider.Deps{Settings: e.Cfg.ProviderSettingsFor(name), HTTP: e.HTTP, Usage: usage, Logger: e.Log}
 		}, e.Log)
 	if err != nil {
-		return nil, fmt.Errorf("%s providers: %w", capability, err)
+		// Not set up (no key, no account): the same as none configured.
+		return nil, fmt.Errorf("%s providers: %w: %w", capability, err, provider.ErrNoProviders)
 	}
 	e.providers[capability] = set
 	return set, nil

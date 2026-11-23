@@ -1,4 +1,6 @@
--- Reads, used by the server and the CLI. Browse and home queries arrive with the API.
+-- Reads, used by the server and the CLI. The server loads the whole catalog
+-- into memory (ListTitleIDs + GetTitle, ListPeople, ListCompanies) and
+-- browses there.
 
 -- name: GetTitle :one
 SELECT * FROM titles WHERE id = sqlc.arg(id);
@@ -52,3 +54,12 @@ JOIN search_docs d ON d.id = search.rowid
 WHERE search.body MATCH sqlc.arg(query)
 ORDER BY bm25(search), d.name
 LIMIT sqlc.arg(max_results);
+
+-- name: ListTitleIDs :many
+SELECT id FROM titles ORDER BY id;
+
+-- name: ListPeople :many
+SELECT * FROM people ORDER BY id;
+
+-- name: ListCompanies :many
+SELECT * FROM companies ORDER BY id;
