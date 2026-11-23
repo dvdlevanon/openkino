@@ -18,6 +18,18 @@ func Name(code string) string {
 	return names[code]
 }
 
+// FromName maps an English language name ("Hebrew", "french") to its ISO
+// 639-1 code. Case is ignored.
+func FromName(name string) (string, bool) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	for code, n := range names {
+		if strings.ToLower(n) == name {
+			return code, true
+		}
+	}
+	return "", false
+}
+
 // FromAlpha3 maps an ISO 639-2 code ("heb", "fre" or "fra") to ISO 639-1.
 // Case is ignored.
 func FromAlpha3(code string) (string, bool) {

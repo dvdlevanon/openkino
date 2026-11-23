@@ -1,0 +1,21 @@
+{
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/download",
+    "json": {
+      "file_id": 201
+    }
+  },
+  "response": {
+    "body": {
+      "link": "{{BASE_URL}}/files/201.srt",
+      "file_name": "Breaking.Bad.S01E04.heb.srt",
+      "requests": 3,
+      "remaining": 17,
+      "message": "Your quota will be renewed in 23 hours",
+      "reset_time": "23 hours",
+      "reset_time_utc": "2026-11-24T00:00:00.000Z"
+    }
+  }
+}

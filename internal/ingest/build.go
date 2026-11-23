@@ -1,0 +1,269 @@
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+)
+
+// BuildReport is what build put in the catalog.
+type BuildReport struct {
+	Movies    int      `json:"movies"`
+	Series    int      `json:"series"`
+	Episodes  int      `json:"episodes"`
+	People    int      `json:"people"`
+	Companies int      `json:"companies"`
+	Problems  []string `json:"problems,omitempty"` // items left out, and why
+}
+
+// Build rebuilds catalog.db from library/, people/ and companies/. It
+// writes a new file next to the live one, seals it (no WAL left) and
+// renames it into place, so a reader sees either the old catalog or the
+// new one. A meta.json that does not load is left out and reported.
+func (e *Env) Build(ctx context.Context) (BuildReport, error) {
+	var rep BuildReport
+	live := e.L.CatalogDB()
+	tmp := live + ".new"
+	for _, p := range []string{tmp, tmp + "-wal", tmp + "-shm"} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return rep, err
+		}
+	}
+	st, err := catalogsqlite.Open(ctx, tmp, catalogsqlite.Options{})
+	if err != nil {
+		return rep, err
+	}
+	b := &builder{e: e, st: st, ctx: ctx, rep: &rep, people: map[string]bool{}, companies: map[string]bool{}}
+	err = b.all()
+	if err == nil {
+		err = st.Seal(ctx)
+	}
+	if cerr := st.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return rep, err
+	}
+	for _, p := range []string{live + "-wal", live + "-shm"} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return rep, err
+		}
+	}
+	return rep, os.Rename(tmp, live)
+}
+
+type builder struct {
+	e         *Env
+	st        *catalogsqlite.Store
+	ctx       context.Context
+	rep       *BuildReport
+	people    map[string]bool
+	companies map[string]bool
+}
+
+func (b *builder) problem(path string, err error) {
+	b.rep.Problems = append(b.rep.Problems, fmt.Sprintf("%s: %v", b.e.rel(path), err))
+}
+
+func subdirs(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, ent := range entries {
+		if ent.IsDir() && ent.Name()[0] != '.' {
+			out = append(out, filepath.Join(dir, ent.Name()))
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func (b *builder) all() error {
+	langs := b.e.Cfg.MetadataLangs
+	dirs, err := subdirs(b.e.L.People())
+	if err != nil {
+		return err
+	}
+	for _, d := range dirs {
+		p, err := meta.LoadAs[*meta.Person](filepath.Join(d, meta.FileName))
+		if err != nil {
+			b.problem(d, err)
+			continue
+		}
+		if err := b.st.PutPerson(b.ctx, catalog.Person{ID: p.ID, Name: p.Name, Bio: meta.PickString(p.Bio, langs), Photo: p.Photo, TMDBID: p.IDs.TMDB}); err != nil {
+			return err
+		}
+		b.people[p.ID] = true
+		b.rep.People++
+	}
+	if dirs, err = subdirs(b.e.L.Companies()); err != nil {
+		return err
+	}
+	for _, d := range dirs {
+		c, err := meta.LoadAs[*meta.Company](filepath.Join(d, meta.FileName))
+		if err != nil {
+			b.problem(d, err)
+			continue
+		}
+		if err := b.st.PutCompany(b.ctx, catalog.Company{ID: c.ID, Name: c.Name, Logo: c.Logo}); err != nil {
+			return err
+		}
+		b.companies[c.ID] = true
+		b.rep.Companies++
+	}
+
+	if dirs, err = subdirs(b.e.L.Movies()); err != nil {
+		return err
+	}
+	for _, d := range dirs {
+		m, err := meta.LoadAs[*meta.Movie](filepath.Join(d, meta.FileName))
+		if err == nil {
+			err = meta.Complete(m)
+		}
+		if err != nil {
+			b.problem(d, err)
+			continue
+		}
+		t, err := b.title(d, &m.TitleInfo, meta.KindMovie)
+		if err != nil {
+			return err
+		}
+		t.Videos = []catalog.Video{b.video(d, m.ID, "", m.Video)}
+		if err := b.put(t, m.TitleInfo); err != nil {
+			return err
+		}
+		b.rep.Movies++
+	}
+
+	if dirs, err = subdirs(b.e.L.Series()); err != nil {
+		return err
+	}
+	for _, d := range dirs {
+		s, err := meta.LoadAs[*meta.Series](filepath.Join(d, meta.FileName))
+		if err == nil {
+			err = meta.Complete(s)
+		}
+		if err != nil {
+			b.problem(d, err)
+			continue
+		}
+		t, err := b.title(d, &s.TitleInfo, meta.KindSeries)
+		if err != nil {
+			return err
+		}
+		eps, _ := filepath.Glob(filepath.Join(d, "s*", "e*", meta.FileName))
+		sort.Strings(eps)
+		for _, p := range eps {
+			ep, err := meta.LoadAs[*meta.Episode](p)
+			if err == nil {
+				err = meta.Complete(ep)
+			}
+			if err == nil && ep.SeriesID != s.ID {
+				err = fmt.Errorf("belongs to series %s, not %s", ep.SeriesID, s.ID)
+			}
+			if err != nil {
+				b.problem(filepath.Dir(p), err)
+				continue
+			}
+			text := meta.PickText(ep.Text, b.e.Cfg.MetadataLangs)
+			t.Episodes = append(t.Episodes, catalog.Episode{
+				ID: ep.ID, Season: ep.Season, Number: ep.Number, Title: text.Title, Overview: text.Overview,
+				RuntimeMin: ep.RuntimeMin, Folder: b.e.rel(filepath.Dir(p)), Still: ep.Still, IMDbID: ep.IDs.IMDb, TMDBID: ep.IDs.TMDB,
+			})
+			t.Videos = append(t.Videos, b.video(filepath.Dir(p), ep.ID, ep.ID, ep.Video))
+			b.rep.Episodes++
+		}
+		if err := b.put(t, s.TitleInfo); err != nil {
+			return err
+		}
+		b.rep.Series++
+	}
+	return nil
+}
+
+// title maps a meta.json title to the catalog, adding minimal people and
+// companies the title names but whose folders are missing.
+func (b *builder) title(dir string, ti *meta.TitleInfo, kind string) (catalog.Title, error) {
+	langs := b.e.Cfg.MetadataLangs
+	text := meta.PickText(ti.Text, langs)
+	t := catalog.Title{
+		ID: ti.ID, Kind: kind, Slug: ti.Slug, Title: text.Title, OriginalTitle: ti.OriginalTitle,
+		Year: ti.Year, RuntimeMin: ti.RuntimeMin, Overview: text.Overview, Folder: b.e.rel(dir),
+		AddedAt: ti.AddedAt, Poster: ti.Poster, Backdrop: ti.Backdrop, TMDBID: ti.IDs.TMDB,
+	}
+	for _, x := range ti.Text {
+		if x.Title != "" && x.Title != t.Title {
+			t.AltTitles = append(t.AltTitles, x.Title)
+		}
+	}
+	sort.Strings(t.AltTitles)
+	for _, g := range ti.Genres {
+		t.Genres = append(t.Genres, catalog.Genre{ID: g.ID, Name: g.Name})
+	}
+	for _, c := range ti.Companies {
+		if !b.companies[c.ID] {
+			if err := b.st.PutCompany(b.ctx, catalog.Company{ID: c.ID, Name: c.Name}); err != nil {
+				return t, err
+			}
+			b.companies[c.ID] = true
+		}
+		t.Companies = append(t.Companies, catalog.Company{ID: c.ID})
+	}
+	for _, c := range ti.Credits {
+		if !b.people[c.Person] {
+			if err := b.st.PutPerson(b.ctx, catalog.Person{ID: c.Person, Name: c.Name}); err != nil {
+				return t, err
+			}
+			b.people[c.Person] = true
+		}
+		t.Credits = append(t.Credits, catalog.Credit{PersonID: c.Person, Role: c.Role, Character: c.Character, BillingOrder: c.Order})
+	}
+	return t, nil
+}
+
+func (b *builder) put(t catalog.Title, ti meta.TitleInfo) error {
+	if err := b.st.PutTitle(b.ctx, t); err != nil {
+		return fmt.Errorf("%s: %w", t.Folder, err)
+	}
+	if ids.IsOK(ti.ID) && ids.IsIMDbTitle(ti.IDs.IMDb) {
+		return b.st.PutIDMapping(b.ctx, ti.ID, ti.IDs.IMDb)
+	}
+	return nil
+}
+
+// video maps a meta.json video; subtitles listed but missing on disk are
+// left out.
+func (b *builder) video(dir, id, episodeID string, v *meta.Video) catalog.Video {
+	p := v.Probe
+	out := catalog.Video{
+		ID: id, EpisodeID: episodeID, File: b.e.rel(filepath.Join(dir, v.File)),
+		Duration: time.Duration(p.DurationMS) * time.Millisecond, Width: p.Video.Width, Height: p.Video.Height,
+		HDR: p.Video.HDR, SizeBytes: p.SizeBytes,
+	}
+	for _, a := range p.Audio {
+		out.AudioTracks = append(out.AudioTracks, catalog.AudioTrack{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels})
+	}
+	for _, s := range v.Subtitles {
+		if _, err := os.Stat(filepath.Join(dir, s.File)); err != nil {
+			b.problem(filepath.Join(dir, s.File), errors.New("listed in meta.json but missing"))
+			continue
+		}
+		out.Subtitles = append(out.Subtitles, catalog.Subtitle{File: s.File, Language: s.Language, Source: s.Source, SourceID: s.SourceID, Score: s.Score})
+	}
+	return out
+}

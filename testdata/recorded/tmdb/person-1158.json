@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/person/1158",
+    "query": {
+      "append_to_response": "translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 1158,
+      "imdb_id": "nm0000199",
+      "name": "Al Pacino",
+      "also_known_as": [],
+      "biography": "Alfredo James Pacino is an American actor.",
+      "profile_path": null,
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

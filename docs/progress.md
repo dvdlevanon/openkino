@@ -28,8 +28,55 @@
 | 20 | Brain: `Suggester` | done | `internal/brain/suggest` (see below). A fixture library and history give the expected rows, labels and per-item reasons; rows rotate across visits; Guest gets only recently added and a surprise |
 | 21 | Sync map: apply and export (hold vs slide) | done | `internal/syncmap` (see below). Exact cue times tested before, inside and after slides and holds, across a backward jump, at 0, and through export |
 | 22 | Job state: `job.json`, step markers | done | `internal/job` (see below). A worker process is killed with SIGKILL inside the encode step; the job then resumes at encode, with probe still done and the lock free |
+| 23 | CLI: subcommands over the primitives | done | `internal/ingest` (the steps) and `internal/cli` (thin commands); see below. e2e: each command alone, a movie and an episode through every step, unclear matches asked and not asked, a broken source to `failed/`, duplicates kept or replaced, quota → queued requests, `subs export`, `check`, and a full rerun that changes nothing |
 
 **Phase 0 and Phase 1 complete, reviewed 2026-11-23.** Phase 2 (CLI, tasks 23-24) in progress.
+
+### Task 23: subcommands
+
+- **`internal/ingest`** holds the work, one function per step, so the server can reuse the subtitle
+  steps for "find more". `internal/cli` only parses flags, prints and sets the exit code.
+- Every step command (`identify`, `probe`, `encode`, `meta`, `people`, `images`, `subs
+  fetch|convert|pick`, `place`) works on the jobs named on the command line, or on every job ready
+  for it. Each job is locked while it runs; a step already done is skipped (`--force` reruns it),
+  and a step whose earlier steps are not done says so. `--json`, `--verbose`; flags may come
+  anywhere. Exit 0 done, 1 failed, 2 waiting for a person.
+- What happens to a job when a step fails: a source that can never be used (`probe`: Dolby Vision 5,
+  cut short) moves the job to `failed/<id>/` with `reason.txt`, and scan does not bring it back; a
+  question with nobody to ask leaves it `needs-human` in `work/`; anything else (network, disk
+  space) is recorded and retried on the next run.
+- **scan**: videos in `raw/` (samples under 500 MB skipped), each grouped with its loose subtitles
+  and `.nfo` (with one video in a folder, all of them and a `Subs/` folder; with several, those
+  named after the video). Job id from the release name and file hash.
+- **identify**: hints, then search + Matcher. Unclear: asks on the terminal (a candidate, an IMDb
+  id, "not on IMDb" → ok- id, or skip); stdin not a terminal → waits for a person.
+  `OPENKINO_INTERACTIVE=1` forces asking (scripts, tests). Already in the library (or another job):
+  shows both side by side (size, resolution, codec, HDR, audio, subtitles) and asks keep / replace
+  / skip; keep sends the new source to the trash.
+- **encode**: as probe says; also extracts embedded text subtitles, detecting the language of
+  untagged ones there and then, so `subs fetch` knows the release covers it.
+- **meta**: title (or series + episode) in the metadata languages, up to 15 billed actors plus
+  directors, writers, producers, each resolved to an IMDb id (or an ok- id from the TMDB id); people
+  already in `people/` need no lookup. Pictures downloaded (non-JPEG converted to JPEG).
+- **people** / **images**: shared `people/` and `companies/` (PNG logos kept), resized copies.
+- **subs fetch**: loose files (language from the name: `.he.`, `.heb.`, `.Hebrew.`), then
+  OpenSubtitles only for configured languages the release does not cover: one download when the
+  hash matches, else two. Quota used up or provider down: the missing languages are queued in
+  `state.db` (`subtitle_requests`) and the job goes on. **subs convert** / **subs pick**: as in the
+  spec; the best per language is suggested in `state.db`.
+- **place**: verifies the video against the spec and `meta.json` as complete, assembles the folder
+  in `work/<id>/place/`, moves it into `library/` in one step, then sends the source and loose files
+  to the trash, and the finished job folder too. Episodes create or refresh the series folder.
+  Crash-safe: rerunning picks up a half-assembled folder or sees it is already placed.
+- **build**: catalog into `catalog.db.new`, sealed (WAL checkpointed, journal mode DELETE), renamed
+  over the live one. Broken items are left out and listed. Other-language titles go into search.
+- **check**: missing/invalid/incomplete `meta.json`, missing files, non-spec videos (`--deep`
+  re-probes), missing subtitle languages (or "queued"), unused people/companies, waiting and failed
+  jobs. Exit 1 when it finds anything.
+- **subs export** `<video id or folder>`: bakes each sync map into its `.vtt`, then clears it.
+- `serve` comes with the API (phase 3). Fixtures added for the people, companies, images and
+  episode subtitles the pipelines need; a catch-all empty OpenSubtitles search for the clips'
+  hashes.
 
 ### Task 22: Job state
 
@@ -411,6 +458,3 @@ None open.
 - `init` does not install `ingest.sh` yet: task 24.
 - The login response's `base_url` (VIP accounts get `vip-api.opensubtitles.com`) is ignored; all
   requests go to the configured `base_url`.
-- A fresh `openkino.yaml` has no TMDB key and no OpenSubtitles accounts, so creating those providers
-  fails with a clear message. Commands (task 23) should create only the capabilities they need, so
-  e.g. `meta` works before any subtitle account is set up.

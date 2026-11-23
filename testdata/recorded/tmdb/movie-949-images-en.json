@@ -1,0 +1,34 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/949/images",
+    "query": {
+      "include_image_language": "en,null"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 949,
+      "posters": [
+        {
+          "file_path": "/heat-poster.jpg",
+          "iso_639_1": "en",
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.6
+        }
+      ],
+      "backdrops": [
+        {
+          "file_path": "/heat-backdrop.jpg",
+          "iso_639_1": null,
+          "width": 1920,
+          "height": 1080,
+          "vote_average": 5.3
+        }
+      ],
+      "logos": []
+    }
+  }
+}

@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -100,5 +102,30 @@ func TestConfigCommand(t *testing.T) {
 	code, _, stderr = runIn(t, t.TempDir(), "config")
 	if code != ExitFailed || !strings.Contains(stderr, "openkino init") {
 		t.Errorf("no root: code %d, stderr %s", code, stderr)
+	}
+}
+
+func TestParseFlagsAnywhere(t *testing.T) {
+	tests := []struct {
+		args []string
+		pos  []string
+		json bool
+	}{
+		{[]string{"a", "--json", "b"}, []string{"a", "b"}, true},
+		{[]string{"--json", "a"}, []string{"a"}, true},
+		{[]string{"a"}, []string{"a"}, false},
+		{[]string{"a", "--", "--json"}, []string{"a", "--json"}, false},
+		{nil, nil, false},
+	}
+	for _, tt := range tests {
+		fs, asJSON := newFlags(&IO{Stderr: io.Discard}, "x")
+		pos, err := parse(fs, tt.args)
+		if err != nil || !slices.Equal(pos, tt.pos) || *asJSON != tt.json {
+			t.Errorf("parse(%q) = %q, json %v, %v", tt.args, pos, *asJSON, err)
+		}
+	}
+	fs, _ := newFlags(&IO{Stderr: io.Discard}, "x")
+	if _, err := parse(fs, []string{"a", "--nope"}); err == nil {
+		t.Error("unknown flag accepted")
 	}
 }

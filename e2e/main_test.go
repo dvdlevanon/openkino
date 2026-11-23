@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -70,11 +71,23 @@ type result struct {
 // It fails the test only if the process could not be run at all.
 func openkino(t *testing.T, dir string, args ...string) result {
 	t.Helper()
+	return openkinoWith(t, dir, "", false, args...)
+}
+
+// openkinoWith runs the binary with stdin; interactive makes it ask its
+// questions there (OPENKINO_INTERACTIVE=1). Without it, it never asks.
+func openkinoWith(t *testing.T, dir, stdin string, interactive bool, args ...string) result {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), offlineEnv...)
+	cmd.Env = append(cmd.Env, "OPENKINO_INTERACTIVE=0")
+	if interactive {
+		cmd.Env = append(cmd.Env, "OPENKINO_INTERACTIVE=1")
+	}
+	cmd.Stdin = strings.NewReader(stdin)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()

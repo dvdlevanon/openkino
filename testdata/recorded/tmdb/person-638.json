@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/person/638",
+    "query": {
+      "append_to_response": "translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 638,
+      "imdb_id": "nm0000520",
+      "name": "Michael Mann",
+      "also_known_as": [],
+      "biography": "Michael Kenneth Mann is an American director, screenwriter and producer.",
+      "profile_path": null,
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

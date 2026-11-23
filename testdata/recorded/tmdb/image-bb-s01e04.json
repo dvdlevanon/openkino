@@ -1,0 +1,11 @@
+{
+  "note": "Image host; TMDB serves images without an API key.",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/t/p/original/bb-s01e04.jpg"
+  },
+  "response": {
+    "body_file": "files/bb-s01e04.jpg"
+  }
+}

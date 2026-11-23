@@ -90,6 +90,8 @@ type Source struct {
 	SizeBytes   int64    `json:"size_bytes"`
 	OSHash      string   `json:"oshash"`
 	ReleaseName string   `json:"release_name"`
+	// Siblings is how many videos shared its folder when it was scanned.
+	Siblings int `json:"siblings,omitempty"`
 }
 
 // Match is what the job was identified as.
@@ -104,6 +106,9 @@ type Match struct {
 	Confidence float64  `json:"confidence"`
 	Reason     string   `json:"reason"`
 	By         string   `json:"by"` // "hint", "auto" or "human"
+	// Replace means the title is already in the library and this job
+	// replaces it (a person said so); place trashes the old one first.
+	Replace bool `json:"replace,omitempty"`
 }
 
 // StepState is one step's markers.

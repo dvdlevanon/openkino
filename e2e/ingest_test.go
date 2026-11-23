@@ -1,0 +1,530 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+	"github.com/dvdlevanon/openkino/internal/store/state"
+	statesqlite "github.com/dvdlevanon/openkino/internal/store/state/sqlite"
+	"github.com/dvdlevanon/openkino/internal/testkit"
+)
+
+const heatRelease = "Heat.1995.1080p.BluRay.x264-AMIABLE"
+
+// stepResult is one line of a step command's --json output.
+type stepResult struct {
+	Item, Step, Status, Message string
+}
+
+type stepOutput struct {
+	Command string
+	Results []stepResult
+	Counts  map[string]int
+}
+
+// step runs a command with --json and returns its results; want is the
+// exit code it must have.
+func (e *env) step(want int, args ...string) stepOutput {
+	e.t.Helper()
+	r := e.Run(append(args, "--json")...)
+	if r.Code != want {
+		e.t.Fatalf("openkino %s: exit %d, want %d\nstdout: %s\nstderr: %s", strings.Join(args, " "), r.Code, want, r.Stdout, r.Stderr)
+	}
+	var out stepOutput
+	if err := json.Unmarshal([]byte(r.Stdout), &out); err != nil {
+		e.t.Fatalf("openkino %s: bad JSON: %v\n%s", strings.Join(args, " "), err, r.Stdout)
+	}
+	return out
+}
+
+// only checks that a step did exactly one thing, with that status.
+func only(t *testing.T, out stepOutput, status string) stepResult {
+	t.Helper()
+	if len(out.Results) != 1 || out.Results[0].Status != status {
+		t.Fatalf("%s: want one %s result, got %+v", out.Command, status, out.Results)
+	}
+	return out.Results[0]
+}
+
+// addHeat puts the Heat clip in raw/ with an English loose subtitle.
+func (e *env) addHeat() {
+	e.AddRaw(testkit.Media(e.t, testkit.H264AAC), "Heat (1995)/"+heatRelease+".mkv")
+	e.AddRaw(testkit.Testdata(e.t, "subs", "en.utf8-bom-crlf.srt"), "Heat (1995)/"+heatRelease+".en.srt")
+	e.AddRaw(testkit.Media(e.t, testkit.H264AAC), "Heat (1995)/Sample/heat-sample.mkv")
+}
+
+func TestScan(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	out := e.step(0, "scan")
+	r := only(t, out, "done")
+	if !strings.HasPrefix(r.Item, "heat-1995-1080p-bluray-x264-amiable-") || !strings.Contains(r.Message, "+1 loose file") {
+		t.Errorf("scan: %+v", r)
+	}
+	// Again: nothing new.
+	out = e.step(0, "scan")
+	if r := only(t, out, "skipped"); !strings.Contains(r.Message, "exists") {
+		t.Errorf("rescan: %+v", r)
+	}
+	jobs, _ := os.ReadDir(e.Path("work"))
+	if len(jobs) != 1 {
+		t.Errorf("work/: %v", jobs)
+	}
+}
+
+// TestMoviePipeline runs every step on one movie, then reruns them all:
+// the second time nothing changes.
+func TestMoviePipeline(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	steps := [][]string{
+		{"scan"}, {"identify"}, {"probe"}, {"encode"}, {"meta"}, {"people"}, {"images"},
+		{"subs", "fetch"}, {"subs", "convert"}, {"subs", "pick"}, {"place"},
+	}
+	for _, s := range steps {
+		r := only(t, e.step(0, s...), "done")
+		t.Logf("%-13s %s", strings.Join(s, " "), r.Message)
+		if s[0] == "identify" && !strings.Contains(r.Message, "Heat (1995) tt0113277") {
+			t.Errorf("identify: %s", r.Message)
+		}
+	}
+
+	dir := e.Path("library", "movies", "heat-1995-tt0113277")
+	m, err := meta.LoadAs[*meta.Movie](filepath.Join(dir, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := meta.Complete(m); err != nil {
+		t.Error(err)
+	}
+	if m.Video.Probe.Video.Codec != "av1" || m.Video.Probe.Container != "mp4" || m.Video.Source.OSHash == "" ||
+		m.Video.Source.ReleaseName != heatRelease || len(m.Credits) != 5 || m.Poster != "poster.jpg" {
+		t.Errorf("meta.json: %+v %+v", m.TitleInfo, m.Video)
+	}
+	for _, f := range []string{"video.mp4", "poster.jpg", "backdrop.jpg", "img/poster-200.jpg", "img/backdrop-1280.jpg"} {
+		if !e.Exists("library", "movies", "heat-1995-tt0113277", f) {
+			t.Errorf("missing %s", f)
+		}
+	}
+	// Subtitles: the loose file covers English, so only Hebrew is
+	// downloaded (it is windows-1255 and gets converted).
+	var langs []string
+	for _, s := range m.Video.Subtitles {
+		langs = append(langs, s.Language+":"+s.Source)
+		if !e.Exists("library", "movies", "heat-1995-tt0113277", s.File) {
+			t.Errorf("missing %s", s.File)
+		}
+	}
+	slices.Sort(langs)
+	if !slices.Equal(langs, []string{"en:loose", "he:opensubtitles"}) {
+		t.Errorf("subtitles %v", langs)
+	}
+	he, _ := os.ReadFile(filepath.Join(dir, "subs", "he.opensubtitles-102.vtt"))
+	if !strings.Contains(string(he), "אל תיקשר") {
+		t.Errorf("Hebrew subtitle:\n%s", he)
+	}
+	// People and companies.
+	for _, p := range []string{"nm0000199", "nm0000134", "nm0000520"} {
+		if !e.Exists("people", p, "meta.json") {
+			t.Errorf("missing people/%s", p)
+		}
+	}
+	if !e.Exists("people", "nm0000134", "photo.jpg") || !e.Exists("people", "nm0000134", "img", "photo-200.jpg") ||
+		!e.Exists("companies", "tmdb-508", "logo.png") || !e.Exists("companies", "tmdb-508", "img", "logo-200.png") ||
+		!e.Exists("companies", "tmdb-174", "meta.json") {
+		t.Error("people or company files missing")
+	}
+	// raw/ is empty of the source; work/ holds no job; both went to the trash.
+	if e.Exists("raw", "Heat (1995)", heatRelease+".mkv") || e.Exists("raw", "Heat (1995)", heatRelease+".en.srt") {
+		t.Error("source still in raw/")
+	}
+	if jobs, _ := os.ReadDir(e.Path("work")); len(jobs) != 0 {
+		t.Errorf("work/: %v", jobs)
+	}
+	if !e.Exists("raw", "Heat (1995)", "Sample", "heat-sample.mkv") {
+		t.Error("the sample was touched")
+	}
+
+	// state.db has the suggested subtitles.
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices, err := st.SubtitleChoices(ctx, "tt0113277")
+	st.Close()
+	if err != nil || len(choices) != 2 {
+		t.Fatalf("choices %+v, %v", choices, err)
+	}
+	for _, c := range choices {
+		if c.Confirmed || c.Scope != state.ScopeVideo {
+			t.Errorf("choice %+v", c)
+		}
+	}
+
+	// build and check.
+	r := e.Run("build")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "1 movies, 0 series (0 episodes), 3 people, 2 companies") {
+		t.Fatalf("build: %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	cat, err := catalogsqlite.Open(ctx, e.Path("db", "catalog.db"), catalogsqlite.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	title, err := cat.Title(ctx, "tt0113277")
+	hits, _ := cat.Search(ctx, "de nir", 5)
+	cat.Close()
+	if err != nil || title.Title != "Heat" || len(title.Videos) != 1 || len(title.Videos[0].Subtitles) != 2 ||
+		title.Folder != "library/movies/heat-1995-tt0113277" || len(title.Credits) != 5 {
+		t.Errorf("catalog title %+v, %v", title, err)
+	}
+	if len(hits) != 1 || hits[0].Kind != catalog.HitPerson {
+		t.Errorf("search: %+v", hits)
+	}
+	if r := e.Run("check"); r.Code != 0 {
+		t.Errorf("check: %d\n%s", r.Code, r.Stdout)
+	}
+
+	// Everything again: nothing to do, nothing changes.
+	before := snapshot(t, e.Root)
+	for _, s := range steps {
+		out := e.step(0, s...)
+		for _, res := range out.Results {
+			if res.Status == "done" {
+				t.Errorf("%s did something on the rerun: %+v", strings.Join(s, " "), res)
+			}
+		}
+	}
+	if after := snapshot(t, e.Root); !slices.Equal(before, after) {
+		t.Errorf("the rerun changed files:\n%s", diffLists(before, after))
+	}
+}
+
+// snapshot lists every file under the library, people and companies with
+// its size and time, to see whether anything changed.
+func snapshot(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	for _, top := range []string{"library", "people", "companies", "raw", "work"} {
+		_ = filepath.Walk(filepath.Join(root, top), func(p string, fi os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			if fi.IsDir() {
+				return nil
+			}
+			rel, _ := filepath.Rel(root, p)
+			out = append(out, rel+" "+fi.ModTime().String())
+			return nil
+		})
+	}
+	slices.Sort(out)
+	return out
+}
+
+func diffLists(a, b []string) string {
+	var out []string
+	for _, x := range a {
+		if !slices.Contains(b, x) {
+			out = append(out, "- "+x)
+		}
+	}
+	for _, x := range b {
+		if !slices.Contains(a, x) {
+			out = append(out, "+ "+x)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// runSteps runs every step after scan, up to and including last, on all jobs.
+func (e *env) runSteps(last string) {
+	e.t.Helper()
+	for _, s := range [][]string{
+		{"identify"}, {"probe"}, {"encode"}, {"meta"}, {"people"}, {"images"},
+		{"subs", "fetch"}, {"subs", "convert"}, {"subs", "pick"}, {"place"},
+	} {
+		e.step(0, s...)
+		if strings.Join(s, " ") == last {
+			return
+		}
+	}
+}
+
+func TestEpisodePipeline(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
+	only(t, e.step(0, "scan"), "done")
+	r := only(t, e.step(0, "identify"), "done")
+	if !strings.Contains(r.Message, "Breaking Bad S01E04 tt0903747-s01e04") {
+		t.Errorf("identify: %s", r.Message)
+	}
+	e.runSteps("place")
+
+	series := e.Path("library", "series", "breaking-bad-2008-tt0903747")
+	s, err := meta.LoadAs[*meta.Series](filepath.Join(series, "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep, err := meta.LoadAs[*meta.Episode](filepath.Join(series, "s01", "e04", "meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Text["en"].Title != "Breaking Bad" || s.Poster != "poster.jpg" || ep.ID != "tt0903747-s01e04" ||
+		ep.IDs.IMDb != "tt1054726" || ep.Text["en"].Title != "Cancer Man" || ep.Still != "still.jpg" {
+		t.Errorf("series %+v\nepisode %+v", s.TitleInfo, ep)
+	}
+	// Embedded English (tagged) and Hebrew (untagged, its language
+	// detected): the release covers both languages, so nothing is downloaded.
+	var subs []string
+	for _, x := range ep.Video.Subtitles {
+		subs = append(subs, x.File)
+	}
+	slices.Sort(subs)
+	if !slices.Equal(subs, []string{"subs/en.embedded-0.vtt", "subs/he.embedded-1.vtt"}) {
+		t.Errorf("subtitles %v", subs)
+	}
+	// Vince Gilligan has no IMDb id: he gets a stable ok- id.
+	var gilligan string
+	for _, c := range s.Credits {
+		if c.Name == "Vince Gilligan" {
+			gilligan = c.Person
+		}
+	}
+	if !strings.HasPrefix(gilligan, "ok-") || !e.Exists("people", gilligan, "meta.json") {
+		t.Errorf("Vince Gilligan: %q", gilligan)
+	}
+	if r := e.Run("build"); r.Code != 0 || !strings.Contains(r.Stdout, "0 movies, 1 series (1 episodes)") {
+		t.Errorf("build: %s%s", r.Stdout, r.Stderr)
+	}
+}
+
+func TestUnclearMatch(t *testing.T) {
+	e := newEnv(t)
+	// No year: the fake TMDB has two films called Heat.
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv")
+	only(t, e.step(0, "scan"), "done")
+
+	// Nobody to ask: the job waits for a person, exit 2.
+	r := only(t, e.step(2, "identify"), "needs-human")
+	if !strings.Contains(r.Message, "Heat (1995) and Heat (1986) fit about equally") {
+		t.Errorf("identify: %s", r.Message)
+	}
+	// The next steps leave it alone.
+	if out := e.step(0, "probe"); len(out.Results) != 0 {
+		t.Errorf("probe ran on a waiting job: %+v", out.Results)
+	}
+
+	// A person answers 1: the first listed, Heat (1995), the more popular.
+	a := e.Answer("1\n", "identify", "--json")
+	if a.Code != 0 || !strings.Contains(a.Stderr, "Which title is raw/Heat.mkv?") || !strings.Contains(a.Stderr, "1) Heat (1995), movie") {
+		t.Fatalf("answered identify: %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+	if !strings.Contains(a.Stdout, "Heat (1995) tt0113277 (human, a person chose it)") {
+		t.Errorf("identify: %s", a.Stdout)
+	}
+}
+
+func TestUnclearMatchAnswers(t *testing.T) {
+	tests := []struct {
+		name, answer, want string
+		code               int
+	}{
+		{"an IMDb id", "tt0113277\n", "Heat (1995) tt0113277 (human", 0},
+		{"not on IMDb", "n\n", "Heat (0) ok-", 0},
+		{"skip", "s\n", "skipped", 2},
+		{"nonsense then an answer", "x\n9\n1\n", "Heat (1995) tt0113277", 0},
+		{"end of input", "", "no answer", 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv")
+			only(t, e.step(0, "scan"), "done")
+			a := e.Answer(tt.answer, "identify", "--json")
+			if a.Code != tt.code || !strings.Contains(a.Stdout, tt.want) {
+				t.Errorf("exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+			}
+		})
+	}
+}
+
+func TestUnusableSourceGoesToFailed(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.Truncated), "Heat (1995)/Heat.1995.1080p.mkv")
+	only(t, e.step(0, "scan"), "done")
+	only(t, e.step(0, "identify"), "done")
+	r := only(t, e.step(1, "probe"), "failed")
+	if !strings.Contains(r.Message, "the file is cut short") || !strings.Contains(r.Message, "moved to failed/") {
+		t.Errorf("probe: %s", r.Message)
+	}
+	reason, err := os.ReadFile(e.Path("failed", r.Item, "reason.txt"))
+	if err != nil || !strings.Contains(string(reason), "probe: the file is cut short") {
+		t.Errorf("reason.txt: %s %v", reason, err)
+	}
+	// The source stays in raw/, and scanning again does not bring the job back.
+	if !e.Exists("raw", "Heat (1995)", "Heat.1995.1080p.mkv") {
+		t.Error("source gone")
+	}
+	if r := only(t, e.step(0, "scan"), "skipped"); !strings.Contains(r.Message, "failed earlier") {
+		t.Errorf("rescan: %+v", r)
+	}
+	if c := e.Run("check"); c.Code != 1 || !strings.Contains(c.Stdout, "failed: see reason.txt") {
+		t.Errorf("check: %s", c.Stdout)
+	}
+}
+
+func TestDuplicate(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	e.step(0, "scan")
+	e.runSteps("place")
+
+	// The same film again, another release.
+	e.AddRaw(testkit.Media(t, testkit.AV1AAC), "Heat.1995.2160p.WEB-DL/Heat.1995.2160p.WEB-DL.mkv")
+	only(t, e.step(0, "scan"), "done")
+	r := only(t, e.step(2, "identify"), "needs-human")
+	if !strings.Contains(r.Message, "tt0113277 is in the library at library/movies/heat-1995-tt0113277") {
+		t.Errorf("identify: %s", r.Message)
+	}
+
+	// Asked side by side, keep the old one: the new source goes to the trash.
+	a := e.Answer("k\n", "identify", "--json")
+	if a.Code != 0 || !strings.Contains(a.Stderr, "in the library: 320x180 av1 sdr") || !strings.Contains(a.Stderr, "this file:      320x180 av1 sdr") {
+		t.Fatalf("keep: %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+	if e.Exists("raw", "Heat.1995.2160p.WEB-DL", "Heat.1995.2160p.WEB-DL.mkv") {
+		t.Error("the dropped source is still in raw/")
+	}
+	if jobs, _ := os.ReadDir(e.Path("work")); len(jobs) != 0 {
+		t.Errorf("work/: %v", jobs)
+	}
+
+	// Again, and replace: the new one takes the folder, the old goes to the trash.
+	e.AddRaw(testkit.Media(t, testkit.AV1AAC), "Heat.1995.2160p.WEB-DL/Heat.1995.2160p.WEB-DL.mkv")
+	e.step(0, "scan")
+	if a := e.Answer("r\n", "identify", "--json"); a.Code != 0 || !strings.Contains(a.Stdout, "replacing the library's copy") {
+		t.Fatalf("replace: %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+	e.runSteps("place")
+	m, err := meta.LoadAs[*meta.Movie](e.Path("library", "movies", "heat-1995-tt0113277", "meta.json"))
+	if err != nil || m.Video.Source.ReleaseName != "Heat.1995.2160p.WEB-DL" {
+		t.Errorf("library copy: %+v %v", m, err)
+	}
+	trashed, _ := filepath.Glob(e.Path("trash", "*", "library", "movies", "heat-1995-tt0113277", "meta.json"))
+	if len(trashed) != 1 {
+		t.Errorf("old copy not in the trash: %v", trashed)
+	}
+}
+
+func TestSubtitleQuotaQueuesRequests(t *testing.T) {
+	e := newEnv(t)
+	// No daily downloads left: the job still goes in, subtitles pending.
+	e.WriteConfig(strings.Replace(e.Config(), "daily_limit: 20", "daily_limit: 1", 1))
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := st.ReserveDownload(ctx, "user1", 1); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	st.Close()
+
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat (1995)/"+heatRelease+".mkv")
+	e.step(0, "scan")
+	e.runSteps("place")
+	st, err = statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs, err := st.SubtitleRequests(ctx, state.RequestQueued)
+	st.Close()
+	if err != nil || len(reqs) != 2 || reqs[0].VideoID != "tt0113277" {
+		t.Fatalf("requests %+v, %v", reqs, err)
+	}
+	c := e.Run("check")
+	if !strings.Contains(c.Stdout, "no he subtitles yet (a search is queued)") {
+		t.Errorf("check: %s", c.Stdout)
+	}
+}
+
+func TestSubsExport(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	e.step(0, "scan")
+	e.runSteps("place")
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := "subs/he.opensubtitles-102.vtt"
+	if err := st.SetSyncMap(ctx, "tt0113277", file, []state.Anchor{{At: 0, Offset: 1_500_000_000, Mode: state.Hold}}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	r := only(t, e.step(0, "subs", "export", "tt0113277"), "done")
+	if r.Message != "exported "+file {
+		t.Errorf("export: %s", r.Message)
+	}
+	vtt, _ := os.ReadFile(e.Path("library", "movies", "heat-1995-tt0113277", file))
+	if !strings.Contains(string(vtt), "00:00:01.700 --> 00:00:02.400") {
+		t.Errorf("not shifted by 1.5 s:\n%s", vtt)
+	}
+	// The map is cleared: exporting again does nothing.
+	if r := only(t, e.step(0, "subs", "export", "tt0113277"), "done"); r.Message != "no sync map to export" {
+		t.Errorf("second export: %s", r.Message)
+	}
+	if r := e.Run("subs", "export", "tt9999999"); r.Code != 1 {
+		t.Errorf("unknown video: %d", r.Code)
+	}
+}
+
+func TestCheckFindsProblems(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	e.step(0, "scan")
+	e.runSteps("place")
+	dir := e.Path("library", "movies", "heat-1995-tt0113277")
+	if err := os.Remove(filepath.Join(dir, "poster.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(e.Path("library", "movies", "stray-folder"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run("check")
+	for _, want := range []string{
+		"library/movies/heat-1995-tt0113277: poster.jpg is listed in meta.json but missing",
+		"library/movies/stray-folder: no meta.json",
+	} {
+		if !strings.Contains(r.Stdout, want) {
+			t.Errorf("check lacks %q:\n%s", want, r.Stdout)
+		}
+	}
+	if r.Code != 1 {
+		t.Errorf("exit %d", r.Code)
+	}
+}
+
+func TestStepOrder(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	r := only(t, e.step(0, "scan"), "done")
+	// Named explicitly, a step whose earlier steps are not done says so.
+	if f := only(t, e.step(1, "meta", r.Item), "failed"); f.Message != "run identify first" {
+		t.Errorf("meta: %+v", f)
+	}
+	if f := only(t, e.step(1, "meta", "no-such-job"), "failed"); !strings.Contains(f.Message, "no job") {
+		t.Errorf("meta: %+v", f)
+	}
+}

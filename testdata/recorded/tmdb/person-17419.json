@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/person/17419",
+    "query": {
+      "append_to_response": "translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 17419,
+      "imdb_id": "nm0186505",
+      "name": "Bryan Cranston",
+      "also_known_as": [],
+      "biography": "Bryan Lee Cranston is an American actor.",
+      "profile_path": null,
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

@@ -25,13 +25,17 @@ func runInit(ctx context.Context, stdio *IO, args []string) error {
 		fmt.Fprintln(fs.Output(), "usage: openkino init [flags] [dir]")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	pos, err := parse(fs, args)
+	if err != nil {
 		return err
 	}
-	if fs.NArg() > 1 {
-		return fmt.Errorf("unexpected arguments: %v", fs.Args()[1:])
+	if len(pos) > 1 {
+		return fmt.Errorf("unexpected arguments: %v", pos[1:])
 	}
-	dir := fs.Arg(0)
+	dir := ""
+	if len(pos) > 0 {
+		dir = pos[0]
+	}
 	if dir == "" {
 		wd, err := stdio.Getwd()
 		if err != nil {

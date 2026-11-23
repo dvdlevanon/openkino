@@ -8,6 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -164,7 +165,7 @@ func putTitle(ctx context.Context, q *db.Queries, t catalog.Title) error {
 		}
 	}
 	return q.UpsertSearchDoc(ctx, db.UpsertSearchDocParams{
-		Kind: catalog.HitTitle, RefID: t.ID, Name: t.Title, Alt: altName(t.Title, t.OriginalTitle),
+		Kind: catalog.HitTitle, RefID: t.ID, Name: t.Title, Alt: altName(t.Title, append([]string{t.OriginalTitle}, t.AltTitles...)...),
 	})
 }
 
@@ -379,11 +380,26 @@ func ftsQuery(q string) string {
 	return strings.Join(parts, " ")
 }
 
-func altName(title, original string) string {
-	if original == title {
-		return ""
+// altName joins a title's other names for the search index.
+func altName(title string, others ...string) string {
+	var out []string
+	for _, o := range others {
+		if o != "" && o != title && !slices.Contains(out, o) {
+			out = append(out, o)
+		}
 	}
-	return original
+	return strings.Join(out, " ")
+}
+
+// Seal makes the database a single self-contained file, ready to be
+// renamed over a live catalog: the WAL is checkpointed into it and the
+// journal mode switched off WAL. Close it afterwards.
+func (s *Store) Seal(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, "PRAGMA journal_mode=DELETE")
+	return err
 }
 
 func notFound(err error, what, id string) error {

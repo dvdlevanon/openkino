@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/person/66633",
+    "query": {
+      "append_to_response": "translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 66633,
+      "imdb_id": null,
+      "name": "Vince Gilligan",
+      "also_known_as": [],
+      "biography": "Vince Gilligan is an American writer and producer.",
+      "profile_path": null,
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

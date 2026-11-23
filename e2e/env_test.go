@@ -65,6 +65,12 @@ func (e *env) Run(args ...string) result {
 	return openkino(e.t, e.Root, args...)
 }
 
+// Answer runs openkino in the root, answering its questions with stdin.
+func (e *env) Answer(stdin string, args ...string) result {
+	e.t.Helper()
+	return openkinoWith(e.t, e.Root, stdin, true, args...)
+}
+
 // Path joins elements onto the root.
 func (e *env) Path(elem ...string) string {
 	return filepath.Join(append([]string{e.Root}, elem...)...)

@@ -63,6 +63,8 @@ type Title struct {
 	Poster        string // file name in Folder
 	Backdrop      string
 	TMDBID        int64
+	// AltTitles are its titles in other languages, for search only.
+	AltTitles []string
 
 	Genres    []Genre
 	Companies []Company // ID only is needed to write; reads fill Name and Logo

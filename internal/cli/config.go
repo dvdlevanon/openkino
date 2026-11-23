@@ -42,11 +42,12 @@ func loadConfig(root string) (*config.Config, error) {
 
 func runConfig(_ context.Context, stdio *IO, args []string) error {
 	fs, asJSON := newFlags(stdio, "config")
-	if err := fs.Parse(args); err != nil {
+	pos, err := parse(fs, args)
+	if err != nil {
 		return err
 	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected arguments: %v", fs.Args())
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected arguments: %v", pos)
 	}
 	root, cfg, err := loadRoot(stdio)
 	if err != nil {

@@ -1,0 +1,201 @@
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/dvdlevanon/openkino/internal/job"
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/tool/probe"
+)
+
+const stageDir = "place" // in a job's directory: the title folder being assembled
+
+// Place verifies the job, writes the final meta.json and moves the title
+// folder into library/. The folder is assembled in the job's place/
+// directory first and moved in one step; only then do the source and its
+// loose files leave raw/ (by way of the trash). A crash at any point is
+// picked up by running place again.
+func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
+	m := j.Match
+	stage := filepath.Join(j.Dir(), stageDir)
+	dest, err := e.destination(j)
+	if err != nil {
+		return "", err
+	}
+	if e.placedAlready(dest, j) {
+		return "already in the library at " + e.rel(dest), e.cleanRaw(j)
+	}
+
+	video := filepath.Join(stage, EncodedName)
+	if _, err := os.Stat(video); err != nil {
+		video = e.finalVideo(j)
+	}
+	r, err := e.Prober.Probe(ctx, video)
+	if err != nil {
+		return "", fmt.Errorf("the video to place: %w: %w", err, ErrFatal)
+	}
+	if rep := probe.Check(r); !rep.Compliant() {
+		return "", fmt.Errorf("the video does not meet the media spec: %s: %w", rep, ErrFatal)
+	}
+
+	doc, err := meta.Load(filepath.Join(j.Dir(), meta.FileName))
+	if err != nil {
+		return "", err
+	}
+	p := r.Meta()
+	now := e.Now()
+	switch x := doc.(type) {
+	case *meta.Movie:
+		x.Video.Probe, x.AddedAt = &p, now
+	case *meta.Episode:
+		x.Video.Probe, x.AddedAt = &p, now
+	}
+	if err := meta.Complete(doc); err != nil {
+		return "", fmt.Errorf("meta.json is not complete: %w: %w", err, ErrFatal)
+	}
+
+	if _, err := os.Stat(dest); err == nil {
+		if !m.Replace {
+			return "", fmt.Errorf("%s is already in the library at %s: run identify to choose: %w", VideoID(m), e.rel(dest), ErrNeedsHuman)
+		}
+		if _, err := e.blob.Trash(e.rel(dest)); err != nil {
+			return "", err
+		}
+	}
+
+	// Assemble the folder.
+	if err := os.MkdirAll(stage, 0o755); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"poster.jpg", "backdrop.jpg", "still.jpg", "img", subsDir} {
+		if err := renameIfExists(filepath.Join(j.Dir(), name), filepath.Join(stage, name)); err != nil {
+			return "", err
+		}
+	}
+	if _, err := meta.Save(filepath.Join(stage, meta.FileName), doc); err != nil {
+		return "", err
+	}
+	if video != filepath.Join(stage, EncodedName) {
+		if err := e.blob.Move(e.rel(video), e.rel(filepath.Join(stage, EncodedName))); err != nil {
+			return "", err
+		}
+	}
+
+	if m.Kind == meta.KindSeries {
+		if err := e.placeSeries(j, filepath.Dir(filepath.Dir(dest))); err != nil {
+			return "", err
+		}
+	}
+	if err := e.blob.Move(e.rel(stage), e.rel(dest)); err != nil {
+		return "", err
+	}
+	if err := e.cleanRaw(j); err != nil {
+		return "", err
+	}
+	return "placed at " + e.rel(dest), nil
+}
+
+// destination is where the job's video goes: library/movies/<slug>, or
+// <series folder>/sNN/eNN.
+func (e *Env) destination(j *job.Job) (string, error) {
+	m := j.Match
+	if m.Kind != meta.KindSeries {
+		if dir, ok := findSlugDir(e.L.Movies(), m.ID); ok {
+			return dir, nil
+		}
+		mv, err := meta.LoadAs[*meta.Movie](filepath.Join(j.Dir(), meta.FileName))
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(e.L.Movies(), mv.Slug), nil
+	}
+	series, ok := findSlugDir(e.L.Series(), m.ID)
+	if !ok {
+		s, err := meta.LoadAs[*meta.Series](filepath.Join(j.Dir(), seriesDir, meta.FileName))
+		if err != nil {
+			return "", err
+		}
+		series = filepath.Join(e.L.Series(), s.Slug)
+	}
+	return filepath.Join(series, fmt.Sprintf("s%02d", m.Season), fmt.Sprintf("e%02d", m.Episode)), nil
+}
+
+// placedAlready: dest holds this job's video (a crash after the move).
+func (e *Env) placedAlready(dest string, j *job.Job) bool {
+	d, err := meta.Load(filepath.Join(dest, meta.FileName))
+	if err != nil {
+		return false
+	}
+	var v *meta.Video
+	switch x := d.(type) {
+	case *meta.Movie:
+		v = x.Video
+	case *meta.Episode:
+		v = x.Video
+	}
+	return v != nil && v.Source != nil && v.Source.OSHash == j.Source.OSHash
+}
+
+// placeSeries creates the series folder, or refreshes its meta.json (the
+// metadata is newer; the date it was added stays) and adds missing
+// pictures.
+func (e *Env) placeSeries(j *job.Job, dir string) error {
+	src := filepath.Join(j.Dir(), seriesDir)
+	s, err := meta.LoadAs[*meta.Series](filepath.Join(src, meta.FileName))
+	if err != nil {
+		return err
+	}
+	s.AddedAt = e.Now()
+	if old, err := meta.LoadAs[*meta.Series](filepath.Join(dir, meta.FileName)); err == nil {
+		s.AddedAt = old.AddedAt
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, name := range []string{"poster.jpg", "backdrop.jpg", "img"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			continue
+		}
+		if err := renameIfExists(filepath.Join(src, name), filepath.Join(dir, name)); err != nil {
+			return err
+		}
+	}
+	// Pictures the folder has but this job did not bring stay named.
+	for name, field := range map[string]*string{"poster.jpg": &s.Poster, "backdrop.jpg": &s.Backdrop} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			*field = name
+		}
+	}
+	if err := meta.Complete(s); err != nil {
+		return fmt.Errorf("series meta.json: %w: %w", err, ErrFatal)
+	}
+	_, err = meta.Save(filepath.Join(dir, meta.FileName), s)
+	return err
+}
+
+// cleanRaw sends what is left of the source in raw/ to the trash.
+func (e *Env) cleanRaw(j *job.Job) error {
+	for _, p := range append([]string{j.Source.Path}, j.Source.Extras...) {
+		if _, err := os.Lstat(e.abs(p)); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if _, err := e.blob.Trash(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func renameIfExists(from, to string) error {
+	if _, err := os.Lstat(from); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if _, err := os.Lstat(to); err == nil {
+		return nil // moved there before a crash
+	}
+	return os.Rename(from, to)
+}

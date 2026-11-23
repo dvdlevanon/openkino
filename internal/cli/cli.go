@@ -30,6 +30,8 @@ type IO struct {
 	Stderr io.Writer
 	// Getwd returns the current directory; replaceable in tests.
 	Getwd func() (string, error)
+	// Interactive means a person can answer questions on Stdin.
+	Interactive bool
 }
 
 // command is one subcommand.
@@ -46,6 +48,7 @@ func commands() []command {
 		{name: "init", summary: "create the openkino layout and a default openkino.yaml", run: runInit},
 		{name: "config", summary: "validate openkino.yaml and print the effective settings", run: runConfig},
 	}
+	cmds = append(cmds, ingestCommands()...)
 	sort.Slice(cmds, func(i, j int) bool { return cmds[i].name < cmds[j].name })
 	return cmds
 }
@@ -64,9 +67,12 @@ func Run(ctx context.Context, stdio *IO, args []string) int {
 			continue
 		}
 		err := c.run(ctx, stdio, args[1:])
+		var rep reported
 		switch {
 		case err == nil:
 			return ExitOK
+		case errors.As(err, &rep):
+			return rep.code
 		case errors.Is(err, flag.ErrHelp):
 			return ExitOK
 		case errors.Is(err, ErrNeedsHuman):
@@ -86,7 +92,7 @@ func usage(w io.Writer) {
 	var b strings.Builder
 	b.WriteString("usage: openkino <command> [flags]\n\ncommands:\n")
 	for _, c := range commands() {
-		fmt.Fprintf(&b, "  %-10s %s\n", c.name, c.summary)
+		fmt.Fprintf(&b, "  %-9s %s\n", c.name, c.summary)
 	}
 	fmt.Fprint(w, b.String())
 }
@@ -98,6 +104,27 @@ func newFlags(stdio *IO, name string) (*flag.FlagSet, *bool) {
 	fs.SetOutput(stdio.Stderr)
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	return fs, asJSON
+}
+
+// parse parses flags that may come before, between or after the
+// positional arguments ("subs export tt0113277 --json"), and returns the
+// positional ones. "--" ends the flags.
+func parse(fs *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		rest := fs.Args()
+		if len(rest) == 0 {
+			return pos, nil
+		}
+		if len(args) > 0 && len(rest) < len(args) && args[len(args)-len(rest)-1] == "--" {
+			return append(pos, rest...), nil
+		}
+		pos = append(pos, rest[0])
+		args = rest[1:]
+	}
 }
 
 // writeJSON writes v as indented JSON followed by a newline.

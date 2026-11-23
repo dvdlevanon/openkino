@@ -9,11 +9,12 @@ import (
 
 func runVersion(_ context.Context, stdio *IO, args []string) error {
 	fs, asJSON := newFlags(stdio, "version")
-	if err := fs.Parse(args); err != nil {
+	pos, err := parse(fs, args)
+	if err != nil {
 		return err
 	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected arguments: %v", fs.Args())
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected arguments: %v", pos)
 	}
 	info := buildinfo.Get()
 	if *asJSON {
@@ -26,6 +27,6 @@ func runVersion(_ context.Context, stdio *IO, args []string) error {
 	if info.Modified {
 		commit += "-dirty"
 	}
-	_, err := fmt.Fprintf(stdio.Stdout, "openkino %s (%s, %s)\n", info.Version, commit, info.GoVersion)
+	_, err = fmt.Fprintf(stdio.Stdout, "openkino %s (%s, %s)\n", info.Version, commit, info.GoVersion)
 	return err
 }

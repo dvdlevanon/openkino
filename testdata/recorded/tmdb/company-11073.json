@@ -1,0 +1,17 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "request": {
+    "method": "GET",
+    "path": "/3/company/11073"
+  },
+  "response": {
+    "body": {
+      "id": 11073,
+      "name": "Sony Pictures Television Studios",
+      "headquarters": "",
+      "logo_path": null,
+      "origin_country": "US",
+      "parent_company": null
+    }
+  }
+}
