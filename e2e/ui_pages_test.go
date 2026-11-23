@@ -34,21 +34,9 @@ func jsString(s string) string {
 	return `"` + r.Replace(s) + `"`
 }
 
-// family adds a profile that keeps history, for tests that watch.
-func family(t *testing.T, s *server, name string) int64 {
-	t.Helper()
-	var p struct {
-		ID int64 `json:"id"`
-	}
-	if code := s.do(http.MethodPost, "/api/profiles", 0, map[string]string{"name": name, "color": "#7FB7E8"}, &p); code != http.StatusCreated {
-		t.Fatalf("add profile %s: %d", name, code)
-	}
-	return p.ID
-}
-
 func TestUIHome(t *testing.T) {
 	s := libraryEnv(t).serve()
-	dana := family(t, s, "Dana")
+	dana := s.newProfile("Dana")
 	if code := s.do(http.MethodPut, "/api/progress/tt0113277", dana, map[string]int64{"position_ms": 500, "duration_ms": 2000}, nil); code != http.StatusOK {
 		t.Fatalf("progress: %d", code)
 	}
@@ -83,7 +71,7 @@ func TestUIHome(t *testing.T) {
 
 func TestUIMovie(t *testing.T) {
 	s := libraryEnv(t).serve()
-	dana := family(t, s, "Dana")
+	dana := s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.as("Dana")
 	b.open("/title/tt0113277")
@@ -120,7 +108,7 @@ func TestUIMovie(t *testing.T) {
 
 func TestUISeries(t *testing.T) {
 	s := libraryEnv(t).serve()
-	dana := family(t, s, "Dana")
+	dana := s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.as("Dana")
 	b.open("/title/tt0903747")

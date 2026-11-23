@@ -3,6 +3,11 @@
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
   import Title from './pages/Title.svelte';
+  import Person from './pages/Person.svelte';
+  import Company from './pages/Company.svelte';
+  import Browse from './pages/Browse.svelte';
+  import Search from './pages/Search.svelte';
+  import History from './pages/History.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
@@ -11,6 +16,11 @@
   const routes = [
     ['/', Home],
     ['/title/:id', Title],
+    ['/person/:id', Person],
+    ['/company/:id', Company],
+    ['/browse', Browse],
+    ['/search', Search],
+    ['/history', History],
   ];
 
   const page = $derived.by(() => {

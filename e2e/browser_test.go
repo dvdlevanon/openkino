@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -32,8 +33,17 @@ type browser struct {
 	s   *server
 	ctx context.Context
 
-	mu   sync.Mutex
-	errs []string
+	mu    sync.Mutex
+	errs  []string
+	allow []string // console errors a test expects
+}
+
+// allowError lets console errors that contain text pass (a page that
+// shows a 404 makes the browser log one).
+func (b *browser) allowError(text string) {
+	b.mu.Lock()
+	b.allow = append(b.allow, text)
+	b.mu.Unlock()
 }
 
 // desktop is the window size of the smoke tests.
@@ -64,7 +74,9 @@ func (s *server) browser(size [2]int) *browser {
 			}
 			if m.Type == chromedp.ConsoleError || m.Type == chromedp.ConsoleException {
 				b.mu.Lock()
-				b.errs = append(b.errs, m.String())
+				if !slices.ContainsFunc(b.allow, func(a string) bool { return strings.Contains(m.String(), a) }) {
+					b.errs = append(b.errs, m.String())
+				}
 				b.mu.Unlock()
 			}
 		}

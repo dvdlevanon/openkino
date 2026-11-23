@@ -1,0 +1,62 @@
+<script>
+  import { api } from '../lib/api.js';
+  import { links } from '../lib/paths.js';
+  import { session } from '../lib/profile.svelte.js';
+  import { percent, status, meta, src, tint } from '../lib/format.js';
+
+  let items = $state(null);
+  let error = $state('');
+  api.get('/api/history').then((h) => (items = h)).catch((e) => (error = e.message));
+
+  const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+</script>
+
+<div class="page">
+  <h1>History</h1>
+  {#if !session.profile.keep_history}
+    <p class="muted">{session.profile.name} keeps no history.</p>
+  {:else if error}
+    <p class="error" role="alert">{error}</p>
+  {:else if !items}
+    <p class="muted" aria-busy="true">Loading…</p>
+  {:else if !items.length}
+    <p class="muted">Nothing watched yet.</p>
+  {:else}
+    <ol>
+      {#each items as h (h.video_id)}
+        <li>
+          <a href={h.progress.watched ? links.title(h.title.id) : links.watch(h.video_id)}>
+            <span class="thumb" style:background-color={tint(h.title.id)}
+              style:background-image={h.title.backdrop ? `url(${src(h.title.backdrop, 640)})` : undefined}>
+              <span class="bar"><span style:width="{percent(h.progress)}%"></span></span>
+            </span>
+            <span class="text">
+              <span class="t">{h.title.title}</span>
+              <span class="muted">{meta(h.episode, h.title.year)}</span>
+            </span>
+            <span class="st" class:watched={h.progress.watched}>{status(h.progress) || 'Started'}</span>
+            <span class="muted date">{when(h.progress.updated_at)}</span>
+          </a>
+        </li>
+      {/each}
+    </ol>
+  {/if}
+</div>
+
+<style>
+  h1 { font-size: 28px; margin-bottom: 24px; }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  a { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 10px; border-radius: 12px; }
+  a:hover { background: var(--surface-2); color: inherit; }
+  .thumb {
+    flex: 0 0 160px; height: 90px; border-radius: 8px; background-size: cover; background-position: center;
+    display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+  }
+  .thumb .bar { border-radius: 0; }
+  .text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .t { font-weight: 600; font-size: 16px; }
+  .text .muted, .date { font-size: 13px; }
+  .st { font-size: 13px; color: var(--muted); min-width: 110px; }
+  .st.watched { color: var(--good); }
+  @media (max-width: 720px) { .thumb { flex-basis: 112px; height: 63px; } }
+</style>

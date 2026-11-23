@@ -34,6 +34,7 @@
 | 26 | API: write endpoints: progress, subtitle choice, sync, export, style, requests | done | See below. e2e: every write, its validation, and the state still there after the server restarts; "find more" live against the fake and queued when the provider is unreachable |
 | 27 | API: media and image serving with ranges | done | See below. Headless Chromium loads a library video from `openkino serve`, seeks to 1.5 s and gets there, through the server's 206 range responses; HTTP-level range, 416, 304, content-type and path-escape tests || 28 | UI: Svelte shell, API client, profile picker | done | `web/` (see below). Smoke test in a real Chromium: pick a profile, stay on it across a reload and a deep link, add one and switch to it; the server serves the embedded UI with a client-side-routing fallback |
 | 29 | UI: home, movie, series pages | done | See below. Smoke tests: home as a new and a returning profile (resume card, rows with reasons, genres, "Surprise me", a card opening a title without reloading the app), the movie page (facts, credits, companies, up next, audio and subtitle choice, mark watched) and the series page (play next, seasons, episodes, series-wide subtitles, mark an episode watched) |
+| 30 | UI: person, browse, search | done | See below. Smoke tests: a person (bio, photo, roles, role filter), a company, a missing company, search from the header (people, titles, nothing found), browse by type, genre, decade, person (found by name), status, subtitle language and sort, the header's Series link, and history (and the guest's lack of it) |
 
 **Phases 0-3 complete, reviewed 2026-11-23.** Phase 4 (web UI, tasks 28-32) in progress.
 
@@ -84,6 +85,23 @@
   and saves the shared series default (scope `series`, the best candidate of the next episode).
   An episode whose chosen file is another episode's (a series default) shows its own best match.
 - Svelte warnings (accessibility, reactivity) fail the build.
+
+### Task 30: person, company, browse, search, history
+
+- Person: photo, roles, bio, their titles (one card per title, every role on it), filter by role
+  and sort by year, title or unwatched first (`?role=&sort=`, client-side).
+- Company: logo, name, titles. Search: the header box searches as you type (`/search?q=`, the page
+  replaces itself rather than stacking history); titles, people and companies.
+- Browse: every filter in the URL. "Browse by" genre (with counts), year (decades back to the
+  1920s, or one year), actor or crew and company: both are found by name through `/api/search`,
+  then become the `person=` / `company=` filter, shown as a chip you can remove. Side filters:
+  type, status, "has subtitles in", sort; 48 per page with previous/next.
+- History: the profile's watch history, newest first; a guest is told no history is kept.
+- **New endpoint `GET /api/languages`** (configured subtitle languages and the default), for the
+  "has subtitles in" filter: nothing else gives the UI the config's languages. Added to the
+  spec's API table; to confirm at the phase review.
+- The e2e browser harness fails a test on any console error; a test that expects one (a 404 page
+  makes the browser log the failed request) says so with `allowError`.
 
 ### OpenSubtitles checked against the live API (2026-11-23)
 

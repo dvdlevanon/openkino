@@ -1,11 +1,13 @@
 <script>
   import Poster from './Poster.svelte';
   import { percent } from '../lib/format.js';
+  import { links } from '../lib/paths.js';
   // A poster card in a row or grid. href defaults to the title's page.
   let { title, href, sub = '', note = '', progress = title.progress, showProgress = false } = $props();
+  const to = $derived(href || links.title(title.id));
 </script>
 
-<a class="card" {href} title={title.title}>
+<a class="card" href={to} title={title.title}>
   <Poster {title} />
   {#if showProgress && progress}
     <div class="bar" aria-label="{percent(progress)}% watched"><span style:width="{percent(progress)}%"></span></div>

@@ -257,6 +257,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/genres` | Genres with title counts, for browse |
 | `GET /api/videos/{videoId}` | Everything the player needs for one video |
 | `PUT /api/audio/{videoId}` | Choose an audio track |
+| `GET /api/languages` | The configured subtitle languages, for the browse filter |
 
 ## Web UI
 

@@ -187,6 +187,16 @@ func genresOf(lib *library) []genreView {
 	return out
 }
 
+// languagesView is the configured subtitle languages, for filters.
+type languagesView struct {
+	Subtitles []string `json:"subtitles"`
+	Default   string   `json:"default"`
+}
+
+func (s *Server) getLanguages(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, languagesView{Subtitles: s.Cfg.SubtitleLangs, Default: s.Cfg.SubtitleLang})
+}
+
 func (s *Server) getGenres(w http.ResponseWriter, r *http.Request) {
 	lib, ok := s.lib(w, r)
 	if !ok {

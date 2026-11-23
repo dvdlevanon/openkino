@@ -80,6 +80,14 @@ func TestAPIProfiles(t *testing.T) {
 	if code := s.do(http.MethodPost, "/api/profiles", 0, map[string]string{"name": "", "color": "blue"}, &bad); code != 400 || !strings.Contains(bad.Error, "name") {
 		t.Errorf("bad profile: %d %s", code, bad.Error)
 	}
+	var langs struct {
+		Subtitles []string `json:"subtitles"`
+		Default   string   `json:"default"`
+	}
+	s.get("/api/languages", 0, 200, &langs)
+	if !slices.Equal(langs.Subtitles, []string{"he", "en"}) || langs.Default != "he" {
+		t.Errorf("languages %+v", langs)
+	}
 	// An empty library browses as empty.
 	var page pageJSON
 	s.get("/api/titles", guest, 200, &page)
