@@ -23,6 +23,11 @@ import (
 type Options struct {
 	// ReadOnly opens the database without write access.
 	ReadOnly bool
+	// KeepJournalMode leaves the database's journal mode as it is instead
+	// of switching it to WAL. Switching needs the file to itself, so a
+	// writer that opens a file other connections have open (the server
+	// updating catalog.db it is reading) must not switch.
+	KeepJournalMode bool
 	// BusyTimeout is how long a statement waits for another writer's lock.
 	// Zero means 5 seconds. The CLI and the server can both write state.db.
 	BusyTimeout time.Duration
@@ -42,7 +47,7 @@ func Open(ctx context.Context, path string, opts Options) (*sql.DB, error) {
 	q.Add("_txlock", "immediate")
 	if opts.ReadOnly {
 		q.Set("mode", "ro")
-	} else {
+	} else if !opts.KeepJournalMode {
 		q.Add("_pragma", "journal_mode(WAL)")
 		q.Add("_pragma", "synchronous(NORMAL)")
 	}

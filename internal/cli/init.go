@@ -120,7 +120,7 @@ func runInit(ctx context.Context, stdio *IO, args []string) error {
 func initDatabases(ctx context.Context, l layout.Layout) ([]string, error) {
 	var created []string
 	existed := fileExists(l.CatalogDB())
-	cat, err := catalogsqlite.Open(ctx, l.CatalogDB(), catalogsqlite.Options{})
+	cat, err := catalogsqlite.Open(ctx, l.CatalogDB(), catalogsqlite.Options{InPlace: true}) // a running server may be reading it
 	if err != nil {
 		return created, err
 	}

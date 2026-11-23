@@ -169,6 +169,12 @@
   ("Manage profiles": name, colour, icon) through the new `PUT /api/profiles/{id}`; the guest too
   (it still keeps no history). The server takes any single emoji, not only the 32.
 
+- **"database is locked" on "find more".** After saving the new subtitles to `catalog.db`, the
+  server sealed it (journal mode back to DELETE), which needs the file to itself and fails at once
+  while the server (or a browser's request) reads it. The server now changes the catalog in place
+  without touching its journal mode, and so does `init`; only `build`, which writes a new file
+  and swaps it in, seals. e2e: six searches while four clients browse and save progress.
+
 ### Phase 4 review (2026-11-23)
 
 - Keep `GET /api/languages`.

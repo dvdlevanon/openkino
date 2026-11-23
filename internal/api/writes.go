@@ -428,14 +428,13 @@ func (s *Server) refreshSubtitles(ctx context.Context, ref videoRef) error {
 	for _, sub := range v.Subtitles {
 		subs = append(subs, catalog.Subtitle{File: sub.File, Language: sub.Language, Source: sub.Source, SourceID: sub.SourceID, Score: sub.Score})
 	}
-	st, err := catalogsqlite.Open(ctx, s.L.CatalogDB(), catalogsqlite.Options{})
+	// In place: this server (and maybe a browser's requests right now) is
+	// reading the file, so its journal mode must not change.
+	st, err := catalogsqlite.Open(ctx, s.L.CatalogDB(), catalogsqlite.Options{InPlace: true})
 	if err != nil {
 		return err
 	}
 	err = st.PutSubtitles(ctx, ref.video.ID, subs)
-	if serr := st.Seal(ctx); err == nil {
-		err = serr
-	}
 	if cerr := st.Close(); err == nil {
 		err = cerr
 	}

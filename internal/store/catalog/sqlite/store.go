@@ -26,6 +26,10 @@ type Options struct {
 	// ReadOnly opens an existing catalog without migrating it; its schema
 	// must be current. The server opens the catalog this way.
 	ReadOnly bool
+	// InPlace opens a catalog others are reading, to change it where it is
+	// (the server updating one video's subtitles): the journal mode stays
+	// as it is, and Seal must not be called.
+	InPlace bool
 }
 
 // Store is the SQLite catalog.Store.
@@ -46,7 +50,7 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly})
+	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly, KeepJournalMode: opts.InPlace})
 	if err != nil {
 		return nil, err
 	}
