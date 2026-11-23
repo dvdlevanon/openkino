@@ -36,6 +36,16 @@
 
 **Phases 0-3 complete, reviewed 2026-11-23.** Next: Phase 4 (web UI, tasks 28-32).
 
+### TMDB checked against the live API (2026-11-23)
+
+- With a real API key, the TMDB provider ran against the live API: search, lookup by IMDb id,
+  movie and series details with Hebrew and English text, credits, companies, an episode, poster,
+  backdrop and still choice, image download, a person and a company logo. All worked.
+- One gap fixed: TMDB now leaves `episode_run_time` empty for many series; the series runtime
+  falls back to the latest episode's. The `tv-1396` fixture now has it empty, as TMDB sends it.
+- The key lives only in `openkino.yaml` on the drive; nothing in the repo has it. The fixtures are
+  still hand-written (shapes verified against the live answers).
+
 ### Task 27: media and pictures
 
 - `GET /media/{videoId}/video` (`video/mp4`), `GET /media/{videoId}/subs/{file}` (`text/vtt;

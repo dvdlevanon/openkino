@@ -233,7 +233,7 @@ func TestTitleSeries(t *testing.T) {
 		OriginalTitle:    "Breaking Bad",
 		OriginalLanguage: "en",
 		Year:             2008,
-		RuntimeMin:       45,
+		RuntimeMin:       56, // the latest episode's: episode_run_time is empty
 		Text: map[string]meta.Text{
 			"he": {Title: "שובר שורות"},
 			"en": {Title: "Breaking Bad", Overview: "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.", Tagline: "Remember my name"},

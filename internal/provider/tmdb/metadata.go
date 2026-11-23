@@ -82,12 +82,15 @@ type movieJSON struct {
 }
 
 type tvJSON struct {
-	ID                  int64            `json:"id"`
-	Name                string           `json:"name"`
-	OriginalName        string           `json:"original_name"`
-	OriginalLanguage    string           `json:"original_language"`
-	FirstAirDate        string           `json:"first_air_date"`
-	EpisodeRunTime      []int            `json:"episode_run_time"`
+	ID               int64  `json:"id"`
+	Name             string `json:"name"`
+	OriginalName     string `json:"original_name"`
+	OriginalLanguage string `json:"original_language"`
+	FirstAirDate     string `json:"first_air_date"`
+	EpisodeRunTime   []int  `json:"episode_run_time"` // often empty now
+	LastEpisode      *struct {
+		Runtime int `json:"runtime"`
+	} `json:"last_episode_to_air"`
 	Tagline             string           `json:"tagline"`
 	Overview            string           `json:"overview"`
 	Popularity          float64          `json:"popularity"`
@@ -283,8 +286,13 @@ func (c *Client) Title(ctx context.Context, x meta.IDs, kind string, langs []str
 		Credits:          credits(t.CreatedBy, t.Credits),
 		Companies:        companies(t.ProductionCompanies),
 	}
-	if len(t.EpisodeRunTime) > 0 {
+	switch {
+	case len(t.EpisodeRunTime) > 0:
 		out.RuntimeMin = t.EpisodeRunTime[0]
+	case t.LastEpisode != nil:
+		// TMDB leaves episode_run_time empty for many series: the latest
+		// episode's runtime stands for a typical one.
+		out.RuntimeMin = t.LastEpisode.Runtime
 	}
 	for _, s := range t.Seasons {
 		out.Seasons = append(out.Seasons, provider.Season{Number: s.SeasonNumber, Episodes: s.EpisodeCount})

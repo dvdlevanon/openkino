@@ -1,5 +1,5 @@
 {
-  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording",
+  "note": "hand-written from the TMDB API v3 docs (2026-11-23); replace with a real recording. episode_run_time is empty, as TMDB now sends it for this series (checked against the live API 2026-11-23).",
   "request": {
     "method": "GET",
     "path": "/3/tv/1396",
@@ -14,10 +14,7 @@
       "original_name": "Breaking Bad",
       "original_language": "en",
       "first_air_date": "2008-01-20",
-      "episode_run_time": [
-        45,
-        47
-      ],
+      "episode_run_time": [],
       "tagline": "Remember my name",
       "status": "Ended",
       "overview": "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.",
@@ -124,6 +121,13 @@
             }
           }
         ]
+      },
+      "last_episode_to_air": {
+        "id": 62161,
+        "name": "Felina",
+        "season_number": 5,
+        "episode_number": 16,
+        "runtime": 56
       }
     }
   }
