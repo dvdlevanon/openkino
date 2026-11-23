@@ -48,7 +48,7 @@ CREATE TABLE videos (
     duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
     width       INTEGER NOT NULL,
     height      INTEGER NOT NULL,
-    hdr         TEXT    NOT NULL CHECK (hdr IN ('sdr', 'hdr10')),
+    hdr         TEXT    NOT NULL CHECK (hdr IN ('sdr', 'hdr10', 'hlg')),
     size_bytes  INTEGER NOT NULL,
     CHECK ((episode_id IS NULL) = (id = title_id))
 ) STRICT;

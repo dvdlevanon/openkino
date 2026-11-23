@@ -37,6 +37,7 @@ const (
 const (
 	SDR   = "sdr"
 	HDR10 = "hdr10"
+	HLG   = "hlg"
 )
 
 // Search hit kinds.

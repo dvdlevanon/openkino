@@ -78,6 +78,14 @@ hevc_hdr10_mkv() {
 		-c:a aac -b:a 64k "$out/hevc_hdr10.mkv"
 }
 
+# HEVC 10-bit with HLG signalling: HLG must stay HLG.
+hevc_hlg_mkv() {
+	ff "${video_src[@]}" "${tone_a[@]}" -map 0 -map 1 \
+		-c:v libx265 -preset ultrafast -pix_fmt yuv420p10le \
+		-x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc" \
+		-c:a aac -b:a 64k "$out/hevc_hlg.mkv"
+}
+
 # A file cut in half: probe must report it, not crash.
 truncated_mkv() {
 	local full="$out/h264_aac.mkv"
@@ -97,6 +105,7 @@ main() {
 	multi_audio_mkv
 	embedded_subs_mkv
 	hevc_hdr10_mkv
+	hevc_hlg_mkv
 	truncated_mkv
 	not_video
 }

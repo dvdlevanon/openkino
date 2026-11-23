@@ -347,7 +347,7 @@ func TestValidate(t *testing.T) {
 			`video.source.oshash: "8E245D9679D31E12" must be 16 lower-case hex digits`,
 			"video.probe.duration_ms: must be more than zero",
 			"video.probe.video: width and height must be more than zero, got 0x800",
-			`video.probe.video.hdr: "dolby-vision" must be sdr or hdr10`,
+			`video.probe.video.hdr: "dolby-vision" must be sdr, hdr10 or hlg`,
 			"video.probe.audio[1].index: 0 is listed twice",
 			"video.probe.audio[1].channels: must be at least 1, got 0",
 		}},

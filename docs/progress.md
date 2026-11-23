@@ -29,7 +29,7 @@
 | 21 | Sync map: apply and export (hold vs slide) | done | `internal/syncmap` (see below). Exact cue times tested before, inside and after slides and holds, across a backward jump, at 0, and through export |
 | 22 | Job state: `job.json`, step markers | done | `internal/job` (see below). A worker process is killed with SIGKILL inside the encode step; the job then resumes at encode, with probe still done and the lock free |
 
-**Phase 0 complete, reviewed 2026-11-23. Phase 1 (Primitives, tasks 8-22) complete: waiting for review.**
+**Phase 0 and Phase 1 complete, reviewed 2026-11-23.** Phase 2 (CLI, tasks 23-24) in progress.
 
 ### Task 22: Job state
 
@@ -370,28 +370,20 @@ gc: {trash_days: 30}
 
 ## Spec questions
 
-- **Sync anchor times (task 21).** The spec's example ("00:00 → +1s, 20:23 → +2s") doesn't say in
-  which timeline an anchor's time is. I took the subtitle file's own timeline (before the shift):
-  the shift is then a plain piecewise-linear function of the cue time, the same in Go and in the
-  player. The player creates an anchor from the paused video time by subtracting the current
-  offset. OK?
+None open.
 
-- **HLG (task 12).** The spec covers SDR and HDR10 only. Probe classifies HLG (and Dolby Vision
-  8.4, whose base layer is HLG) and, for now, `Check` sends it to `failed/` with "HLG HDR is not
-  supported yet". The alternative is to keep HLG as is (AV1 carries it fine, and browsers play it),
-  which would add `hlg` to the dynamic ranges in `meta.json`. Which do you want?
-- **Dolby Vision 8.1 / 7 (task 12).** Counted as HDR10: the AV1 encode keeps the HDR10 base layer
-  and its metadata and drops the Dolby Vision layer. OK?
+### Accepted at the Phase 1 review (2026-11-23)
 
-- **`meta.json` shape (task 8)**, please confirm:
-  - Metadata in several languages: each title keeps `text` per configured metadata language.
-    `catalog.db` has one title/overview column, so `build` stores the text picked by
-    `languages.metadata` order, and puts the other languages' titles into the search index (so a
-    Hebrew title finds the movie even when English is first).
-  - The file hash kept in `meta.json` (and used for `ok-<hash>`) is the 64-bit OpenSubtitles hash:
-    cheap on huge files, and what subtitle hash matching needs anyway.
-  - Subtitle file names are `subs/<lang>.<source>-<source id>.vtt` (e.g. `he.opensubtitles-101.vtt`,
-    `en.embedded-2.vtt`), so ids from different sources cannot collide.
+- **HLG is kept as HLG** (not sent to `failed/`): `hlg` is a dynamic range in `meta.json` and
+  `catalog.db` next to `sdr` and `hdr10`; the encoder passes HLG's colour tags through (tested with
+  a generated HLG clip). Dolby Vision 8.4 (HLG base layer) counts as HLG.
+- Dolby Vision 8.1 and 7 count as HDR10 (the HDR10 base layer is kept, the Dolby Vision layer dropped).
+- Sync anchor times are in the subtitle file's own timeline.
+- `meta.json`: text per metadata language (the catalog shows the first configured one and indexes
+  the others' titles for search); the file hash is the OpenSubtitles hash; subtitle files are
+  `subs/<lang>.<source>-<source id>.vtt`.
+- The catalog schema's `hdr` CHECK was widened in `0001_init.sql` itself rather than in a new
+  migration: nothing has shipped, and `build` always writes a fresh catalog.
 
 ### Accepted at the Phase 0 review (2026-11-23)
 

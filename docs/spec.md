@@ -98,7 +98,7 @@ Every title in `library/` is one MP4 with AV1 video, all original audio tracks i
 | Part | Spec | Notes |
 | --- | --- | --- |
 | Container | MP4, `+faststart` | Index at the front so playback and seeking start at once |
-| Video | AV1, 10-bit 4:2:0, SVT-AV1 via ffmpeg | Source resolution kept, 4K included, never upscaled; HDR stays HDR (HDR10 metadata kept), SDR stays SDR; CRF and preset in config |
+| Video | AV1, 10-bit 4:2:0, SVT-AV1 via ffmpeg | Source resolution kept, 4K included, never upscaled; HDR stays HDR (HDR10 metadata kept, HLG kept as HLG), SDR stays SDR; CRF and preset in config |
 | Audio | AAC, every source track kept | Channels as in the source (5.1 stays 5.1), no extra stereo track; language and title tags kept |
 | Subtitles | WebVTT, UTF-8, `subs/<lang>.<source-id>.vtt` | Never burned in; text subs extracted from the source |
 | Images | Resized copies of every original | JPEG: common, easy to work with, and Go writes it with no extra library |
@@ -371,6 +371,7 @@ None right now.
 | 2026-11-22 | Every video folder has a self-contained `meta.json` (incl. source hash, release name, subtitle candidates) |
 | 2026-11-22 | `state.db` holds all user state (choices, sync, style, progress, account usage); no `subs.json` |
 | 2026-11-23 | Phase 0 review: keep `openkino config`; extra catalog tables `videos` and `search_docs`; subtitle choice per video (or series) and language with a confirmed flag; CLI on the standard library, no cobra/viper |
+| 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-22 | Providers: small Go interfaces, compiled in, priority + fallback chain; TMDB v3 first. No dynamic plugins |
 | 2026-11-22 | Brains: every judgment is an interface returning decision, confidence and reason |
 | 2026-11-22 | SQLite only, no ORM, sqlc; storage behind interfaces |

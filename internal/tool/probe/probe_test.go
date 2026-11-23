@@ -47,6 +47,8 @@ func TestFixtures(t *testing.T) {
 			"video: codec is h264, not AV1, 8-bit, not 10-bit; remux: container is matroska, not MP4, 2 subtitle stream(s) inside (kept as separate files)"},
 		{testkit.HEVCHDR10, "matroska", false, "hevc/yuv420p10le/hdr10", stereo(""), 0,
 			"video: codec is hevc, not AV1; remux: container is matroska, not MP4"},
+		{testkit.HEVCHLG, "matroska", false, "hevc/yuv420p10le/hlg", stereo(""), 0,
+			"video: codec is hevc, not AV1; remux: container is matroska, not MP4"},
 		{testkit.Truncated, "matroska", false, "h264/yuv420p/sdr", stereo("en"), 0,
 			"cannot be used: the file is cut short: it should last 2.0s but ends at 0.9s"},
 	}
@@ -199,8 +201,9 @@ func TestHLG(t *testing.T) {
 	if r.Video.HDR != HLG || r.Container != "mpegts" {
 		t.Errorf("hlg: %+v", r)
 	}
-	if rep := Check(r); rep.Fatal != "HLG HDR is not supported yet (only SDR and HDR10)" {
-		t.Errorf("hlg report: %+v", rep)
+	// HLG is kept: only the codec and container need work.
+	if got := Check(r).String(); got != "video: codec is hevc, not AV1; remux: container is mpegts, not MP4" {
+		t.Errorf("hlg report: %s", got)
 	}
 }
 

@@ -98,6 +98,14 @@ func TestEncodeHDR10(t *testing.T) {
 	}
 }
 
+func TestEncodeHLG(t *testing.T) {
+	_, _, out := encode(t, fast, testkit.HEVCHLG)
+	v := out.Video
+	if v.Codec != "av1" || v.HDR != probe.HLG || v.ColorTransfer != "arib-std-b67" || v.ColorPrimaries != "bt2020" {
+		t.Errorf("video %+v", v)
+	}
+}
+
 func TestRemuxOnly(t *testing.T) {
 	// AV1 + AAC without faststart: nothing is re-encoded.
 	plan, in, out := encode(t, fast, testkit.AV1AACNoFaststart)

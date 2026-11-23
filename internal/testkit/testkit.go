@@ -28,6 +28,7 @@ const (
 	MultiAudio        = "multi_audio.mkv"         // eng AAC 5.1 + heb AC-3 stereo
 	EmbeddedSubs      = "embedded_subs.mkv"       // eng (tagged) + untagged Hebrew SRT
 	HEVCHDR10         = "hevc_hdr10.mkv"          // HDR10 signalling and mastering metadata
+	HEVCHLG           = "hevc_hlg.mkv"            // HLG signalling
 	Truncated         = "truncated.mkv"           // cut in half
 	NotVideo          = "not_video.mkv"           // text with a video extension
 )

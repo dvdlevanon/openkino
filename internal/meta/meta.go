@@ -49,6 +49,7 @@ const (
 const (
 	SDR   = "sdr"
 	HDR10 = "hdr10"
+	HLG   = "hlg"
 )
 
 // Doc is one meta.json document: *Movie, *Series, *Episode, *Person or *Company.

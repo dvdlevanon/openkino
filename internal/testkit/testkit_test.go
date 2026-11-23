@@ -21,6 +21,7 @@ func TestMediaFixtures(t *testing.T) {
 		{MultiAudio, []string{"codec_name=aac|channels=6", "tag:language=eng", "codec_name=ac3|channels=2", "tag:language=heb", "tag:title=Hebrew dub"}},
 		{EmbeddedSubs, []string{"codec_name=subrip", "tag:language=eng"}},
 		{HEVCHDR10, []string{"codec_name=hevc|pix_fmt=yuv420p10le", "color_transfer=smpte2084", "color_primaries=bt2020"}},
+		{HEVCHLG, []string{"codec_name=hevc|pix_fmt=yuv420p10le", "color_transfer=arib-std-b67"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

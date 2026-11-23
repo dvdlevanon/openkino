@@ -20,11 +20,11 @@ import (
 	"github.com/dvdlevanon/openkino/internal/meta"
 )
 
-// Dynamic ranges a file can have. Only SDR and HDR10 are in the library.
+// Dynamic ranges a file can have. SDR, HDR10 and HLG are kept as they are.
 const (
 	SDR         = meta.SDR
 	HDR10       = meta.HDR10
-	HLG         = "hlg"
+	HLG         = meta.HLG
 	DolbyVision = "dolby-vision" // with no HDR10 or HLG base layer (profile 5)
 )
 

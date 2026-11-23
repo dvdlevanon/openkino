@@ -215,8 +215,8 @@ func (v *validator) video(field string, x *Video) {
 			v.add(f+".video", "width and height must be more than zero, got %dx%d", p.Video.Width, p.Video.Height)
 		}
 		v.nonNegative(f+".video.bit_depth", int64(p.Video.BitDepth))
-		if p.Video.HDR != SDR && p.Video.HDR != HDR10 {
-			v.add(f+".video.hdr", "%q must be sdr or hdr10", p.Video.HDR)
+		if p.Video.HDR != SDR && p.Video.HDR != HDR10 && p.Video.HDR != HLG {
+			v.add(f+".video.hdr", "%q must be sdr, hdr10 or hlg", p.Video.HDR)
 		}
 		v.number(f+".video.fps", p.Video.FPS)
 		seen := map[int]bool{}

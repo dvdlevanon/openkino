@@ -63,7 +63,7 @@ func (r Report) String() string {
 
 // Check compares a probe result with the media spec: one MP4 with
 // faststart, AV1 10-bit 4:2:0 video, every audio track AAC (channels kept),
-// nothing else inside; SDR or HDR10, resolution as is.
+// nothing else inside; SDR, HDR10 or HLG and resolution as they are.
 func Check(r *Result) Report {
 	var rep Report
 	switch {
@@ -72,9 +72,6 @@ func Check(r *Result) Report {
 		return rep
 	case r.Video.HDR == DolbyVision:
 		rep.Fatal = fmt.Sprintf("Dolby Vision profile %d has no HDR10 base layer to keep", r.Video.DolbyVision.Profile)
-		return rep
-	case r.Video.HDR == HLG:
-		rep.Fatal = "HLG HDR is not supported yet (only SDR and HDR10)"
 		return rep
 	case r.Video.Width <= 0 || r.Video.Height <= 0:
 		rep.Fatal = "the video stream has no size"
