@@ -105,7 +105,8 @@ func TestSearchMovie(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 101 was found by hash and by id: one result, a hash match, first.
-	// The pt-BR one from the hash search is not a wanted language.
+	// The pt-BR one from the hash search is not a wanted language, and 105
+	// shares the hash but is another title.
 	want := []provider.SubtitleResult{
 		{Provider: Name, ID: "101", Language: "en", ReleaseName: "Heat.1995.1080p.BluRay.x264-AMIABLE",
 			FileName: "Heat.1995.1080p.BluRay.x264-AMIABLE.srt", FPS: 23.976, Downloads: 52000, HashMatch: true},
@@ -132,6 +133,49 @@ func TestSearchMovie(t *testing.T) {
 	got, err = c.SearchSubtitles(ctx, provider.SubtitleQuery{Languages: []string{"pt"}, OSHash: "8e245d9679d31e12"})
 	if err != nil || len(got) != 1 || got[0].ID != "103" || got[0].Language != "pt" {
 		t.Errorf("pt search = %+v, %v", got, err)
+	}
+}
+
+func TestSearchReadsEveryPage(t *testing.T) {
+	srv := fakes.OpenSubtitles(t)
+	c := newClient(t, srv, openState(t))
+	got, err := c.SearchSubtitles(ctx, provider.SubtitleQuery{Languages: []string{"he"}, IDs: meta.IDs{TMDB: 949}})
+	if err != nil || len(got) != 2 || got[0].ID != "111" || got[1].ID != "112" {
+		t.Errorf("SearchSubtitles = %+v, %v", got, err)
+	}
+	reqs := srv.Requests()
+	if len(reqs) != 2 || reqs[0].Query.Has("page") || reqs[1].Query.Get("page") != "2" {
+		t.Errorf("requests: %+v", reqs)
+	}
+}
+
+func TestHashMatchesOfOtherTitlesAreDropped(t *testing.T) {
+	srv := fakes.OpenSubtitles(t)
+	c := newClient(t, srv, openState(t))
+	// Without an id the hash is all there is to go by.
+	got, err := c.SearchSubtitles(ctx, provider.SubtitleQuery{Languages: []string{"en"}, OSHash: "8e245d9679d31e12"})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("hash only = %+v, %v", got, err)
+	}
+	for _, q := range []provider.SubtitleQuery{
+		{Languages: []string{"en"}, OSHash: "8e245d9679d31e12", IDs: meta.IDs{IMDb: "tt0113277"}},
+		{Languages: []string{"en"}, OSHash: "8e245d9679d31e12", IDs: meta.IDs{TMDB: 949}},
+	} {
+		got, err := c.SearchSubtitles(ctx, q)
+		if err != nil || len(got) != 1 || got[0].ID != "101" || !got[0].HashMatch {
+			t.Errorf("SearchSubtitles(%+v) = %+v, %v", q.IDs, got, err)
+		}
+	}
+	// The other file is an episode: it counts for that episode only.
+	vikings := func(season, number int) provider.SubtitleQuery {
+		return provider.SubtitleQuery{Languages: []string{"en"}, OSHash: "8e245d9679d31e12",
+			IDs: meta.IDs{IMDb: "tt2306299"}, Season: season, Number: number}
+	}
+	if got, _ := c.SearchSubtitles(ctx, vikings(2, 1)); len(got) != 1 || got[0].ID != "105" || !got[0].HashMatch {
+		t.Errorf("Vikings S02E01 = %+v", got)
+	}
+	if got, err := c.SearchSubtitles(ctx, vikings(2, 2)); !errors.Is(err, provider.ErrNotFound) {
+		t.Errorf("Vikings S02E02 = %+v, %v", got, err)
 	}
 }
 

@@ -1,5 +1,5 @@
 {
-  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Search by the source file's OpenSubtitles hash.",
+  "note": "hand-written from the OpenSubtitles REST API v1 docs (2026-11-23); replace with a real recording. Search by the source file's OpenSubtitles hash. 5004 is another file with the same hash (seen live: hashes collide), an episode of another series.",
   "request": {
     "method": "GET",
     "path": "/api/v1/subtitles",
@@ -10,7 +10,7 @@
   "response": {
     "body": {
       "total_pages": 1,
-      "total_count": 2,
+      "total_count": 3,
       "per_page": 60,
       "page": 1,
       "data": [
@@ -70,6 +70,38 @@
                 "file_id": 103,
                 "cd_number": 1,
                 "file_name": "Heat.pt-BR.srt"
+              }
+            ]
+          }
+        },
+        {
+          "id": "5004",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "5004",
+            "language": "en",
+            "download_count": 323033,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "votes": 0,
+            "ratings": 0.0,
+            "from_trusted": false,
+            "moviehash_match": true,
+            "release": "Vikings.S02E01.HDTV.x264-EXCELLENCE",
+            "feature_details": {
+              "feature_type": "Episode",
+              "year": 2014,
+              "title": "Brother's War",
+              "imdb_id": 3358048,
+              "parent_imdb_id": 2306299,
+              "season_number": 2,
+              "episode_number": 1
+            },
+            "files": [
+              {
+                "file_id": 105,
+                "cd_number": 1,
+                "file_name": "Vikings.S02E01.HDTV.x264-EXCELLENCE"
               }
             ]
           }

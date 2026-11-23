@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,7 +18,8 @@ import (
 )
 
 type searchResponse struct {
-	Data []struct {
+	TotalPages int `json:"total_pages"`
+	Data       []struct {
 		ID         string `json:"id"`
 		Attributes struct {
 			Language       string  `json:"language"`
@@ -25,6 +27,7 @@ type searchResponse struct {
 			FPS            float64 `json:"fps"`
 			MoviehashMatch bool    `json:"moviehash_match"`
 			Release        string  `json:"release"`
+			Feature        feature `json:"feature_details"`
 			Files          []struct {
 				FileID   int64  `json:"file_id"`
 				FileName string `json:"file_name"`
@@ -32,6 +35,20 @@ type searchResponse struct {
 		} `json:"attributes"`
 	} `json:"data"`
 }
+
+// feature is the title a subtitle belongs to. IMDb ids are bare numbers.
+type feature struct {
+	IMDb       int64 `json:"imdb_id"`
+	TMDB       int64 `json:"tmdb_id"`
+	ParentIMDb int64 `json:"parent_imdb_id"`
+	ParentTMDB int64 `json:"parent_tmdb_id"`
+	Season     int   `json:"season_number"`
+	Episode    int   `json:"episode_number"`
+}
+
+// maxPages caps how many result pages one search reads (50 per page). A
+// popular title in two languages can fill two or three.
+const maxPages = 5
 
 // SearchSubtitles implements provider.SubtitleProvider. It searches by the
 // source file's hash and by the title's ids and merges both (a file found by
@@ -45,26 +62,28 @@ func (c *Client) SearchSubtitles(ctx context.Context, q provider.SubtitleQuery) 
 	langs := slices.Sorted(slices.Values(q.Languages))
 	base := func() url.Values { return url.Values{"languages": {strings.Join(langs, ",")}} }
 
-	var searches []url.Values
+	var searches []search
 	if q.OSHash != "" {
 		v := base()
 		v.Set("moviehash", q.OSHash)
-		searches = append(searches, v)
+		// The same hash can belong to other files: a hash match counts
+		// only for the title being searched, when it is known.
+		searches = append(searches, search{v, owns(q)})
 	}
 	if v := idQuery(q, base()); v != nil {
-		searches = append(searches, v)
+		searches = append(searches, search{v, nil})
 	}
 
 	var out []provider.SubtitleResult
-	for _, v := range searches {
-		if err := c.search(ctx, v, q.Languages, &out); err != nil {
+	for _, s := range searches {
+		if err := c.search(ctx, s, q.Languages, &out); err != nil {
 			return nil, err
 		}
 	}
 	if len(out) == 0 && q.ReleaseName != "" {
 		v := base()
 		v.Set("query", strings.ToLower(q.ReleaseName))
-		if err := c.search(ctx, v, q.Languages, &out); err != nil {
+		if err := c.search(ctx, search{v, nil}, q.Languages, &out); err != nil {
 			return nil, err
 		}
 	}
@@ -108,16 +127,59 @@ func idQuery(q provider.SubtitleQuery, v url.Values) url.Values {
 	return v
 }
 
-func (c *Client) search(ctx context.Context, v url.Values, want []string, out *[]provider.SubtitleResult) error {
-	var resp searchResponse
-	if err := c.call(ctx, http.MethodGet, "/api/v1/subtitles", v, nil, c.accounts[0].APIKey, "", &resp); err != nil {
-		return classify(err)
+// owns reports whether a result belongs to the title (or episode) q is
+// for; nil when q names no id and anything goes.
+func owns(q provider.SubtitleQuery) func(feature) bool {
+	var imdb int64
+	if ids.IsIMDbTitle(q.IDs.IMDb) {
+		imdb, _ = strconv.ParseInt(strings.TrimPrefix(q.IDs.IMDb, "tt"), 10, 64)
 	}
+	tmdb := q.IDs.TMDB
+	if imdb == 0 && tmdb == 0 {
+		return nil
+	}
+	same := func(i, t int64) bool { return (imdb != 0 && i == imdb) || (tmdb != 0 && t == tmdb) }
+	if q.Number > 0 {
+		return func(f feature) bool {
+			return same(f.ParentIMDb, f.ParentTMDB) && f.Season == q.Season && f.Episode == q.Number
+		}
+	}
+	return func(f feature) bool { return same(f.IMDb, f.TMDB) }
+}
+
+// search is one search's query and, if set, the filter its results pass.
+type search struct {
+	query url.Values
+	keep  func(feature) bool
+}
+
+// search runs s, reading up to maxPages pages, and adds the results in
+// wanted languages to out.
+func (c *Client) search(ctx context.Context, s search, want []string, out *[]provider.SubtitleResult) error {
+	for page := 1; page <= maxPages; page++ {
+		v := s.query
+		if page > 1 {
+			v = maps.Clone(s.query)
+			v.Set("page", strconv.Itoa(page))
+		}
+		var resp searchResponse
+		if err := c.call(ctx, http.MethodGet, "/api/v1/subtitles", v, nil, c.accounts[0].APIKey, "", &resp); err != nil {
+			return classify(err)
+		}
+		c.add(resp, s.keep, want, out)
+		if page >= resp.TotalPages {
+			return nil
+		}
+	}
+	return nil
+}
+
+func (c *Client) add(resp searchResponse, keep func(feature) bool, want []string, out *[]provider.SubtitleResult) {
 	for _, d := range resp.Data {
 		a := d.Attributes
 		// "pt-BR" and "zh-CN" are regional variants of ISO 639-1 codes.
 		language, _, _ := strings.Cut(strings.ToLower(a.Language), "-")
-		if len(a.Files) != 1 || !slices.Contains(want, language) {
+		if len(a.Files) != 1 || !slices.Contains(want, language) || (keep != nil && !keep(a.Feature)) {
 			continue
 		}
 		r := provider.SubtitleResult{
@@ -136,7 +198,6 @@ func (c *Client) search(ctx context.Context, v url.Values, want []string, out *[
 		}
 		*out = append(*out, r)
 	}
-	return nil
 }
 
 // DownloadSubtitle implements provider.SubtitleProvider. It counts the

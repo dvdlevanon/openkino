@@ -1,0 +1,48 @@
+{
+  "note": "hand-written in the shape of a live answer (2026-11-23). Search by TMDB id, two pages of results (the live API pages at 50).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/subtitles",
+    "query": {
+      "tmdb_id": "949",
+      "page": "2"
+    }
+  },
+  "response": {
+    "body": {
+      "total_pages": 2,
+      "total_count": 2,
+      "per_page": 1,
+      "page": 2,
+      "data": [
+        {
+          "id": "7002",
+          "type": "subtitle",
+          "attributes": {
+            "subtitle_id": "7002",
+            "language": "he",
+            "download_count": 1336,
+            "hearing_impaired": false,
+            "fps": 23.976,
+            "moviehash_match": false,
+            "release": "heat.1995.ws.complete.multi.int.ntsc.dvdr-ndn",
+            "feature_details": {
+              "feature_type": "Movie",
+              "year": 1995,
+              "title": "Heat",
+              "imdb_id": 113277,
+              "tmdb_id": 949
+            },
+            "files": [
+              {
+                "file_id": 112,
+                "cd_number": 1,
+                "file_name": "heat.1995.ws.complete.multi.int.ntsc.dvdr-ndn.srt"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -46,6 +46,24 @@
 - The key lives only in `openkino.yaml` on the drive; nothing in the repo has it. The fixtures are
   still hand-written (shapes verified against the live answers).
 
+### OpenSubtitles checked against the live API (2026-11-23)
+
+- With a real API key, subtitle search ran live: a movie by IMDb id and by TMDB id, an episode
+  by the series' id plus season and episode, the release-name fallback, a hash search, and an
+  empty answer (not found). The download answer (`link`, `remaining`) has the shape we parse.
+- Two gaps fixed:
+  - **Paging.** The API answers 50 per page; we read only page 1, so Heat in he+en kept 10 of
+    its 16 Hebrew subtitles. Searches now follow `total_pages`, up to 5 pages.
+  - **Hash collisions.** A hash search returns every file with that hash, including other
+    titles (live: one hash matched Vikings, Futurama and two films). A hash match scores 1, so
+    a stranger could win. Hash results now count only when `feature_details` names the title
+    searched (for an episode: the series, season and episode); with no id, all are kept.
+    Sending the id along with the hash does not filter them on the server.
+- Not checked live: login and downloads through an account, since no username and password
+  were given. Downloads with only an API key also work (5 a day), but accounts stay required,
+  as the spec says. The login answer's `base_url` (a VIP account gets another host) is ignored.
+- The key lives only in `openkino.yaml` on the drive; nothing in the repo has it.
+
 ### Task 27: media and pictures
 
 - `GET /media/{videoId}/video` (`video/mp4`), `GET /media/{videoId}/subs/{file}` (`text/vtt;
