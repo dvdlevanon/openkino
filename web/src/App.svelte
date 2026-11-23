@@ -9,6 +9,7 @@
   import Browse from './pages/Browse.svelte';
   import Search from './pages/Search.svelte';
   import History from './pages/History.svelte';
+  import Queue from './pages/Queue.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
@@ -23,6 +24,7 @@
     ['/browse', Browse],
     ['/search', Search],
     ['/history', History],
+    ['/queue', Queue],
     ['/watch/:videoId', Watch],
   ];
 

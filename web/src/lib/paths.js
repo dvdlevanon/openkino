@@ -43,6 +43,7 @@ export const links = {
   browse: (params = {}) => '/browse' + query(params),
   search: (q) => '/search' + query({ q }),
   history: () => '/history',
+  queue: () => '/queue',
   watch: (videoId, from) => '/watch/' + seg(videoId) + query({ t: from }),
 };
 

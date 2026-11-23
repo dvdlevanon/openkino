@@ -41,8 +41,9 @@
 
 | 34 | Deferred encode: ingest without video encodes | done | See below. e2e: after `ingest.sh` Heat's MKV is in the library as `video.mkv`, served as `video/x-matroska`, with its embedded subtitles extracted, nothing in `raw/` or the trash, and `check` clean |
 | 35 | Deferred encode: `encode <video id>`, `queue`, `encode.sh` | done | See below. e2e: the queue follows the order in `state.db`, `encode.sh --limit 1` encodes just the first, a half-written file is thrown away, a swap cut short is finished, the source is deleted (not trashed), the catalog is rebuilt, and an empty queue says so |
+| 36 | Deferred encode: the encode queue in the API and UI | done | See below. e2e: `GET`/`PUT /api/encode-queue` (an id that does not wait is a 400; `openkino queue` follows the new order; encoded videos leave it); in Chromium, the queue page's "Top" and a title page's "Encode next" reorder it |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 5 (Refresh) is waiting for review; phase 6 (Deferred encode) is in progress.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh) and 6 (Deferred encode) are waiting for review.
 
 ### Task 33: refresh
 
@@ -85,6 +86,17 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Task 36: the encode queue in the UI
+
+- `GET /api/encode-queue` (items with poster, codec, size, length, estimate; the running encode's
+  percent and time left) and `PUT /api/encode-queue` (`{"video_ids": [...]}`, the full new order).
+  The server reads the queue from the library's `meta.json` files, through the ingest code, so it
+  is right even before `build`.
+- A "Queue" page (header link; not on the phone's tab bar, which has five places) with "Top", "↑"
+  and "↓" per video, and on movie and series pages a note that the video waits for its encode,
+  with "Encode next" (all of a series' waiting episodes go first, in their order). Ordering logic
+  in `web/src/lib/queue.js`, tested with `node --test`.
 
 ### After phase 5: a readable `openkino jobs` (2026-11-23)
 

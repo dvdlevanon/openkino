@@ -28,7 +28,7 @@ type Server struct {
 	L       layout.Layout
 	Cfg     *config.Config
 	State   state.Store
-	Ingest  *ingest.Env // find more, export
+	Ingest  *ingest.Env // find more, export, the encode queue
 	Log     *slog.Logger
 	catalog *catalogHolder
 	// Now is the clock; tests set it.
@@ -65,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/companies/{id}", s.withProfile(s.getCompany))
 	mux.HandleFunc("GET /api/search", s.getSearch)
 	mux.HandleFunc("GET /api/history", s.withProfile(s.getHistory))
+	mux.HandleFunc("GET /api/encode-queue", s.getEncodeQueue)
 	// Writes.
 	mux.HandleFunc("PUT /api/profiles/{id}/subtitle-style", s.putStyle)
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
@@ -74,6 +75,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/subtitles/{videoId}/sync", s.putSync)
 	mux.HandleFunc("POST /api/subtitles/{videoId}/export", s.postExport)
 	mux.HandleFunc("POST /api/subtitles/{videoId}/requests", s.postRequest)
+	mux.HandleFunc("PUT /api/encode-queue", s.putEncodeQueue)
 	// Files.
 	mux.HandleFunc("GET /media/{videoId}/video", s.getVideoFile)
 	mux.HandleFunc("GET /media/{videoId}/subs/{file}", s.getSubtitleFile)

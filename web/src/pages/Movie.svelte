@@ -3,6 +3,7 @@
   import Credits from '../components/Credits.svelte';
   import GenreLinks from '../components/GenreLinks.svelte';
   import UpNext from '../components/UpNext.svelte';
+  import EncodeNext from '../components/EncodeNext.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
@@ -54,6 +55,7 @@
         </div>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
+      <EncodeNext titleId={title.id} />
       {#if title.overview}<p class="overview">{title.overview}</p>{/if}
       {#if video}<Choices {video} titleId={title.id} onchange={reload} />{/if}
     </div>

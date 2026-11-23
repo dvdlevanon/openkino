@@ -1,5 +1,6 @@
 <script>
   import Credits from '../components/Credits.svelte';
+  import EncodeNext from '../components/EncodeNext.svelte';
   import GenreLinks from '../components/GenreLinks.svelte';
   import Poster from '../components/Poster.svelte';
   import TitleCard from '../components/TitleCard.svelte';
@@ -89,6 +90,7 @@
         {#if creators}<span>Created by {creators}</span>{/if}
       </div>
       {#if title.overview}<p class="overview">{title.overview}</p>{/if}
+      <EncodeNext titleId={title.id} />
       <div class="actions">
         {#if next}
           <a class="btn primary" href={links.watch(next.video_id)}>
