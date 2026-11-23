@@ -52,7 +52,7 @@ func TestUIPhone(t *testing.T) {
 	b.click(`.tabbar a[href="/browse?kind=series"]`)
 	b.wait(`location.search === "?kind=series"`)
 	b.see("Breaking Bad")
-	b.wait(`document.querySelector('.tabbar a[aria-current=page]').textContent.trim() === "Series"`)
+	b.wait(`document.querySelector('.tabbar a[aria-current=page]')?.textContent.trim() === "Series"`)
 
 	// Search from its own page.
 	b.click(`header a[aria-label=Search]`)

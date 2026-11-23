@@ -79,14 +79,14 @@ func TestUIPlayer(t *testing.T) {
 	// Drawn by openkino, right to left.
 	b.seekTo(0.5)
 	b.cue("אל תיקשר לשום דבר")
-	b.wait(`document.querySelector('.cue').dir === "rtl" && document.querySelector('.cue').lang === "he"`)
+	b.wait(`document.querySelector('.cue')?.dir === "rtl" && document.querySelector('.cue')?.lang === "he"`)
 
 	// Too early by a second: nudge +1s here. An anchor at this point holds +1s.
 	b.clickText("Audio & subtitles")
 	b.see("Sync")
 	b.click(`button[aria-label="Subtitles 1 second later"]`)
 	b.cue("") // at 0.5 s nothing shows now
-	b.wait(`document.querySelector('[aria-label="Offset here"]').textContent === "+1.0s"`)
+	b.wait(`document.querySelector('[aria-label="Offset here"]')?.textContent === "+1.0s"`)
 	b.wait(`document.querySelectorAll('[aria-label="Sync anchors"] li').length === 1`)
 	until(t, "the sync map saved", func() bool { return len(he().Sync) == 1 })
 	if a := he().Sync[0]; a.AtMS != 500 || a.OffsetMS != 1000 || a.Mode != "hold" {
@@ -97,7 +97,7 @@ func TestUIPlayer(t *testing.T) {
 
 	// A fine nudge near the anchor moves it rather than adding one.
 	b.click(`button[aria-label="Subtitles 0.1 seconds earlier"]`)
-	b.wait(`document.querySelector('[aria-label="Offset here"]').textContent === "+0.9s"`)
+	b.wait(`document.querySelector('[aria-label="Offset here"]')?.textContent === "+0.9s"`)
 	until(t, "the nudge saved", func() bool { sync := he().Sync; return len(sync) == 1 && sync[0].OffsetMS == 900 })
 
 	// Export: the times go into the file and the map is cleared.
@@ -131,7 +131,7 @@ func TestUIPlayer(t *testing.T) {
 	// Another language.
 	b.clickText("English")
 	b.cue("I'm going to the coast.")
-	b.wait(`document.querySelector('.cue').dir !== "rtl"`)
+	b.wait(`document.querySelector('.cue')?.dir !== "rtl"`)
 
 	// Find more, live against the fake OpenSubtitles.
 	b.clickText("Find more English subtitles")

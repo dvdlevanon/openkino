@@ -142,7 +142,8 @@ func (b *browser) open(path string) {
 	b.run("open "+path, chromedp.Navigate(b.s.URL+path))
 }
 
-// wait waits until a JavaScript expression is true.
+// wait waits until a JavaScript expression is true. Write it so it is
+// false, not an error, while the page is still loading (a?.b).
 func (b *browser) wait(expr string) {
 	b.t.Helper()
 	b.run("wait for "+expr, void(chromedp.Poll[bool](expr, chromedp.WithPollingInterval(50*time.Millisecond))))

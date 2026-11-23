@@ -85,10 +85,10 @@ func TestUIMovie(t *testing.T) {
 	b.wait(`!!document.querySelector('a.play[href="/watch/tt0113277"]')`)
 
 	// Subtitle language: this profile's, remembered.
-	b.wait(`document.querySelector('select[name=subtitle-language]').value === "he"`)
+	b.wait(`document.querySelector('select[name=subtitle-language]')?.value === "he"`)
 	b.set(`select[name=subtitle-language]`, "en")
 	b.open("/title/tt0113277")
-	b.wait(`document.querySelector('select[name=subtitle-language]').value === "en"`)
+	b.wait(`document.querySelector('select[name=subtitle-language]')?.value === "en"`)
 
 	// Mark as watched, as Dana.
 	b.clickText("Mark as watched")

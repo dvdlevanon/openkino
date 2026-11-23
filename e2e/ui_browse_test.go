@@ -119,7 +119,7 @@ func TestUIBrowse(t *testing.T) {
 	b.see("Hebrew")
 	b.open("/browse?sublang=he&sort=-year")
 	cards(2)
-	b.wait(`document.querySelector('.results .card .name').textContent === "Breaking Bad"`) // 2008 before 1995
+	b.wait(`document.querySelector('.results .card .name')?.textContent === "Breaking Bad"`) // 2008 before 1995
 }
 
 func TestUIHistory(t *testing.T) {
