@@ -98,6 +98,17 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: encode.sh beside ingest.sh (2026-11-24)
+
+- `encode.sh` failed every title ("another encode is running") while `ingest.sh` made an audio
+  stopgap: both took `work/.encode`. Now the encode holds `work/.encode`, the stopgaps
+  `work/.audio`, and each also the video it changes (`work/.locks/<video id>`). `encode` exits 3
+  when another encode runs (encode.sh stops at once, saying so) and 4 when the stopgap has the video
+  (encode.sh goes on with the next and comes back after a minute; `OPENKINO_BUSY_WAIT` in tests).
+  The stopgap skips a video being encoded. Its progress is in `work/.audio`, so `queue` no longer
+  shows a stopgap as "ENCODING".
+- e2e `TestStopgapBesideEncode`, `TestEncodeShBusy`.
+
 ### After phase 10: posters never play (2026-11-24)
 
 - "Continue watching" and next-episode cards on the home page, and History's entries, went straight

@@ -1,10 +1,14 @@
 package e2e
 
 import (
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/testkit"
 )
@@ -115,5 +119,69 @@ func TestRefreshProbe(t *testing.T) {
 	}
 	if r := e.Run("refresh"); strings.Contains(r.Stdout, "probe:") {
 		t.Errorf("probed twice:\n%s", r.Stdout)
+	}
+}
+
+// holdLock holds a lock directory as another openkino process would, until
+// the test ends or release is called.
+func holdLock(t *testing.T, dir string) (release func()) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := job.Lock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	release = func() { once.Do(func() { _ = unlock() }) }
+	t.Cleanup(release)
+	return release
+}
+
+// TestStopgapBesideEncode: the audio stopgap runs while encode.sh encodes
+// (another video); a video being encoded is skipped.
+func TestStopgapBesideEncode(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
+	e.step(0, "scan")
+	e.runSteps("place")
+	holdLock(t, e.Path("work", ".encode")) // encode.sh at work on something else
+	r := e.Run("audio")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "done        tt0113277: stopgap until the encode") {
+		t.Fatalf("audio beside an encode: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+
+	// Heat itself being encoded: skipped, its encode fixes the audio.
+	e2 := newEnv(t)
+	e2.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
+	e2.step(0, "scan")
+	e2.runSteps("place")
+	holdLock(t, e2.Path("work", ".locks", "tt0113277"))
+	if r := e2.Run("audio"); r.Code != 0 || !strings.Contains(r.Stdout, "tt0113277: being encoded now") {
+		t.Errorf("audio on a video being encoded: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+}
+
+// TestEncodeShBusy: encode.sh stops at once when another runs, and skips a
+// video the stopgap is changing, coming back to it when it is free.
+func TestEncodeShBusy(t *testing.T) {
+	e := waitingEnv(t) // Heat and Breaking Bad S01E04
+	e.installBinary()
+	release := holdLock(t, e.Path("work", ".encode"))
+	r := runScript(t, e.Root, "encode.sh", "")
+	if r.Code != 1 || !strings.Contains(r.Stdout, "stopped: another encode.sh is running") || strings.Count(r.Stdout, "== encode ") != 1 {
+		t.Errorf("encode.sh beside another: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	release()
+
+	// The stopgap holds Heat for a while: the episode goes first, then Heat.
+	heat := holdLock(t, e.Path("work", ".locks", "tt0113277"))
+	go func() { time.Sleep(3 * time.Second); heat() }()
+	t.Setenv("OPENKINO_BUSY_WAIT", "2")
+	r = runScript(t, e.Root, "encode.sh", "")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "waiting a minute: the audio stopgap is changing tt0113277") ||
+		!strings.Contains(r.Stdout, "done: 2 encoded, nothing left to encode") {
+		t.Errorf("encode.sh with a busy video: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
 	}
 }

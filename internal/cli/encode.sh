@@ -37,6 +37,7 @@ trap 'echo; echo "stopped: the video being encoded keeps its source"; exit 130' 
 "$ok" queue
 done=0
 failed=" " # videos that failed this run: not tried again until the next run
+busy=" "   # videos the audio stopgap (ingest.sh, refresh.sh) is changing now: tried again later
 while :; do
 	if [ "$limit" -gt 0 ] && [ "$done" -ge "$limit" ]; then
 		say "done: $done encoded (--limit $limit)"
@@ -48,18 +49,31 @@ while :; do
 	fi
 	next=""
 	for id in $("$ok" queue --ids); do # read again each time: the order may change in the UI
-		case "$failed" in *" $id "*) ;; *) next=$id; break ;; esac
+		case "$failed$busy" in *" $id "*) ;; *) next=$id; break ;; esac
 	done
 	if [ -z "$next" ]; then
+		if [ "$busy" != " " ]; then
+			say "waiting a minute: the audio stopgap is changing$busy"
+			sleep "${OPENKINO_BUSY_WAIT:-60}"
+			busy=" "
+			continue
+		fi
 		say "done: $done encoded, nothing left to encode"
 		break
 	fi
 	say "encode $next (started $(date +%H:%M))"
-	if "$ok" encode "$next"; then
+	"$ok" encode "$next"
+	case $? in
+	0)
 		done=$((done + 1))
 		"$ok" build >/dev/null || exit 1 # the UI shows it encoded
-	else
-		failed="$failed$next "
-	fi
+		;;
+	3)
+		say "stopped: another encode.sh is running (one at a time)"
+		exit 1
+		;;
+	4) busy="$busy$next " ;; # the stopgap has it: the next one first
+	*) failed="$failed$next " ;;
+	esac
 done
 [ "$failed" = " " ] || { echo "failed:$failed(see the messages above)"; exit 1; }

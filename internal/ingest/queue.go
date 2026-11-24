@@ -20,6 +20,7 @@ import (
 // Files of the library encode, in work/.encode/.
 const (
 	encodeWorkDir = ".encode"
+	videoLocksDir = ".locks"     // work/.locks/<video id>/: held while a process changes the video
 	speedFile     = "speed.json" // the last encode's average speed, for estimates
 	encodingName  = ".video.encoding.mp4"
 )
@@ -180,6 +181,29 @@ func (e *Env) SetEncodeOrder(ctx context.Context, videoIDs []string) error {
 // ErrNotQueued means the video does not wait for an encode.
 var ErrNotQueued = errors.New("not in the encode queue")
 
+// ErrEncodeRunning means another encode runs (encode.sh elsewhere): only
+// one at a time.
+var ErrEncodeRunning = errors.New("another encode is running (only one at a time)")
+
+// ErrVideoBusy means another process is changing this video now (the audio
+// stopgap while encoding, or the encode while making a stopgap).
+var ErrVideoBusy = errors.New("another process is working on this video now")
+
+// lockVideo holds a library video while it is changed, so the encode and
+// the audio stopgap, which may run at the same time, never touch the same
+// video.
+func (e *Env) lockVideo(videoID string) (func() error, error) {
+	dir := filepath.Join(e.L.Work(), videoLocksDir, videoID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	unlock, err := job.Lock(dir)
+	if errors.Is(err, job.ErrLocked) {
+		return nil, fmt.Errorf("%s: %w", videoID, ErrVideoBusy)
+	}
+	return unlock, err
+}
+
 // EncodeWorkDir is where the library encode keeps its lock and progress.
 func (e *Env) EncodeWorkDir() string { return filepath.Join(e.L.Work(), encodeWorkDir) }
 
@@ -209,12 +233,17 @@ func (e *Env) EncodeVideo(ctx context.Context, videoID string) (string, error) {
 	}
 	unlock, err := job.Lock(work)
 	if errors.Is(err, job.ErrLocked) {
-		return "", errors.New("another encode is running (only one at a time)")
+		return "", ErrEncodeRunning
 	}
 	if err != nil {
 		return "", err
 	}
 	defer unlock() //nolint:errcheck // the lock goes with the process anyway
+	unlockVideo, err := e.lockVideo(videoID)
+	if err != nil {
+		return "", err
+	}
+	defer unlockVideo() //nolint:errcheck // as above
 
 	dir, _, err := e.FindVideo(videoID)
 	if err != nil {

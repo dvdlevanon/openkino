@@ -20,6 +20,10 @@ import (
 // stopgapName is the stopgap being written, next to the source.
 const stopgapName = ".video.stopgap.mp4"
 
+// stopgapWorkDir (in work/) holds the stopgaps' lock and progress: one
+// process makes stopgaps at a time, beside an encode.
+const stopgapWorkDir = ".audio"
+
 // browserAudio are the audio codecs browsers play.
 var browserAudio = []string{"aac", "mp3", "opus", "flac"}
 
@@ -50,8 +54,9 @@ func stopgapReasons(v *meta.Video, original string) []string {
 
 // Stopgaps makes the library videos that wait for their encode playable in
 // the meantime (see Stopgap): those of targets (video or title ids), or
-// all. With dryRun it only says what it would do. It shares the library
-// encode's lock, so it never runs during encode.sh.
+// all. With dryRun it only says what it would do. It runs beside
+// encode.sh, locking each video it changes; a video being encoded is
+// skipped (its encode fixes the audio).
 func (e *Env) Stopgaps(ctx context.Context, targets []string, dryRun bool) (Results, error) {
 	all, err := e.libraryVideos()
 	if err != nil {
@@ -90,14 +95,14 @@ func (e *Env) Stopgaps(ctx context.Context, targets []string, dryRun bool) (Resu
 	if len(todo) == 0 {
 		return res, nil
 	}
-	work := e.EncodeWorkDir()
+	work := filepath.Join(e.L.Work(), stopgapWorkDir)
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return nil, err
 	}
 	unlock, err := job.Lock(work)
 	if errors.Is(err, job.ErrLocked) {
 		return Results{{Item: "audio", Step: "audio", Status: StatusSkipped,
-			Message: fmt.Sprintf("an encode is running; %d video(s) wait for a stopgap: run this again after it", len(todo))}}, nil
+			Message: fmt.Sprintf("another process makes stopgaps now; %d video(s) wait for one: run this again after it", len(todo))}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -105,10 +110,13 @@ func (e *Env) Stopgaps(ctx context.Context, targets []string, dryRun bool) (Resu
 	defer unlock() //nolint:errcheck // the lock goes with the process anyway
 	for _, v := range todo {
 		o := Outcome{Item: v.id, Step: "audio", Status: StatusDone}
-		o.Message, err = e.stopgap(ctx, v)
-		if err != nil {
+		o.Message, err = e.stopgapLocked(ctx, v, work)
+		switch {
+		case errors.Is(err, ErrVideoBusy):
+			o.Status, o.Message = StatusSkipped, "being encoded now: its encode fixes the audio"
+		case err != nil:
 			if ctx.Err() != nil {
-				break
+				return res, ctx.Err()
 			}
 			o.Status, o.Message = StatusFailed, err.Error()
 		}
@@ -117,13 +125,23 @@ func (e *Env) Stopgaps(ctx context.Context, targets []string, dryRun bool) (Resu
 	return res, ctx.Err()
 }
 
+// stopgapLocked makes one stopgap with the video locked, its progress in work.
+func (e *Env) stopgapLocked(ctx context.Context, lv libVideo, work string) (string, error) {
+	unlock, err := e.lockVideo(lv.id)
+	if err != nil {
+		return "", err
+	}
+	defer unlock() //nolint:errcheck // the lock goes with the process anyway
+	return e.stopgap(ctx, lv, work)
+}
+
 // stopgap rewrites one library video with its video stream copied and its
 // audio made playable (AAC, channels kept) with the original language's
 // track first, as video.mp4. Like an encode, it is verified (as long as
 // the source, every track playable) before it replaces the source, which
 // is then deleted; the video stays in the encode queue, and its encode
 // later copies this audio. A swap cut short is finished on the next run.
-func (e *Env) stopgap(ctx context.Context, lv libVideo) (string, error) {
+func (e *Env) stopgap(ctx context.Context, lv libVideo, work string) (string, error) {
 	v := lv.video
 	path := filepath.Join(lv.dir, meta.FileName)
 	src := filepath.Join(lv.dir, v.File)
@@ -154,7 +172,6 @@ func (e *Env) stopgap(ctx context.Context, lv libVideo) (string, error) {
 		return "", err
 	}
 	enc := e.Encoder()
-	work := e.EncodeWorkDir()
 	enc.Progress = e.progressTo(lv.id, work, enc.Progress)
 	defer clearProgress(work)
 	shape := encode.Shape{CopyVideo: true, FirstAudio: lv.language}

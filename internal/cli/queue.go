@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -46,11 +47,19 @@ func runEncode(ctx context.Context, stdio *IO, args []string) error {
 		defer done()
 	}
 	var res ingest.Results
+	busy := false
 	for _, id := range pos {
 		o := ingest.Outcome{Item: id, Step: "encode", Status: ingest.StatusDone}
 		msg, err := env.EncodeVideo(ctx, id)
 		o.Message = msg
-		if err != nil {
+		switch {
+		case errors.Is(err, ingest.ErrEncodeRunning):
+			fmt.Fprintln(stdio.Stderr, "openkino encode:", err)
+			return reported{ExitEncodeRunning}
+		case errors.Is(err, ingest.ErrVideoBusy):
+			o.Status, o.Message = ingest.StatusSkipped, "the audio stopgap is changing it now: it is encoded later"
+			busy = true
+		case err != nil:
 			o.Status, o.Message = ingest.StatusFailed, err.Error()
 		}
 		res = append(res, o)
@@ -58,7 +67,10 @@ func runEncode(ctx context.Context, stdio *IO, args []string) error {
 			break
 		}
 	}
-	return report(stdio, *f.asJSON, "encode", res)
+	if err := report(stdio, *f.asJSON, "encode", res); err != nil || !busy {
+		return err
+	}
+	return reported{ExitVideoBusy}
 }
 
 // runQueue lists the encode queue.

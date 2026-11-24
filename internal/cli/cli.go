@@ -18,6 +18,9 @@ const (
 	ExitOK         = 0 // done
 	ExitFailed     = 1 // failed, including usage errors
 	ExitNeedsHuman = 2 // a person must decide
+	// encode on library videos only (what encode.sh reads):
+	ExitEncodeRunning = 3 // another encode runs: stop
+	ExitVideoBusy     = 4 // another process changes this video now (the audio stopgap): try it later
 )
 
 // ErrNeedsHuman marks a failure that needs a person's decision; it maps to ExitNeedsHuman.
