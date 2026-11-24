@@ -21,7 +21,11 @@ func main() {
 		Getwd:       os.Getwd,
 		Interactive: interactive(),
 	}, os.Args[1:], api.Command(web.Dist()))
+	interrupted := ctx.Err() != nil
 	stop()
+	if interrupted {
+		code = 130 // stopped by Ctrl-C (or SIGTERM), as shells expect
+	}
 	os.Exit(code)
 }
 

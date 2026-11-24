@@ -58,7 +58,8 @@ func (e *Env) scanTree(ctx context.Context, root string) Results {
 	// Videos by folder, so loose files can be matched to them.
 	dirs := map[string][]string{}
 	others := map[string][]string{}
-	var order []string
+	var order []string // folders in the order met, each once
+	met := map[string]bool{}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -73,10 +74,9 @@ func (e *Env) scanTree(ctx context.Context, root string) Results {
 			return nil
 		}
 		dir := filepath.Dir(p)
-		if _, seen := dirs[dir]; !seen {
-			if _, seen := others[dir]; !seen {
-				order = append(order, dir)
-			}
+		if !met[dir] {
+			met[dir] = true
+			order = append(order, dir)
 		}
 		switch {
 		case hasExt(p, videoExts):

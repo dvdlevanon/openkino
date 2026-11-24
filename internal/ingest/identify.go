@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -118,6 +119,14 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 		if err != nil && !errors.Is(err, provider.ErrNotFound) {
 			return nil, err
 		}
+		if len(cands) == 0 && p.Year != 0 {
+			// The year in a name is sometimes wrong (an upload's year):
+			// search by title alone; the matcher still weighs the year.
+			cands, err = md.Search(ctx, provider.Query{Title: p.Title, Kind: p.Kind})
+			if err != nil && !errors.Is(err, provider.ErrNotFound) {
+				return nil, err
+			}
+		}
 		d = match.Rules{}.Match(match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind}, cands)
 		if d.Best != nil && d.Confidence >= match.AutoAccept {
 			return e.accept(ctx, md, *d.Best, p, ByAuto, d.Reason, d.Confidence)
@@ -161,6 +170,10 @@ func (e *Env) accept(ctx context.Context, md provider.MetadataProvider, c provid
 	return m, nil
 }
 
+// reIMDbID finds an IMDb title id in an answer: "tt0065462", or a link
+// such as https://www.imdb.com/title/tt0065462/.
+var reIMDbID = regexp.MustCompile(`tt\d{7,10}`)
+
 // askMatch asks a person to choose, or gives up with ErrNeedsHuman.
 func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job.Job, p nameparse.Result, d match.Decision) (*job.Match, error) {
 	if e.Ask == nil {
@@ -176,15 +189,18 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 		lines = append(lines, fmt.Sprintf("  %d) %s (%s), %s; score %.2f", i+1, r.Candidate.Title, yearOr(r.Candidate.Year), r.Candidate.Kind, r.Score))
 	}
 	lines = append(lines,
-		"  tt…) an IMDb id",
+		"  tt…) an IMDb id, or its IMDb link",
 		"  n) it is not on IMDb: keep it under its own id ("+hasher.OKID(j.Source.OSHash)+")",
 		"  s) skip it for now")
 	for range 5 {
-		ans, err := e.Ask.Ask(lines, "choice: ")
+		ans, err := e.Ask.Ask(ctx, lines, "choice: ")
 		if err != nil {
 			return nil, err
 		}
 		ans = strings.TrimSpace(strings.ToLower(ans))
+		if id := reIMDbID.FindString(ans); id != "" {
+			ans = id // a URL, or a sentence with the id in it
+		}
 		switch {
 		case ans == "" || ans == "s":
 			return nil, fmt.Errorf("skipped: %s: %w", d.Reason, ErrNeedsHuman)
@@ -319,7 +335,7 @@ func (e *Env) checkDuplicate(ctx context.Context, j *job.Job) error {
 		"  r) replace it with this file",
 		"  s) skip for now")
 	for range 5 {
-		ans, err := e.Ask.Ask(lines, "choice: ")
+		ans, err := e.Ask.Ask(ctx, lines, "choice: ")
 		if err != nil {
 			return err
 		}

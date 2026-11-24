@@ -38,8 +38,9 @@ var (
 
 // Asker asks a person a question on the terminal.
 type Asker interface {
-	// Ask shows lines, then prompt, and returns the trimmed answer.
-	Ask(lines []string, prompt string) (string, error)
+	// Ask shows lines, then prompt, and returns the trimmed answer; it
+	// gives up with ctx's error when ctx is done (Ctrl-C).
+	Ask(ctx context.Context, lines []string, prompt string) (string, error)
 }
 
 // Env is everything the steps share.

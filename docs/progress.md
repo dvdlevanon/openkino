@@ -93,6 +93,29 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 8: a real ingest run's problems (2026-11-24)
+
+- The identify question took only a bare `tt…`; an IMDb link or a sentence with one is now read
+  for its id (`reIMDbID`).
+- Ctrl-C did not stop `ingest.sh`: openkino catches the signal and exits cleanly, and bash goes on
+  unless its child was killed by the signal. `ingest.sh` and `refresh.sh` now trap INT and exit 130
+  (as `encode.sh` did); openkino exits 130 when interrupted; a question waiting for an answer gives
+  up at once (`Asker.Ask` takes a ctx; the read goes on in a goroutine and the next Ask takes its
+  line). A stopped step says "stopped (Ctrl-C): this step runs again next time" (skipped), not
+  "failed: context canceled".
+- Ctrl-C during a probe read as "the file is cut short" (the terminal's SIGINT reached ffprobe
+  too, before openkino's context was cancelled). ffprobe and ffmpeg now run in their own process
+  group, so only openkino gets the signal and stops them; the probe checks the context before
+  judging a failed read. (Nothing moved to failed/ before either: a step stopped by Ctrl-C never
+  does.)
+- Scan met a folder twice when a file that is neither video nor subtitle came first (a cover):
+  "job … exists" skips. Each folder is listed once now.
+- "(1970) Title 1080p (uploader) (2022)": a year in parentheses before the title is the year (it
+  beat the folder's upload year before). And a search that finds nothing with the name's year is
+  tried again without it; the matcher still weighs the year.
+- e2e `TestCtrlCAtAQuestion`, `TestWrongYearSearchesAgain`, `TestLeadingYear`, two more
+  `TestUnclearMatchAnswers` cases.
+
 ### After phase 8: raw/ cleaned whole (2026-11-24)
 
 - On the drive, raw/ kept every release folder with its clutter (screenshots, cover art, tracker

@@ -1,0 +1,106 @@
+package e2e
+
+import (
+	"bufio"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/testkit"
+)
+
+// TestWrongYearSearchesAgain: a year that finds nothing (an upload's year
+// in the folder name) is dropped for a second search, so the person gets
+// candidates to choose from.
+func TestWrongYearSearchesAgain(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat (2022)/Heat.mkv")
+	only(t, e.step(0, "scan"), "done")
+	a := e.Answer("1\n", "identify", "--json")
+	if a.Code != 0 || !strings.Contains(a.Stderr, "1) Heat (1995), movie") || !strings.Contains(a.Stdout, "Heat (1995) tt0113277") {
+		t.Fatalf("identify: exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+}
+
+// TestLeadingYear: "(1995) Heat …" in a folder ending in "(2022)": the
+// year before the title wins, and the film is found without a question.
+func TestLeadingYear(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "(1995) Heat 1080p (someone upl) (2022)/(1995) Heat 1080p (someone upl).mp4")
+	e.writeRaw("(1995) Heat 1080p (someone upl) (2022)/Cover.jpg", "a cover, met before the video")
+	if r := e.step(0, "scan"); len(r.Results) != 1 {
+		t.Fatalf("scan: %+v", r.Results) // once, not twice for its folder
+	}
+	r := only(t, e.step(0, "identify"), "done")
+	if !strings.Contains(r.Message, "Heat (1995) tt0113277") {
+		t.Errorf("identify: %+v", r)
+	}
+}
+
+// TestCtrlCAtAQuestion: Ctrl-C while ingest.sh waits for an answer stops
+// the whole script at once, with exit 130, and records nothing against the
+// job.
+func TestCtrlCAtAQuestion(t *testing.T) {
+	e := newEnv(t)
+	e.installBinary()
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv") // two films called Heat: a question
+	cmd := exec.Command("bash", filepath.Join(e.Root, "ingest.sh"))
+	cmd.Dir = e.Root
+	cmd.Env = append(os.Environ(), offlineEnv...)
+	cmd.Env = append(cmd.Env, "OPENKINO_INTERACTIVE=1")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // a terminal's process group
+	stdin, err := cmd.StdinPipe()                         // open, never answered
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stdin.Close()
+	pr, pw := io.Pipe()
+	cmd.Stdout, cmd.Stderr = pw, pw
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	asked := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(pr)
+		sc.Split(bufio.ScanRunes)
+		once := false
+		for sc.Scan() {
+			out.WriteString(sc.Text())
+			if !once && strings.Contains(out.String(), "choice: ") {
+				once = true
+				close(asked)
+			}
+		}
+	}()
+	select {
+	case <-asked:
+	case <-time.After(30 * time.Second):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		t.Fatalf("no question:\n%s", out.String())
+	}
+	// Ctrl-C on a terminal: SIGINT to the whole foreground process group.
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err = <-done:
+	case <-time.After(10 * time.Second):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		t.Fatalf("ingest.sh did not stop on Ctrl-C:\n%s", out.String())
+	}
+	pw.Close()
+	if cmd.ProcessState.ExitCode() != 130 || strings.Contains(out.String(), "== process") {
+		t.Errorf("exit %d (%v); went on after Ctrl-C:\n%s", cmd.ProcessState.ExitCode(), err, out.String())
+	}
+	if r := e.Run("jobs"); strings.Contains(r.Stdout, "last error") {
+		t.Errorf("Ctrl-C was recorded against the job:\n%s", r.Stdout)
+	}
+}

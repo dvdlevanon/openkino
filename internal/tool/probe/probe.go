@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/dvdlevanon/openkino/internal/lang"
 	"github.com/dvdlevanon/openkino/internal/meta"
@@ -154,10 +155,16 @@ func (p Prober) Probe(ctx context.Context, path string) (*Result, error) {
 	if err == nil {
 		err = parseFrame(frame, &r.Video)
 	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("probe %s: reading the first frame: %w", path, err)
 	}
 	if err := p.checkEnd(ctx, path, r); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fmt.Errorf("probe %s: reading the end: %w", path, err)
 	}
 	if r.Container == "mp4" {
@@ -174,6 +181,9 @@ func (p Prober) checkEnd(ctx context.Context, path string, r *Result) error {
 	start := max(0, float64(r.DurationMS)/1000-10)
 	out, err := p.run(ctx, "-show_entries", "packet=pts_time,dts_time", "-select_streams", strconv.Itoa(r.Video.Index),
 		"-read_intervals", strconv.FormatFloat(start, 'f', 3, 64)+"%", path)
+	if ctx.Err() != nil {
+		return ctx.Err() // stopped (Ctrl-C), not a file cut short
+	}
 	if err != nil {
 		// A file cut short can make the read itself fail.
 		r.Truncated = true
@@ -221,6 +231,9 @@ func (p Prober) run(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("%s not found on PATH (install ffmpeg)", bin)
 	}
 	cmd := exec.CommandContext(ctx, bin, append([]string{"-v", "error", "-print_format", "json"}, args...)...)
+	// Its own process group: Ctrl-C on the terminal stops openkino, which
+	// stops ffprobe, so a stopped read is never taken for a broken file.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

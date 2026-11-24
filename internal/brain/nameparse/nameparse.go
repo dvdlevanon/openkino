@@ -83,6 +83,7 @@ var (
 	reSpecials  = regexp.MustCompile(`(?i)^specials?$`)
 
 	reYear     = regexp.MustCompile(`(?:19|20)\d{2}`)
+	reLeadYear = regexp.MustCompile(`^\(((?:19|20)\d{2})\)[ ._-]+`)
 	reBrackets = regexp.MustCompile(`\[[^\]]*\]|\{[^}]*\}`)
 	reParens   = regexp.MustCompile(`\([^)]*\)`)
 	reGroup    = regexp.MustCompile(`-([A-Za-z0-9]+)$`)
@@ -308,6 +309,11 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 // titleYear reads "Title (Year)" or a release name "Title.Year.1080p…".
 func titleYear(s string) (string, int) {
 	s = stripBrackets(s)
+	// "(1970) Title …": a year in parentheses before the title is a
+	// deliberate one; it wins over any later year (often an upload's).
+	if m := reLeadYear.FindStringSubmatch(s); m != nil {
+		return cutAtTag(words(reParens.ReplaceAllString(s[len(m[0]):], " "))), atoi(m[1])
+	}
 	year := 0
 	// The last plausible year that stands alone and is not the very first
 	// word ("1917", "2001 A Space Odyssey").

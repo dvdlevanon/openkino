@@ -1,0 +1,5 @@
+{
+  "note": "hand-written: no film called Heat in 2022 (a wrong year in a name, e.g. an upload's)",
+  "request": {"method": "GET", "path": "/3/search/movie", "query": {"query": "Heat", "year": "2022"}},
+  "response": {"body": {"page": 1, "total_pages": 0, "total_results": 0, "results": []}}
+}

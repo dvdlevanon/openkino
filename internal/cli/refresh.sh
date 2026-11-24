@@ -17,6 +17,8 @@
 # Delete this line to keep your own edits.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
+# Ctrl-C stops openkino, which exits cleanly; stop here too, not at the next step.
+trap 'echo; echo "stopped: run it again to finish; nothing is fetched twice"; exit 130' INT
 
 ok=./openkino
 [ -x "$ok" ] || ok=openkino # the binary next to this script, else on PATH

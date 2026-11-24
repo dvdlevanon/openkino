@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/tool/probe"
@@ -256,6 +257,9 @@ func (e Encoder) run(ctx context.Context, args []string, total time.Duration) er
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = append(os.Environ(), "SVT_LOG=1") // SVT-AV1: errors only
+	// Its own process group: Ctrl-C on the terminal stops openkino, which
+	// stops ffmpeg and drops the half-written file.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	var stdout io.ReadCloser

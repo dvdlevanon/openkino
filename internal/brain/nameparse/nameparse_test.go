@@ -51,6 +51,10 @@ func TestMovies(t *testing.T) {
 		{"1917.2019.1080p.WEBRip.x264-RARBG.mp4", want{kind: m, title: "1917", year: 2019, group: "RARBG", minConf: 0.8}},
 		{"Blade.Runner.2049.2017.2160p.mkv", want{kind: m, title: "Blade Runner 2049", year: 2017, minConf: 0.8}},
 		{"1917.mkv", want{kind: m, title: "1917", minConf: 0.5}},
+		// A year in parentheses before the title wins over the folder's (an upload's).
+		{"(1970) Beneath The Planet Of The Apes 1080p (moviesbyrizzo upl) (2022)/(1970) Beneath The Planet Of The Apes 1080p (moviesbyrizzo upl).mp4",
+			want{kind: m, title: "Beneath The Planet Of The Apes", year: 1970, minConf: 0.8}},
+		{"(500) Days of Summer (2009)/500 Days of Summer (2009)  [1080p x265 10bit FS69 Joy].mp4", want{kind: m, title: "500 Days of Summer", year: 2009, minConf: 0.8}},
 		{"[YTS.MX] Parasite (2019) [1080p] [BluRay] [5.1]/Parasite.2019.1080p.BluRay.x264.AAC5.1-[YTS.MX].mp4", want{kind: m, title: "Parasite", year: 2019, minConf: 0.8}},
 		{"Star.Wars.Episode.IV.A.New.Hope.1977.1080p.mkv", want{kind: m, title: "Star Wars Episode IV A New Hope", year: 1977, minConf: 0.8}},
 		{"Mission.Impossible.Dead.Reckoning.Part.One.2023.mkv", want{kind: m, title: "Mission Impossible Dead Reckoning Part One", year: 2023, minConf: 0.8}},

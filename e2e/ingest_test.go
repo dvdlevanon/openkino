@@ -371,6 +371,8 @@ func TestUnclearMatchAnswers(t *testing.T) {
 		code               int
 	}{
 		{"an IMDb id", "tt0113277\n", "Heat (1995) tt0113277 (human", 0},
+		{"an IMDb link", "https://www.imdb.com/title/tt0113277/\n", "Heat (1995) tt0113277 (human", 0},
+		{"a sentence with the link", "its https://www.imdb.com/title/tt0113277/?ref_=fn_al_tt_1\n", "Heat (1995) tt0113277 (human", 0},
 		{"not on IMDb", "n\n", "Heat (0) ok-", 0},
 		{"skip", "s\n", "skipped", 2},
 		{"nonsense then an answer", "x\n9\n1\n", "Heat (1995) tt0113277", 0},

@@ -76,21 +76,43 @@ func openEnv(stdio *IO, verbose bool) (*ingest.Env, error) {
 type terminal struct {
 	in  *bufio.Reader
 	out io.Writer
+	// line is the read still waiting for a line, from an Ask that gave up
+	// (Ctrl-C); the next Ask takes its answer.
+	line chan readLine
 }
 
-func (t *terminal) Ask(lines []string, prompt string) (string, error) {
+type readLine struct {
+	s   string
+	err error
+}
+
+func (t *terminal) Ask(ctx context.Context, lines []string, prompt string) (string, error) {
 	for _, l := range lines {
 		fmt.Fprintln(t.out, l)
 	}
 	fmt.Fprint(t.out, prompt)
-	s, err := t.in.ReadString('\n')
-	if err != nil && (s == "" || !errors.Is(err, io.EOF)) {
-		if errors.Is(err, io.EOF) {
+	if t.line == nil {
+		t.line = make(chan readLine, 1)
+		go func() {
+			s, err := t.in.ReadString('\n')
+			t.line <- readLine{s, err}
+		}()
+	}
+	var r readLine
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(t.out)
+		return "", ctx.Err() // the read goes on; nothing else asks after Ctrl-C
+	case r = <-t.line:
+		t.line = nil
+	}
+	if r.err != nil && (r.s == "" || !errors.Is(r.err, io.EOF)) {
+		if errors.Is(r.err, io.EOF) {
 			return "", fmt.Errorf("no answer (end of input): %w", ingest.ErrNeedsHuman)
 		}
-		return "", err
+		return "", r.err
 	}
-	return strings.TrimSpace(s), nil
+	return strings.TrimSpace(r.s), nil
 }
 
 // report prints results and turns them into an exit code.

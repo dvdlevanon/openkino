@@ -106,8 +106,8 @@ func (e *Env) RunStep(ctx context.Context, step string, args []string, opts RunO
 
 	var out Results
 	for _, j := range targets {
-		if err := ctx.Err(); err != nil {
-			out = append(out, Outcome{Item: j.ID, Step: step, Status: StatusFailed, Message: err.Error()})
+		if ctx.Err() != nil {
+			out = append(out, Outcome{Item: j.ID, Step: step, Status: StatusSkipped, Message: Stopped})
 			break
 		}
 		o := e.runOne(ctx, step, j.Dir(), explicit, opts, fn)
@@ -118,6 +118,9 @@ func (e *Env) RunStep(ctx context.Context, step string, args []string, opts RunO
 	}
 	return out
 }
+
+// Stopped is the message of a step stopped by Ctrl-C.
+const Stopped = "stopped (Ctrl-C): this step runs again next time"
 
 func (e *Env) runOne(ctx context.Context, step, dir string, explicit bool, opts RunOptions, fn StepFunc) Outcome {
 	o := Outcome{Item: filepath.Base(dir), Step: step}
@@ -176,7 +179,7 @@ func (e *Env) runOne(ctx context.Context, step, dir string, explicit bool, opts 
 	case ctx.Err() != nil:
 		// Stopped (Ctrl-C) mid-step: not the job's fault, so not recorded,
 		// and never a reason to move it to failed/.
-		o.Status, o.Message = StatusFailed, err.Error()
+		o.Status, o.Message = StatusSkipped, Stopped
 	case errors.Is(err, ErrDropped):
 		o.Status, o.Message = StatusDone, err.Error()
 		_ = j.Fail(step, err.Error(), false)
