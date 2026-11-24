@@ -162,6 +162,11 @@ func TestNFO(t *testing.T) {
 		// The .nfo's title and year win over the name.
 		{Input{Path: "abc.mkv", NFO: "<movie><title>Heat</title><year>1995</year></movie>"}, want{kind: m, title: "Heat", year: 1995, minConf: 0.8}},
 		{Input{Path: "x/y.mkv", NFO: "https://www.themoviedb.org/movie/949-heat"}, want{kind: m, title: "x", tmdb: 949, minConf: 1}},
+		// A media server's .nfo with the file name as its title: cleaned.
+		{Input{Path: "37 Days to war (BBC) (2014) (someone upl) (2014)/37 Days to war (BBC) (2014) (someone upl).mp4",
+			NFO: "<movie><title>37 Days to war (BBC) (2014) (someone upl)</title><year>2014</year></movie>"}, want{kind: m, title: "37 Days to war", year: 2014, minConf: 0.8}},
+		// A title as a person wrote it is kept, words like "Web" too.
+		{Input{Path: "cw.mkv", NFO: "<movie><title>Charlotte's Web</title><year>1973</year></movie>"}, want{kind: m, title: "Charlotte's Web", year: 1973, minConf: 0.8}},
 	}
 	for _, tt := range tests {
 		check(t, tt.in, Rules{}.Parse(tt.in), tt.want)

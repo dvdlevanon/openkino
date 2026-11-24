@@ -121,3 +121,20 @@ func TestLooseSearch(t *testing.T) {
 		t.Fatalf("identify: exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
 	}
 }
+
+// TestMediaServerNFO: a media server's .nfo whose title is the file name
+// ("48hrs (1982) Nick Nolte, Eddie Murphy 1080p (someone upl)") is cleaned
+// like a file name, and "48hrs" is searched as "48 hrs" too: "48 Hrs."
+// (1982) is close enough to be taken without a question.
+func TestMediaServerNFO(t *testing.T) {
+	e := newEnv(t)
+	dir := "48hrs (1982) Nick Nolte, Eddie Murphy 1080p (someone upl) (1982)/"
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), dir+"48hrs (1982) Nick Nolte, Eddie Murphy 1080p (someone upl).mp4")
+	e.writeRaw(dir+"movie.nfo", "<movie><title>48hrs (1982) Nick Nolte, Eddie Murphy 1080p (someone upl)</title><year>1982</year></movie>")
+	only(t, e.step(0, "scan"), "done")
+	e.TMDB.AllowUnmatched() // the film's IMDb id is not recorded: the match is what this tests
+	r := only(t, e.step(0, "identify"), "done")
+	if !strings.HasPrefix(r.Message, "48 Hrs. (1982)") || !strings.Contains(r.Message, "(auto,") {
+		t.Errorf("identify: %+v", r)
+	}
+}

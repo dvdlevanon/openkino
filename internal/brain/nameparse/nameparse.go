@@ -9,6 +9,7 @@ package nameparse
 
 import (
 	"fmt"
+	"html"
 	"path"
 	"regexp"
 	"strconv"
@@ -182,10 +183,22 @@ func (Rules) Parse(in Input) Result {
 // withHints applies the .nfo and lets hard hints decide.
 func withHints(r Result, nfo string) Result {
 	if nfo != "" {
-		// A person wrote the .nfo: its title and year win.
+		// The .nfo's title and year win. A title that is the file name, or
+		// has brackets, is cleaned like a file name: media servers write
+		// the file name there when they know nothing better ("37 Days to
+		// war (BBC) (2014) (someone upl)"). Others are kept as written.
 		fromNFO := false
 		if m := reNFOTitle.FindStringSubmatch(nfo); m != nil && strings.TrimSpace(m[1]) != "" {
-			r.Title, fromNFO = strings.TrimSpace(m[1]), true
+			t, y := html.UnescapeString(strings.TrimSpace(m[1])), 0
+			if t == r.Release || strings.ContainsAny(t, "([{") {
+				t, y = titleYear(t)
+			}
+			if t != "" {
+				r.Title, fromNFO = t, true
+				if y != 0 {
+					r.Year = y
+				}
+			}
 		}
 		if m := reNFOYear.FindStringSubmatch(nfo); m != nil {
 			r.Year, _ = strconv.Atoi(m[1])

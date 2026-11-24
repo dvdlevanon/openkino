@@ -132,10 +132,13 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 	return e.askMatch(ctx, md, j, p, d)
 }
 
+var reDigitLetter = regexp.MustCompile(`(\d)(\pL)`)
+
 // search finds candidates for a parsed name, more loosely until some come:
 // the name as parsed; without its year (sometimes an upload's year); as a
 // movie or a series, when the name said movie only because it has no
-// episode marker (a miniseries in one file); then its title with words
+// episode marker (a miniseries in one file); with digits and letters
+// apart ("48hrs"); then its title with words
 // dropped from the end, down to two ("37 Days to war" finds "37 Days").
 // The matcher still judges what comes, so a loose find is asked about,
 // not taken.
@@ -152,6 +155,9 @@ func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Resul
 	if p.Kind == meta.KindMovie {
 		loose = ""
 		add(p.Title, loose)
+	}
+	if split := reDigitLetter.ReplaceAllString(p.Title, "$1 $2"); split != p.Title {
+		add(split, loose) // "48hrs" is "48 Hrs."
 	}
 	for w := strings.Fields(p.Title); len(w) > 2; {
 		w = w[:len(w)-1]

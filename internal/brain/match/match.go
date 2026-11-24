@@ -117,7 +117,11 @@ func score(q Query, c provider.Candidate) Scored {
 		why = append(why, "the candidate has no year")
 	case diff == 0:
 		s = sim
-		why = append(why, "so does the year")
+		if sim >= 0.8 {
+			why = append(why, "so does the year")
+		} else {
+			why = append(why, "the year matches")
+		}
 	case diff == 1:
 		s = sim * (0.55 + 0.45*0.75)
 		why = append(why, fmt.Sprintf("the year is one off (%d, not %d)", c.Year, q.Year))

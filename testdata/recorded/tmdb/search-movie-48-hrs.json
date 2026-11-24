@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-24): a name written together (48hrs)",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/movie",
+    "query": {
+      "query": "48 hrs"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 1,
+      "results": [
+        {
+          "id": 150,
+          "title": "48 Hrs.",
+          "original_title": "48 Hrs.",
+          "release_date": "1982-12-07",
+          "overview": "A cop and a convict team up to catch a killer.",
+          "popularity": 20.1
+        }
+      ]
+    }
+  }
+}

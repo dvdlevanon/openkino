@@ -108,6 +108,16 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: media servers' .nfo titles (2026-11-24)
+
+- "37 Days to war", "48hrs" and "84 Charing Cross Road" were asked about with poor or no
+  candidates: Jellyfin had left a `movie.nfo` beside each whose `<title>` is the file name, and an
+  .nfo title wins over the name. An .nfo title that is the file name, or has brackets, is now
+  cleaned like a file name; others stay as written ("Charlotte's Web" keeps "Web").
+- The search also tries digits and letters apart ("48hrs" finds "48 Hrs.").
+- The matcher's reason said "the title is different …, so does the year"; now "the year matches".
+- Unit cases in `nameparse` `TestNFO`; e2e `TestMediaServerNFO`.
+
 ### After phase 10: identify finds more before asking (2026-11-24)
 
 - "37 Days to War (BBC) (2014) …" asked with no candidates: TMDB knows it as the miniseries
