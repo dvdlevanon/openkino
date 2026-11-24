@@ -108,6 +108,15 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: `redo` (2026-11-24)
+
+- `openkino redo <id | UI address> [right IMDb id | address]` (`--dry-run`): the video file to
+  `raw/<release>/<release>[ [imdbid-tt…]].<ext>`, its library folder (and a series left empty) and
+  its jobs (work/ and failed/, so scan makes a new job even for an unchanged source) to `trash/`,
+  queued subtitle searches dropped, catalog rebuilt. A title id redoes all its videos. It takes the
+  video's lock, so not while it is encoded. History and choices stay under the old id.
+- e2e `TestRedo`: dry run, Heat back to raw/ with its id and in again, the only episode of a series.
+
 ### After phase 10: titles that start with a number (2026-11-24)
 
 - "28 Weeks Later 2007 1080p … BONE.mkv" beside another file was read as episode 28 of a series

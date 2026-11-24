@@ -151,6 +151,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
 | `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
 | `gc` | Clean up (see below) |
+| `redo` | Puts a library video (or every video of a title) back into `raw/` for `ingest.sh` to take from the start: for a wrong match. Takes an id or a UI address, and optionally the right IMDb id or address, which goes into the file name (`<release> [imdbid-tt…].<ext>`, in `raw/<release>/`) as a hint. The library folder (and a series left without episodes) and the video's jobs go to `trash/`, its queued subtitle searches are dropped, the catalog is rebuilt; watch history and subtitle choices stay under the old id. `--dry-run` |
 | `serve` | Run the server |
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
@@ -424,7 +425,7 @@ Eleven phases, bottom up (the last six, Refresh, Deferred encode, Languages, Pla
 
 **Future phases** (not planned in detail yet)
 
-- **Re-processing heavy steps.** A title is never re-encoded once in the library; to re-encode (new settings, an encoder fix), the admin moves it back to `raw/` and runs `ingest.sh`. To settle: how `encode` is told to run on a file that already meets the media spec, how the title keeps its id, subtitles and sync, and whether a new openkino version marks steps to run again.
+- **Re-processing heavy steps.** A title is never re-encoded once in the library; to re-encode (new settings, an encoder fix), the admin moves it back to `raw/` (`redo`) and runs `ingest.sh`. To settle: how `encode` is told to run on a file that already meets the media spec, how the title keeps its id, subtitles and sync, and whether a new openkino version marks steps to run again.
 - **Per-profile settings, the rest.** The metadata language (phase 7) and the interface language (phase 9) per profile are done. Still to bring under the same model (the config sets the default, a profile overrides it, choosing only among what the config prepares): the subtitle language, now remembered per browser. Encoding, providers and fetched languages stay in the config only.
 - **More interface languages, and the server's messages translated.**
 
@@ -449,6 +450,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-24 | After phase 10: `redo` puts a wrongly matched video back into `raw/` (with the right IMDb id as a hint), its leftovers into `trash/`; a bare leading number before a year starts a movie's title, not an episode |
 | 2026-11-24 | After phase 10: `ingest.sh` runs nothing slow: the audio stopgaps move to `encode.sh` (before its encodes; also out of `refresh.sh`), queued subtitle searches to a new `subs.sh` |
 | 2026-11-24 | Phase 10, admin: a read-only admin page for storage, the library in numbers, jobs and setup, with no access control (like everything on the family LAN); a language menu in the top bar replaces the one-click switch |
 | 2026-11-24 | Phase 9, interface languages: English and Hebrew, per profile (`languages.ui`, `default_ui`); right to left for Hebrew except the player's controls; one header switch for titles and interface; the server words nothing for the screens it can avoid (rows and reasons carry kind and arguments) |
