@@ -108,6 +108,20 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: ids from Jellyfin folders; raw/ leftovers after Ctrl-C (2026-11-25)
+
+- Regression from "an IMDb id knows its kind" (95eb32a): with an IMDb id in the name and a TMDB id
+  in Jellyfin's movie.nfo, the hint lookup ran with no kind and TMDB refused the TMDB id ("needs a
+  kind"): ten titles failed identify. `tmdb.Lookup` with both ids and no kind now goes through the
+  IMDb id. Unit case in `TestLookup`; e2e `TestJellyfinFolder` (fails without the fix).
+- A run stopped between `place` and cleaning raw/ (Ctrl-C) left the rest of the folder in raw/ for
+  good, the job being done. `scan` of raw/ now sweeps: a top folder no job comes from, with no
+  video, nothing downloading and no big file, goes to trash/; one with a big non-video file (an
+  archive) stays and is named. e2e `TestScanSweepsLeftovers`.
+- Checked in a scratch root shaped like the NAS raw/ (stand-in videos, the real .nfo files, sparse
+  copies of other files) against live TMDB: the ten match by their IMDb ids; (500) Days of Summer's
+  leftovers go to trash/; 12 Angry Men's 1.5 GB tar.gz is named.
+
 ### After phase 10: "put it aside" at the identify question (2026-11-24)
 
 - Answer `f` moves the job to `failed/<job>/` (ErrFatal) with the question's reason and how to

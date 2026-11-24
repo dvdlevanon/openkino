@@ -51,7 +51,90 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 		}
 		out = append(out, e.scanTree(ctx, abs)...)
 	}
+	if len(paths) == 1 && paths[0] == e.L.Raw() {
+		out = append(out, e.sweepRaw()...)
+	}
 	return out
+}
+
+// sweepRaw tidies what placing a title leaves behind when a run stops
+// between placing it and cleaning its raw/ folder (Ctrl-C): a folder in
+// raw/ that no job comes from, with no video in it, nothing still
+// downloading and no big file, goes to trash/. One with a big file that is
+// not a video (an archive, say) stays, and is named so a person can see
+// to it.
+func (e *Env) sweepRaw() Results {
+	entries, err := os.ReadDir(e.L.Raw())
+	if err != nil {
+		return Results{{Item: "raw/", Step: job.StepScan, Status: StatusFailed, Message: err.Error()}}
+	}
+	used := map[string]bool{} // raw/ folders jobs come from
+	jobs, _ := e.Jobs()
+	failed, _ := subdirs(e.L.Failed())
+	for _, d := range failed {
+		if j, err := job.Load(d, job.Options{Now: e.Now}); err == nil {
+			jobs = append(jobs, j)
+		}
+	}
+	for _, j := range jobs {
+		if parts := strings.SplitN(j.Source.Path, "/", 3); len(parts) == 3 {
+			used[parts[1]] = true
+		}
+	}
+	var out Results
+	for _, ent := range entries {
+		if !ent.IsDir() || strings.HasPrefix(ent.Name(), ".") || used[ent.Name()] {
+			continue
+		}
+		dir := filepath.Join(e.L.Raw(), ent.Name())
+		busy, err := pending(dir, nil)
+		if err != nil {
+			continue
+		}
+		o := Outcome{Item: e.rel(dir), Step: job.StepScan}
+		if !busy {
+			if _, err := e.blob.Trash(e.rel(dir)); err != nil {
+				o.Status, o.Message = StatusFailed, err.Error()
+			} else {
+				o.Status, o.Message = StatusDone, "no video left in it (the rest of a placed title): moved to trash/"
+			}
+			out = append(out, o)
+			continue
+		}
+		if big := bigNonVideos(dir); len(big) > 0 {
+			o.Status, o.Message = StatusSkipped, "no video openkino knows, but big files: "+strings.Join(big, ", ")+"; move or delete them by hand"
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// bigNonVideos are the files of sampleMax or more in dir that are not
+// videos, as "name (1.6 GB)"; none when it holds a video.
+func bigNonVideos(dir string) []string {
+	var big []string
+	video := false
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil //nolint:nilerr // an unreadable entry is not a big file; go on
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if hasExt(p, videoExts) || hasExt(p, downloading) {
+			video = true
+			return filepath.SkipAll
+		}
+		if fi, err := d.Info(); err == nil && fi.Size() >= sampleMax {
+			rel, _ := filepath.Rel(dir, p)
+			big = append(big, fmt.Sprintf("%s (%s)", rel, sizeText(fi.Size())))
+		}
+		return nil
+	})
+	if video {
+		return nil
+	}
+	return big
 }
 
 func (e *Env) scanTree(ctx context.Context, root string) Results {
