@@ -8,6 +8,7 @@
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
 
   let { title, reload } = $props();
   const video = $derived(title.video);
@@ -30,13 +31,13 @@
   <div class="layout">
     <div class="main">
       {#if video}
-        <a class="play" href={links.watch(video.id)} aria-label={resumable ? `Resume ${title.title} from ${clock(p.position_ms)}` : `Play ${title.title}`}
+        <a class="play" href={links.watch(video.id)} aria-label={resumable ? t('movie.resume-label', { title: title.title, at: clock(p.position_ms) }) : t('movie.play-label', { title: title.title })}
           style:background-image={title.backdrop ? `url(${src(title.backdrop, 1280)})` : undefined}>
           <span class="disc"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></span>
-          {#if resumable}<span class="from">Resume from {clock(p.position_ms)}</span>{/if}
+          {#if resumable}<span class="from">{t('movie.resume-from', { at: clock(p.position_ms) })}</span>{/if}
         </a>
       {:else}
-        <div class="play"><span class="from">This movie has no video yet.</span></div>
+        <div class="play"><span class="from">{t('movie.no-video')}</span></div>
       {/if}
       <div class="head">
         <div class="names">
@@ -49,9 +50,9 @@
           </div>
         </div>
         <div class="buttons">
-          {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>Play from start</a>{/if}
+          {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>{t('movie.from-start')}</a>{/if}
           {#if video}
-            <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ Watched' : 'Mark as watched'}</button>
+            <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ ' + t('status.watched') : t('movie.mark-as-watched')}</button>
           {/if}
         </div>
       </div>
@@ -65,7 +66,7 @@
   <Credits {title} />
   {#if video}
     <details class="geek">
-      <summary>Technical details</summary>
+      <summary>{t('tech.title')}</summary>
       <TechDetails {video} />
     </details>
   {/if}
@@ -86,7 +87,7 @@
   }
   .play:hover .disc { transform: scale(1.08); }
   .from {
-    position: absolute; left: 16px; bottom: 14px; font-size: 14px; color: var(--text);
+    position: absolute; inset-inline-start: 16px; bottom: 14px; font-size: 14px; color: var(--text);
     background: rgba(0, 0, 0, 0.6); padding: 6px 10px; border-radius: 6px;
   }
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }

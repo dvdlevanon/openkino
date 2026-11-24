@@ -503,3 +503,21 @@ func TestStatePersists(t *testing.T) {
 		t.Errorf("profiles after reopen: %+v (guest seeded twice?)", ps)
 	}
 }
+
+func TestUILang(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#e50914", "", true)
+	if err != nil || p.UILang != "" {
+		t.Fatalf("new profile: %q %v", p.UILang, err)
+	}
+	if err := s.SetUILang(ctx, p.ID, "he"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.UILang != "he" || got.MetadataLang != "" {
+		t.Errorf("after setting: %+v", got)
+	}
+	if err := s.SetUILang(ctx, 999, "he"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+}

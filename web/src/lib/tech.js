@@ -3,88 +3,87 @@
 // what the numbers mean. Pure, tested with `node --test`.
 import { languageName, sourceName } from './catalog.js';
 import { clock } from './format.js';
+import { t, has } from './i18n.js';
 
 // [name, what it is]
 const codecs = {
-  av1: ['AV1', 'Open and royalty-free (2018); about a third smaller than HEVC for the same quality. What openkino encodes to.'],
-  h264: ['H.264 (AVC)', 'The most widely played video codec (2003). Plays everywhere, but needs about twice the size of AV1.'],
-  hevc: ['H.265 (HEVC)', 'About half the size of H.264 for the same quality (2013); common for 4K and HDR. Not every browser plays it.'],
-  vp9: ['VP9', "Google's open codec (2013), used by YouTube; about as efficient as HEVC."],
-  vp8: ['VP8', 'An older open codec (2010).'],
-  mpeg4: ['MPEG-4 Part 2', 'An old codec (DivX, Xvid era, ~2000). Browsers do not play it.'],
-  mpeg2video: ['MPEG-2', 'The DVD codec (1995). Browsers do not play it.'],
-  vc1: ['VC-1', "Microsoft's codec, found on some early Blu-rays."],
-  aac: ['AAC', 'The standard audio codec of MP4: every browser plays it.'],
-  ac3: ['Dolby Digital (AC-3)', 'The DVD and Blu-ray surround format. Browsers do not play it.'],
-  eac3: ['Dolby Digital Plus (E-AC-3)', 'The streaming successor of AC-3; can carry Dolby Atmos. Most browsers do not play it.'],
-  truehd: ['Dolby TrueHD', 'Lossless Blu-ray audio, often with Atmos. Browsers do not play it.'],
-  dts: ['DTS', 'A Blu-ray surround format, rival of Dolby Digital. Browsers do not play it.'],
-  mp3: ['MP3', 'The classic music codec; browsers play it.'],
-  mp2: ['MP2', 'An old broadcast audio codec.'],
-  opus: ['Opus', 'A modern open audio codec, very efficient at low bitrates.'],
-  vorbis: ['Vorbis', 'An older open audio codec, the one before Opus.'],
-  flac: ['FLAC', 'Lossless: the exact original sound, about half the size of uncompressed.'],
-  pcm_s16le: ['PCM', 'Uncompressed audio: exact but large.'],
+  av1: ['AV1', 'tech.codec.av1'],
+  h264: ['H.264 (AVC)', 'tech.codec.h264'],
+  hevc: ['H.265 (HEVC)', 'tech.codec.hevc'],
+  vp9: ['VP9', 'tech.codec.vp9'],
+  vp8: ['VP8', 'tech.codec.vp8'],
+  mpeg4: ['MPEG-4 Part 2', 'tech.codec.mpeg4'],
+  mpeg2video: ['MPEG-2', 'tech.codec.mpeg2video'],
+  vc1: ['VC-1', 'tech.codec.vc1'],
+  aac: ['AAC', 'tech.codec.aac'],
+  ac3: ['Dolby Digital (AC-3)', 'tech.codec.ac3'],
+  eac3: ['Dolby Digital Plus (E-AC-3)', 'tech.codec.eac3'],
+  truehd: ['Dolby TrueHD', 'tech.codec.truehd'],
+  dts: ['DTS', 'tech.codec.dts'],
+  mp3: ['MP3', 'tech.codec.mp3'],
+  mp2: ['MP2', 'tech.codec.mp2'],
+  opus: ['Opus', 'tech.codec.opus'],
+  vorbis: ['Vorbis', 'tech.codec.vorbis'],
+  flac: ['FLAC', 'tech.codec.flac'],
+  pcm_s16le: ['PCM', 'tech.codec.pcm_s16le'],
 };
 const containers = {
-  mp4: ['MP4', 'The box the streams are packed in. MP4 plays in every browser.'],
-  matroska: ['Matroska (MKV)', 'A flexible box that holds any codec and many tracks; not every browser opens it.'],
-  avi: ['AVI', 'An old box from the 1990s.'],
-  mpegts: ['MPEG-TS', 'The broadcast box, used by TV and Blu-ray (m2ts).'],
-  mov: ['QuickTime (MOV)', "Apple's box, close kin of MP4."],
+  mp4: ['MP4', 'tech.container.mp4'],
+  matroska: ['Matroska (MKV)', 'tech.container.matroska'],
+  avi: ['AVI', 'tech.container.avi'],
+  mpegts: ['MPEG-TS', 'tech.container.mpegts'],
+  mov: ['QuickTime (MOV)', 'tech.container.mov'],
 };
 const ranges = {
-  sdr: ['SDR', 'Standard dynamic range: graded for screens of about 100 nits. What most video is; looks right on any screen.'],
-  hdr10: ['HDR10', 'High dynamic range: highlights up to 1,000 nits and more, and a wider range of colours. Needs an HDR screen to look as meant.'],
-  hlg: ['HLG', 'Hybrid Log-Gamma: HDR made for TV broadcast. Unlike HDR10 it also looks fine on an SDR screen.'],
+  sdr: ['SDR', 'tech.range.sdr'],
+  hdr10: ['HDR10', 'tech.range.hdr10'],
+  hlg: ['HLG', 'tech.range.hlg'],
 };
 const primaries = {
-  bt709: ['BT.709', 'The colours of HD video, about the same as sRGB on computers.'],
-  bt2020: ['BT.2020', 'A much wider set of colours (deeper reds and greens), used with 4K and HDR.'],
-  smpte170m: ['BT.601 (NTSC)', 'The colours of SD video in America and Japan.'],
-  bt470bg: ['BT.601 (PAL)', 'The colours of SD video in Europe.'],
-  'smpte432': ['Display P3', 'The cinema and Apple colours, between BT.709 and BT.2020.'],
+  bt709: ['BT.709', 'tech.primaries.bt709'],
+  bt2020: ['BT.2020', 'tech.primaries.bt2020'],
+  smpte170m: ['BT.601 (NTSC)', 'tech.primaries.smpte170m'],
+  bt470bg: ['BT.601 (PAL)', 'tech.primaries.bt470bg'],
+  'smpte432': ['Display P3', 'tech.primaries.smpte432'],
 };
 const transfers = {
-  bt709: ['BT.709', 'The usual SDR curve that turns stored values into brightness (a "gamma").'],
-  smpte2084: ['PQ (SMPTE ST 2084)', 'The HDR10 curve: each value means an exact brightness, up to 10,000 nits.'],
-  'arib-std-b67': ['HLG', 'The HLG curve: like SDR in the darks, extra room for bright highlights.'],
-  smpte170m: ['BT.601', 'The SD video curve, close to BT.709.'],
-  iec61966_2_1: ['sRGB', 'The computer-screen curve.'],
-  'bt2020-10': ['BT.2020 (10-bit)', 'The SDR curve of BT.2020, same shape as BT.709.'],
+  bt709: ['BT.709', 'tech.transfer.bt709'],
+  smpte2084: ['PQ (SMPTE ST 2084)', 'tech.transfer.smpte2084'],
+  'arib-std-b67': ['HLG', 'tech.transfer.arib-std-b67'],
+  smpte170m: ['BT.601', 'tech.transfer.smpte170m'],
+  iec61966_2_1: ['sRGB', 'tech.transfer.iec61966_2_1'],
+  'bt2020-10': ['BT.2020 (10-bit)', 'tech.transfer.bt2020-10'],
 };
 const matrices = {
-  bt709: ['BT.709', 'How red, green and blue are turned into brightness (Y) plus two colour differences (Cb, Cr) for HD.'],
-  bt2020nc: ['BT.2020 (non-constant)', 'The same idea as BT.709, with weights for the wide BT.2020 colours.'],
-  smpte170m: ['BT.601', 'The SD weights for brightness and colour difference.'],
-  bt470bg: ['BT.601', 'The SD weights for brightness and colour difference.'],
+  bt709: ['BT.709', 'tech.matrix.bt709'],
+  bt2020nc: ['BT.2020 (non-constant)', 'tech.matrix.bt2020nc'],
+  smpte170m: ['BT.601', 'tech.matrix.smpte170m'],
+  bt470bg: ['BT.601', 'tech.matrix.bt470bg'],
 };
 const colorRanges = {
-  tv: ['Limited (16–235)', 'Black is stored as 16 and white as 235 (8-bit), as TV has always done. The usual for video.'],
-  pc: ['Full (0–255)', 'Black is 0 and white 255, as on computers. Rare in films; shown wrong if a player expects limited.'],
-};
-const chromas = {
-  '4:2:0': 'Colour is stored at a quarter of the resolution (half width, half height): the eye sees detail in brightness far more than in colour. The usual for video.',
-  '4:2:2': 'Colour at half the width: used in studios and cameras.',
-  '4:4:4': 'Colour at full resolution: no detail thrown away; rare outside editing.',
+  tv: ['Limited (16–235)', 'tech.color-range.tv'],
+  pc: ['Full (0–255)', 'tech.color-range.pc'],
 };
 const layouts = {
-  mono: ['Mono', '1 channel: the same sound from every speaker.'],
-  stereo: ['Stereo', '2 channels: left and right.'],
-  '2.1': ['2.1', 'Left, right and a subwoofer (the .1).'],
-  '5.1': ['5.1', '6 channels: front left, centre (mostly dialogue), front right, two surrounds, and the subwoofer (the .1, low effects only).'],
-  '5.1(side)': ['5.1', '6 channels: front left, centre (mostly dialogue), front right, two side surrounds, and the subwoofer (the .1, low effects only).'],
-  '6.1': ['6.1', '5.1 plus a back centre speaker.'],
-  '7.1': ['7.1', '8 channels: 5.1 plus two rear surrounds, for big rooms.'],
+  mono: ['Mono', 'tech.layout.mono'],
+  stereo: ['Stereo', 'tech.layout.stereo'],
+  '2.1': ['2.1', 'tech.layout.2.1'],
+  '5.1': ['5.1', 'tech.layout.5.1'],
+  '5.1(side)': ['5.1', 'tech.layout.5.1(side)'],
+  '6.1': ['6.1', 'tech.layout.6.1'],
+  '7.1': ['7.1', 'tech.layout.7.1'],
 };
+const chromas = ['4:2:0', '4:2:2', '4:4:4'];
 const channelLayouts = { 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' };
 
-const name = (table, v) => (table[v] ? table[v][0] : v || '');
-const hint = (table, v) => (table[v] ? table[v][1] : '');
+// name is a value's name (some have one per language: tech.….name); hint
+// is what it means, in the interface's language.
+const name = (table, v) => (!table[v] ? v || '' : has(table[v][1] + '.name') ? t(table[v][1] + '.name') : table[v][0]);
+const hint = (table, v) => (table[v] ? t(table[v][1]) : '');
 
 // codecName is "H.264 (AVC)" for "h264"; unknown codecs in capitals.
 export function codecName(c) {
-  return codecs[c] ? codecs[c][0] : c ? c.toUpperCase() : 'Unknown';
+  return codecs[c] ? codecs[c][0] : c ? c.toUpperCase() : t('lang.unknown-short');
 }
 
 // bytes is "1.2 GB".
@@ -112,75 +111,68 @@ export function resolution(w, h) {
   return `${w} × ${h} (${n})`;
 }
 
-const nits = (n) => (n >= 10 ? Math.round(n).toLocaleString('en') : Number(n.toFixed(4))) + ' nits';
+const nits = (n) => t('tech.nits', { n: n >= 10 ? Math.round(n).toLocaleString('en') : Number(n.toFixed(4)) });
 
-// techGroups is the video's details as [{ name, rows: [[label, value, hint]] }],
+// techGroups is the video's details as [{ id, name, rows: [[label, value, hint]] }],
 // leaving out what is not known.
 export function techGroups(video) {
-  const t = video.tech || {};
-  const c = t.color || {};
+  const x = video.tech || {};
+  const c = x.color || {};
   const rows = (list) => list.filter(([, v]) => v !== '' && v != null);
-  const state = t.encoded
-    ? ['Encoded (AV1)', 'Meets the media spec: AV1 video, AAC audio, in an MP4.']
-    : ['Waiting for its AV1 encode', 'Plays the file as it came until encode.sh encodes it; the Encode queue sets the order.'];
-  const bits = t.bit_depth
-    ? `${t.bit_depth}-bit (${(2 ** t.bit_depth).toLocaleString('en')} levels per channel)`
-    : '';
-  const bitsHint = t.bit_depth >= 10
-    ? 'Smooth gradients in skies and shadows, with no visible steps (banding). HDR needs at least 10 bits.'
-    : t.bit_depth
-      ? 'Enough for SDR; gentle gradients like skies can show steps (banding).'
-      : '';
+  const state = x.encoded ? ['tech.state.encoded', 'tech.state.encoded.hint'] : ['tech.state.waiting', 'tech.state.waiting.hint'];
+  const bits = x.bit_depth ? t('tech.bits', { n: x.bit_depth, levels: (2 ** x.bit_depth).toLocaleString('en') }) : '';
+  const bitsHint = x.bit_depth >= 10 ? t('tech.bits.10') : x.bit_depth ? t('tech.bits.8') : '';
+  const L = (k) => t('tech.label.' + k);
   const groups = [
     {
-      name: 'File',
+      id: 'file',
       rows: rows([
-        ['State', state[0], state[1]],
-        ['Container', name(containers, t.container), hint(containers, t.container)],
-        ['Size', bytes(video.size_bytes), ''],
-        ['Length', video.duration_ms ? clock(video.duration_ms) : '', ''],
-        ['Bitrate', bitrate(t.bitrate_bps), 'Bits per second of video and audio together, on average: more is usually better quality, for the same codec.'],
-        ['Path', t.file || '', ''],
-        ['Came as', t.source_name || '', 'The file name it arrived with: release names often say the source (BluRay, WEB-DL) and the group that made it.'],
-        ['Original size', t.source_size && t.source_size !== video.size_bytes ? bytes(t.source_size) : '', ''],
+        [L('state'), t(state[0]), t(state[1])],
+        [L('container'), name(containers, x.container), hint(containers, x.container)],
+        [L('size'), bytes(video.size_bytes), ''],
+        [L('length'), video.duration_ms ? clock(video.duration_ms) : '', ''],
+        [L('bitrate'), bitrate(x.bitrate_bps), t('tech.hint.bitrate')],
+        [L('path'), x.file || '', ''],
+        [L('came-as'), x.source_name || '', t('tech.hint.came-as')],
+        [L('original-size'), x.source_size && x.source_size !== video.size_bytes ? bytes(x.source_size) : '', ''],
       ]),
     },
     {
-      name: 'Video',
+      id: 'video',
       rows: rows([
-        ['Codec', t.codec ? codecName(t.codec) : '', hint(codecs, t.codec)],
-        ['Profile', c.profile || '', 'The set of codec features the encoder used; players must support it.'],
-        ['Resolution', resolution(video.width, video.height), 'Pixels across × down. Films are often wider than 16:9, so 1080p can be 1920 × 800.'],
-        ['Frame rate', t.fps ? `${Number(t.fps.toFixed(3))} fps` : '', t.fps && Math.abs(t.fps - 23.976) < 0.01 ? 'Film is shot at 24 frames a second; 23.976 is the TV-friendly version of it.' : 'Pictures per second.'],
+        [L('codec'), x.codec ? codecName(x.codec) : '', hint(codecs, x.codec)],
+        [L('profile'), c.profile || '', t('tech.hint.profile')],
+        [L('resolution'), resolution(video.width, video.height), t('tech.hint.resolution')],
+        [L('frame-rate'), x.fps ? `${Number(x.fps.toFixed(3))} fps` : '',
+          x.fps && Math.abs(x.fps - 23.976) < 0.01 ? t('tech.hint.film-rate') : t('tech.hint.frame-rate')],
       ]),
     },
     {
-      name: 'Colour',
+      id: 'colour',
       rows: rows([
-        ['Dynamic range', name(ranges, video.hdr), hint(ranges, video.hdr)],
-        ['Bit depth', bits, bitsHint],
-        ['Chroma subsampling', c.chroma || '', chromas[c.chroma] || ''],
-        ['Colour primaries', name(primaries, c.primaries), hint(primaries, c.primaries) || 'Which red, green and blue the colours are made of.'],
-        ['Transfer curve', name(transfers, c.transfer), hint(transfers, c.transfer) || 'How stored values turn into brightness.'],
-        ['Matrix', name(matrices, c.matrix), hint(matrices, c.matrix)],
-        ['Range', name(colorRanges, c.range), hint(colorRanges, c.range)],
-        ['Pixel format', c.pix_fmt || '', 'ffmpeg\'s name for all of the above at once: "yuv" is brightness + colour difference, "420" the subsampling, "10le" 10 bits.'],
-        ['Mastering display', c.mastering_max_nits ? `${nits(c.mastering_min_nits || 0)} to ${nits(c.mastering_max_nits)}` : '',
-          'The black and peak white of the screen the film was colour-graded on. A nit is one candela per square metre; a phone screen reaches about 1,000.'],
-        ['MaxCLL', c.max_cll ? nits(c.max_cll) : '', 'Maximum content light level: the brightest single pixel in the whole film.'],
-        ['MaxFALL', c.max_fall ? nits(c.max_fall) : '', 'Maximum frame-average light level: the brightest frame, on average over its pixels.'],
-        ['Dolby Vision', c.dolby_vision ? `profile ${c.dolby_vision} in the source` : '',
-          'Dynamic HDR metadata, scene by scene. openkino keeps the HDR10 base and drops the Dolby Vision layer.'],
+        [L('dynamic-range'), name(ranges, video.hdr), hint(ranges, video.hdr)],
+        [L('bit-depth'), bits, bitsHint],
+        [L('chroma'), c.chroma || '', chromas.includes(c.chroma) ? t('tech.chroma.' + c.chroma) : ''],
+        [L('primaries'), name(primaries, c.primaries), hint(primaries, c.primaries) || t('tech.hint.primaries')],
+        [L('transfer'), name(transfers, c.transfer), hint(transfers, c.transfer) || t('tech.hint.transfer')],
+        [L('matrix'), name(matrices, c.matrix), hint(matrices, c.matrix)],
+        [L('range'), name(colorRanges, c.range), hint(colorRanges, c.range)],
+        [L('pix-fmt'), c.pix_fmt || '', t('tech.hint.pix-fmt')],
+        [L('mastering'), c.mastering_max_nits ? t('tech.range-nits', { from: nits(c.mastering_min_nits || 0), to: nits(c.mastering_max_nits) }) : '',
+          t('tech.hint.mastering')],
+        ['MaxCLL', c.max_cll ? nits(c.max_cll) : '', t('tech.hint.max-cll')],
+        ['MaxFALL', c.max_fall ? nits(c.max_fall) : '', t('tech.hint.max-fall')],
+        ['Dolby Vision', c.dolby_vision ? t('tech.dolby-vision', { n: c.dolby_vision }) : '', t('tech.hint.dolby-vision')],
       ]),
     },
     {
-      name: 'Audio',
+      id: 'audio',
       rows: (video.audio || []).map((a, i) => {
         const lay = layouts[a.layout] ? a.layout : channelLayouts[a.channels];
         const parts = [
           languageName(a.language),
           a.codec ? codecName(a.codec) : '',
-          lay ? name(layouts, lay) : `${a.channels} channels`,
+          lay ? name(layouts, lay) : t('audio.channels', { n: a.channels }),
           a.sample_rate ? `${a.sample_rate / 1000} kHz` : '',
           a.bit_rate ? bitrate(a.bit_rate) : '',
           a.label,
@@ -188,22 +180,20 @@ export function techGroups(video) {
         const hints = [
           hint(codecs, a.codec),
           lay ? hint(layouts, lay) : '',
-          a.sample_rate === 48000 ? '48 kHz: 48,000 samples a second, the standard for film.' : a.sample_rate === 44100 ? '44.1 kHz: the CD rate.' : '',
+          a.sample_rate === 48000 ? t('tech.hint.48k') : a.sample_rate === 44100 ? t('tech.hint.44k') : '',
         ];
-        return [`Track ${i + 1}${i === 0 ? ' (plays first)' : ''}`, parts.filter(Boolean).join(' · '), hints.filter(Boolean).join(' ')];
+        return [t(i === 0 ? 'tech.track-first' : 'tech.track', { n: i + 1 }), parts.filter(Boolean).join(' · '), hints.filter(Boolean).join(' ')];
       }),
     },
     {
-      name: 'Subtitles',
+      id: 'subtitles',
       rows: (video.subtitles || []).map((s) => [
         languageName(s.language),
-        [sourceName(s.source), s.sync?.length ? `synced by hand (${s.sync.length} point${s.sync.length === 1 ? '' : 's'})` : '']
-          .filter(Boolean)
-          .join(' · '),
+        [sourceName(s.source), s.sync?.length ? t('tech.synced-points', { n: s.sync.length }) : ''].filter(Boolean).join(' · '),
         '',
       ]),
     },
-    { name: 'IDs', rows: rows([['Video', video.id, ''], ['Title', video.title_id, '']]) },
+    { id: 'ids', rows: rows([[t('tech.label.video'), video.id, ''], [t('tech.label.title'), video.title_id, '']]) },
   ];
-  return groups.filter((g) => g.rows.length > 0);
+  return groups.filter((g) => g.rows.length > 0).map((g) => ({ ...g, name: t('tech.group.' + g.id) }));
 }

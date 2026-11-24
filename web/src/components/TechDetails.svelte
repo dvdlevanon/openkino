@@ -13,7 +13,7 @@
       <dl>
         {#each g.rows as [label, value, hint]}
           <dt>{label}</dt>
-          <dd><span dir="auto">{value}</span>{#if hint}<small>{hint}</small>{/if}</dd>
+          <dd><span><bdi>{value}</bdi></span>{#if hint}<small>{hint}</small>{/if}</dd>
         {/each}
       </dl>
     </section>

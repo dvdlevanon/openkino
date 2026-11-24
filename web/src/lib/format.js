@@ -1,11 +1,12 @@
 // Formatting for the screens. Pure functions, tested with `node --test`.
+import { t, locale } from './i18n.js';
 
 // runtime is minutes as "2h 50m", "48m".
 export function runtime(min) {
   if (!min) return '';
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  return h ? t('time.hm', { h, m: String(m).padStart(2, '0') }) : t('time.m', { m });
 }
 
 // clock is milliseconds as "1:45:12" or "4:07".
@@ -36,13 +37,13 @@ export function percent(p) {
 export function left(p) {
   if (!p || !p.duration_ms) return '';
   const min = Math.floor((p.duration_ms - p.position_ms) / 60000);
-  return min < 1 ? 'under a minute left' : runtime(min) + ' left';
+  return min < 1 ? t('time.under-a-minute-left') : t('time.left', { time: runtime(min) });
 }
 
 // status is a progress in a word or two: "Watched", "32m left", "".
 export function status(p) {
   if (!p) return '';
-  if (p.watched) return 'Watched';
+  if (p.watched) return t('status.watched');
   return p.position_ms > 0 ? left(p) : '';
 }
 
@@ -88,6 +89,9 @@ export function langLabel(code) {
   }
   return Array.from(name).slice(0, 2).join('').toLocaleUpperCase(code);
 }
+
+// number is n in the interface's language: "1,234".
+export const number = (n) => Number(n).toLocaleString(locale());
 
 export function initials(name) {
   const words = String(name).trim().split(/\s+/).filter(Boolean);

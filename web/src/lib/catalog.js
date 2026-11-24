@@ -1,5 +1,6 @@
 // Lookups the screens share, fetched once per page load.
 import { api } from './api.js';
+import { t, locale, isRTL as rtlLang } from './i18n.js';
 
 let genres;
 
@@ -12,23 +13,25 @@ export function genreIds() {
   return genres;
 }
 
-const names = typeof Intl !== 'undefined' && Intl.DisplayNames ? new Intl.DisplayNames(['en'], { type: 'language' }) : null;
+const names = {};
 
-// languageName is "Hebrew" for "he".
+// languageName is "Hebrew" for "he", in the interface's language ("עברית").
 export function languageName(code) {
-  if (!code) return 'Unknown';
+  if (!code) return t('lang.unknown-short');
   try {
-    return names?.of(code) || code;
+    const l = locale();
+    names[l] ??= typeof Intl !== 'undefined' && Intl.DisplayNames ? new Intl.DisplayNames([l], { type: 'language' }) : null;
+    return names[l]?.of(code) || code;
   } catch {
     return code;
   }
 }
 
-// rtl languages are written right to left.
-const rtl = new Set(['he', 'ar', 'fa', 'ur', 'yi', 'ps', 'sd', 'ug', 'dv']);
-export const isRTL = (code) => rtl.has(code);
+// isRTL: the language is written right to left.
+export const isRTL = rtlLang;
 
 // sourceName says where a subtitle came from.
 export function sourceName(source) {
-  return { embedded: 'from the file', loose: 'came with the file', opensubtitles: 'OpenSubtitles' }[source] || source;
+  const key = { embedded: 'source.embedded', loose: 'source.loose', opensubtitles: 'source.opensubtitles' }[source];
+  return key ? t(key) : source;
 }

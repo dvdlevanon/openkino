@@ -17,10 +17,11 @@ export function shadow(px) {
   return out.join(', ');
 }
 
+// fonts: label is a message key.
 export const fonts = [
-  { value: 'sans-serif', label: 'Sans' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'monospace', label: 'Monospace' },
+  { value: 'sans-serif', label: 'font.sans' },
+  { value: 'serif', label: 'font.serif' },
+  { value: 'monospace', label: 'font.monospace' },
 ];
 
 export const colors = ['#ffffff', '#ffe14d', '#a8e6ff', '#b4f0b4'];

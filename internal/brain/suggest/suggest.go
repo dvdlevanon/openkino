@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -80,14 +81,21 @@ type Item struct {
 	TitleID string
 	VideoID string // the episode to play, for next-episode items
 	Reason  string
+	// Args are the reason's parts, for an interface to word it in its own
+	// language (see Row.Args): "season", "episode"; "days" (recently added).
+	Args map[string]string
 }
 
-// Row is one row on the home screen.
+// Row is one row on the home screen. Label and Reason are in English; an
+// interface in another language words them from Kind and Args.
 type Row struct {
 	Kind   string
 	Label  string // "More from Michael Mann"
 	Reason string // why the row is there
-	Items  []Item
+	// Args: "person" and "from" (director, actor), "genre" (an id),
+	// "genre_name" and "decade" (genre-decade), "filtered" (surprise).
+	Args  map[string]string
+	Items []Item
 }
 
 // Suggester is the Suggester brain.
@@ -197,11 +205,11 @@ func (s *state) candidates(keep func(*Title) bool) []*Title {
 }
 
 // take shuffles ts and returns up to the limit as items with reason.
-func (s *state) take(ts []*Title, reason string) []Item {
+func (s *state) take(ts []*Title, reason string, args map[string]string) []Item {
 	s.rng.Shuffle(len(ts), func(i, j int) { ts[i], ts[j] = ts[j], ts[i] })
 	var items []Item
 	for _, t := range ts[:min(len(ts), s.limit)] {
-		items = append(items, Item{TitleID: t.ID, Reason: reason})
+		items = append(items, Item{TitleID: t.ID, Reason: reason, Args: args})
 	}
 	return items
 }
@@ -226,7 +234,8 @@ func (s *state) nextEpisodes() (Row, bool) {
 		}
 		for _, e := range eps[last+1:] {
 			if !s.watched[e.ID] {
-				items = append(items, Item{TitleID: t.ID, VideoID: e.ID, Reason: fmt.Sprintf("Next: S%d E%d", e.Season, e.Number)})
+				items = append(items, Item{TitleID: t.ID, VideoID: e.ID, Reason: fmt.Sprintf("Next: S%d E%d", e.Season, e.Number),
+					Args: map[string]string{"season": strconv.Itoa(e.Season), "episode": strconv.Itoa(e.Number)}})
 				break
 			}
 		}
@@ -292,10 +301,12 @@ func (s *state) director() (Row, bool) {
 		return Row{}, false
 	}
 	o := rotate(s, options)
+	args := map[string]string{"person": o.person.Name, "from": o.from.Name}
 	return Row{
 		Kind: RowDirector, Label: "More from " + o.person.Name,
 		Reason: fmt.Sprintf("You watched %s, directed by %s", o.from.Name, o.person.Name),
-		Items:  s.take(o.titles, "Directed by "+o.person.Name+", like "+o.from.Name),
+		Args:   args,
+		Items:  s.take(o.titles, "Directed by "+o.person.Name+", like "+o.from.Name, args),
 	}, true
 }
 
@@ -311,10 +322,12 @@ func (s *state) actor() (Row, bool) {
 		return Row{}, false
 	}
 	o := rotate(s, options)
+	args := map[string]string{"person": o.person.Name, "from": o.from.Name}
 	return Row{
 		Kind: RowActor, Label: "More with " + o.person.Name,
 		Reason: fmt.Sprintf("You watched %s, with %s", o.from.Name, o.person.Name),
-		Items:  s.take(o.titles, "With "+o.person.Name+", like "+o.from.Name),
+		Args:   args,
+		Items:  s.take(o.titles, "With "+o.person.Name+", like "+o.from.Name, args),
 	}, true
 }
 
@@ -349,10 +362,12 @@ func (s *state) genreDecade() (Row, bool) {
 			continue
 		}
 		label := fmt.Sprintf("Unwatched %s %s", decadeName(k.decade), strings.ToLower(k.genre.Name))
+		args := map[string]string{"genre": k.genre.ID, "genre_name": k.genre.Name, "decade": strconv.Itoa(k.decade)}
 		return Row{
 			Kind: RowGenreDecade, Label: label,
 			Reason: fmt.Sprintf("You watch %s %s most", decadeName(k.decade), strings.ToLower(k.genre.Name)),
-			Items:  s.take(titles, fmt.Sprintf("%s %s, unwatched", decadeName(k.decade), strings.ToLower(k.genre.Name))),
+			Args:   args,
+			Items:  s.take(titles, fmt.Sprintf("%s %s, unwatched", decadeName(k.decade), strings.ToLower(k.genre.Name)), args),
 		}, true
 	}
 	return Row{}, false
@@ -370,7 +385,9 @@ func (s *state) recentlyAdded() (Row, bool) {
 	slices.SortStableFunc(titles, func(a, b *Title) int { return b.AddedAt.Compare(a.AddedAt) })
 	var items []Item
 	for _, t := range titles[:min(len(titles), s.limit)] {
-		items = append(items, Item{TitleID: t.ID, Reason: "Added " + ago(s.in.Now.Sub(t.AddedAt))})
+		days := int(s.in.Now.Sub(t.AddedAt).Hours() / 24)
+		items = append(items, Item{TitleID: t.ID, Reason: "Added " + ago(s.in.Now.Sub(t.AddedAt)),
+			Args: map[string]string{"days": strconv.Itoa(max(0, days))}})
 	}
 	return Row{Kind: RowRecentlyAdded, Label: "Recently added", Reason: "New in the library", Items: items}, len(items) > 0
 }
@@ -399,8 +416,10 @@ func (s *state) surprise() (Row, bool) {
 	}
 	t := titles[s.rng.IntN(len(titles))]
 	reason := "Picked at random from what you haven't watched"
+	args := map[string]string{}
 	if f != (Filter{}) {
 		reason = "Picked at random from what you haven't watched, with your filters"
+		args["filtered"] = "1"
 	}
-	return Row{Kind: RowSurprise, Label: "Surprise me", Reason: reason, Items: []Item{{TitleID: t.ID, Reason: "Picked at random"}}}, true
+	return Row{Kind: RowSurprise, Label: "Surprise me", Reason: reason, Args: args, Items: []Item{{TitleID: t.ID, Reason: "Picked at random"}}}, true
 }

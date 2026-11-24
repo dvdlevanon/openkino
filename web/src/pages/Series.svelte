@@ -14,6 +14,8 @@
   import { seasonOf } from '../lib/media.js';
   import { getPref, setPref } from '../lib/prefs.js';
   import { session } from '../lib/profile.svelte.js';
+  import { t } from '../lib/i18n.js';
+  import { upNextReason } from '../lib/words.js';
 
   let { title, reload } = $props();
 
@@ -39,7 +41,9 @@
 
   const nextEp = $derived(episodes?.find((e) => e.video_id === next?.video_id));
   const resuming = $derived(nextEp?.progress && nextEp.progress.position_ms > 0 && !nextEp.progress.watched);
-  const nextLabel = $derived(next ? next.reason.replace(/^Next: /, '').replace(/:.*$/, '') : '');
+  const nextLabel = $derived(
+    !next ? '' : next.args?.season ? t('ep.short', next.args) : next.reason.replace(/^Next: /, '').replace(/:.*$/, ''),
+  );
 
   // Series-wide subtitles: a language for every episode. It is this
   // profile's language for the series, and the shared default version.
@@ -80,14 +84,14 @@
   <section class="top">
     <div class="poster"><Poster {title} sizes="240px" eager /></div>
     <div class="info">
-      <span class="kicker">SERIES</span>
+      <span class="kicker">{t('series.kicker')}</span>
       <h1 dir="auto">{title.title}</h1>
       <div class="facts muted">
         {#if title.year}<span>{title.year}</span>{/if}
-        <span>{title.seasons.length} season{title.seasons.length === 1 ? '' : 's'}</span>
-        {#if title.runtime_min}<span>{runtime(title.runtime_min)} episodes</span>{/if}
+        <span>{t('series.seasons', { n: title.seasons.length })}</span>
+        {#if title.runtime_min}<span>{t('series.episode-length', { time: runtime(title.runtime_min) })}</span>{/if}
         <GenreLinks genres={title.genres} />
-        {#if creators}<span>Created by {creators}</span>{/if}
+        {#if creators}<span>{t('series.created-by', { names: creators })}</span>{/if}
       </div>
       {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
       <EncodeNext titleId={title.id} />
@@ -95,18 +99,18 @@
         {#if next}
           <a class="btn primary" href={links.watch(next.video_id)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
-            {resuming ? 'Resume' : 'Play'} {nextLabel}
+            {resuming ? t('home.resume') : t('play')} {nextLabel}
           </a>
         {:else if title.watched}
-          <span class="muted done">You have watched every episode.</span>
+          <span class="muted done">{t('series.all-watched')}</span>
         {/if}
         {#if langs.length}
           <label class="seriesubs">
-            <span>Subtitles for all episodes</span>
+            <span>{t('series.subtitles')}</span>
             <select class="select" value={seriesLang} onchange={setSeriesLanguage} name="series-subtitles">
-              <option value="">Your usual language</option>
+              <option value="">{t('series.usual-language')}</option>
               {#each langs as l}<option value={l}>{languageName(l)}</option>{/each}
-              <option value="off">Off</option>
+              <option value="off">{t('subs.off')}</option>
             </select>
           </label>
         {/if}
@@ -116,46 +120,46 @@
   </section>
 
   <section class="seasons">
-    <div class="tabs" role="tablist" aria-label="Seasons">
+    <div class="tabs" role="tablist" aria-label={t('series.seasons-label')}>
       {#each title.seasons as s (s.number)}
         <button class="pill" role="tab" aria-selected={s.number === season}
           onclick={() => navigate(links.season(title.id, s.number), { replace: true })}>
-          Season {s.number}<span class="count">{s.watched}/{s.episodes}</span>
+          {t('series.season', { n: s.number })}<span class="count">{s.watched}/{s.episodes}</span>
         </button>
       {/each}
     </div>
     {#if episodes}
-      <div role="tabpanel" aria-label="Season {season}"><ol class="episodes">
+      <div role="tabpanel" aria-label={t('series.season', { n: season })}><ol class="episodes">
         {#each episodes as e (e.id)}
           <li class="ep">
-            <a class="open" href={links.watch(e.video_id)} aria-label="Play episode {e.number}: {e.title || ''}">
+            <a class="open" href={links.watch(e.video_id)} aria-label={t('series.play-episode', { n: e.number, title: e.title || '' })}>
               <span class="num">{e.number}</span>
               <div class="still" style:background-image={e.still ? `url(${src(e.still, 400)})` : undefined}>
                 {#if e.progress}<div class="bar"><span style:width="{percent(e.progress)}%"></span></div>{/if}
               </div>
               <div class="text">
-                <span class="t" dir="auto">{e.title || `Episode ${e.number}`}</span>
-                <span class="muted d">{meta(`Season ${e.season} · Episode ${e.number}`, runtime(e.runtime_min))}</span>
+                <span class="t" dir="auto">{e.title || t('series.episode', { n: e.number })}</span>
+                <span class="muted d">{meta(t('series.season-episode', { season: e.season, episode: e.number }), runtime(e.runtime_min))}</span>
                 {#if e.overview}<span class="o" dir="auto">{e.overview}</span>{/if}
               </div>
               <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>
             </a>
             <button class="btn ghost mark" onclick={() => toggleWatched(e)} aria-pressed={!!e.progress?.watched}
-              aria-label="{e.progress?.watched ? 'Mark unwatched' : 'Mark watched'}: episode {e.number}">
-              {e.progress?.watched ? '✓' : 'Mark watched'}
+              aria-label={t(e.progress?.watched ? 'series.mark-unwatched-label' : 'series.mark-watched-label', { n: e.number })}>
+              {e.progress?.watched ? '✓' : t('movie.mark-watched')}
             </button>
           </li>
         {/each}
       </ol></div>
     {:else if !error}
-      <p class="muted" aria-busy="true">Loading…</p>
+      <p class="muted" aria-busy="true">{t('loading')}</p>
     {/if}
   </section>
 
   {#if others.length}
-    <Row label="More like this" id="row-more">
+    <Row label={t('series.more-like-this')} id="row-more">
       {#each others as it (it.title.id)}
-        <TitleCard title={it.title} href={links.title(it.title.id)} sub={meta(it.title.year)} note={it.reason} />
+        <TitleCard title={it.title} href={links.title(it.title.id)} sub={meta(it.title.year)} note={upNextReason(it)} />
       {/each}
     </Row>
   {/if}
@@ -177,7 +181,7 @@
   .seriesubs select { color: var(--text); min-width: 220px; }
   .seasons { margin-top: 40px; }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-  .count { margin-left: 8px; font-weight: 400; font-size: 13px; opacity: 0.75; }
+  .count { margin-inline-start: 8px; font-weight: 400; font-size: 13px; opacity: 0.75; }
   .episodes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .ep { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
   .ep:hover { background: var(--surface-2); }
@@ -192,9 +196,9 @@
   .t { font-weight: 600; font-size: 16px; }
   .d { font-size: 13px; }
   .o { font-size: 14px; color: var(--soft); line-height: 1.45; }
-  .st { font-size: 13px; color: var(--muted); min-width: 90px; text-align: right; }
+  .st { font-size: 13px; color: var(--muted); min-width: 90px; text-align: end; }
   .st.watched { color: var(--good); }
-  .mark { flex: 0 0 auto; margin-right: 8px; font-weight: 500; font-size: 14px; opacity: 0; }
+  .mark { flex: 0 0 auto; margin-inline-end: 8px; font-weight: 500; font-size: 14px; opacity: 0; }
   .ep:hover .mark, .mark:focus-visible, .mark[aria-pressed='true'] { opacity: 1; }
   @media (hover: none) { .mark { opacity: 1; } }
   @media (max-width: 720px) {
@@ -202,6 +206,6 @@
     .poster { flex-basis: 140px; }
     .still { flex-basis: 132px; height: 74px; }
     .num { display: none; }
-    .st { min-width: 0; text-align: left; }
+    .st { min-width: 0; text-align: start; }
   }
 </style>

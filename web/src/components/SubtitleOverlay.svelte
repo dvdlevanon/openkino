@@ -18,7 +18,7 @@
 
 <style>
   .overlay {
-    position: absolute; left: 0; right: 0; bottom: 7%; padding: 0 6%;
+    position: absolute; inset-inline: 0; bottom: 7%; padding: 0 6%;
     display: flex; flex-direction: column; align-items: center; gap: 0.2em;
     pointer-events: none; transition: bottom 0.2s;
   }

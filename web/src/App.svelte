@@ -15,6 +15,8 @@
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
   import { session, refresh } from './lib/profile.svelte.js';
+  import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
+  import { setLocale } from './lib/i18n.js';
 
   const routes = [
     ['/', Home],
@@ -38,21 +40,28 @@
   const bare = $derived(router.path.startsWith('/watch/'));
 
   refresh();
+  loadLangs();
+
+  // The interface's language: the profile's, else the config's default.
+  // Everything below is keyed on it, so it is drawn again when it changes.
+  const ui = $derived(setLocale(currentUI()));
 </script>
 
 <svelte:document onclick={interceptLinks} />
 
-{#if !session.profile || router.path === '/profiles'}
-  <Profiles />
-{:else}
-  {#if !bare}<Header />{/if}
-  <main id="main" class:bare>
-    {#key router.path + router.search + (session.profile.metadata_lang ?? '')}
-      <page.component {...page.params} />
-    {/key}
-  </main>
-  {#if !bare}<TabBar />{/if}
-{/if}
+{#key ui + (langs.loaded ? '' : '…')}
+  {#if !session.profile || router.path === '/profiles'}
+    <Profiles />
+  {:else}
+    {#if !bare}<Header />{/if}
+    <main id="main" class:bare>
+      {#key router.path + router.search + (session.profile.metadata_lang ?? '')}
+        <page.component {...page.params} />
+      {/key}
+    </main>
+    {#if !bare}<TabBar />{/if}
+  {/if}
+{/key}
 
 <style>
   @media (max-width: 720px) {

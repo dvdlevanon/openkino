@@ -65,6 +65,7 @@ func runConfig(_ context.Context, stdio *IO, args []string) error {
 	fmt.Fprintf(&b, "config:     %s is valid\n", config.FileName)
 	fmt.Fprintf(&b, "subtitles:  %s (shown by default: %s)\n", strings.Join(e.Languages.Subtitles, ", "), e.Languages.DefaultSubtitles)
 	fmt.Fprintf(&b, "metadata:   %s (shown by default: %s)\n", strings.Join(e.Languages.Metadata, ", "), e.Languages.DefaultMetadata)
+	fmt.Fprintf(&b, "interface:  %s (shown by default: %s)\n", strings.Join(e.Languages.UI, ", "), e.Languages.DefaultUI)
 	for _, c := range []string{config.CapMetadata, config.CapArtwork, config.CapPeople, config.CapSubtitles} {
 		fmt.Fprintf(&b, "providers:  %-10s %s\n", c, strings.Join(e.Providers[c], " → "))
 	}

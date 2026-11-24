@@ -47,9 +47,12 @@
 | 40 | Playback details: the audio stopgap (`audio`) | done | See below. e2e `TestAudioStopgap`, `TestAudioStopgapRefresh` |
 | 41 | Playback details: technical details (probe → meta → catalog → API → title page) | done | See below. e2e `TestAPITechDetails`, `TestRefreshProbe`; browser test opens the section |
 | 42 | Playback details: the player's info drawer | done | Browser test `TestUITechDetailsAndInfoDrawer` |
+| 43 | Interface languages: config, profile, API, row arguments | done | See below. e2e `TestAPIUILanguage`; config tests |
+| 44 | Interface languages: English and Hebrew messages | done | See below. `lib/i18n.test.js`; `web/messages_test.go` |
+| 45 | Interface languages: right to left | done | Browser test `TestUIHebrewInterface` |
 | 39 | Languages: metadata language per profile in the UI | done | See below. Browser test: Heat's heading is Hebrew, laid out right to left; the header switch shows "Heat" at once, and a new page load keeps it |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages) and 8 (Playback details) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details) and 9 (Interface languages) are waiting for review.
 
 ### Task 33: refresh
 
@@ -92,6 +95,30 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Tasks 43-45: interface languages (2026-11-24)
+
+- Config: `languages.ui` (default `[en]`; each must be one openkino ships: `config.UILangs`, which
+  `web/messages_test.go` checks against `web/src/lib/messages/*.js`) and `languages.default_ui`.
+  state.db migration `0007_profile_ui_lang.sql`; `PUT /api/profiles/{id}/ui-language` (shares
+  `putLang` with the metadata language); `GET /api/languages` adds `ui`, `default_ui`.
+- `lib/i18n.js` (plain JS, testable with node): `t(key, args)`, `setLocale` (sets `<html lang dir>`),
+  English fallback per key. Messages are strings or functions of their arguments (plurals, names).
+  `App.svelte` keys the whole tree on the language, so a change draws everything again.
+- The suggester's rows and items, and the title page's up next, carry `args` (and `reason_kind`)
+  besides their English text; `lib/words.js` words them per language, falling back to the English.
+  Genres are translated by id (TMDB's English names, slugged).
+- Right to left: physical CSS turned logical (`inset-inline`, `margin-inline-*`, `text-align: start`,
+  `border-inline-start`); the player's bottom bar and the sync nudges are `dir="ltr"`; the back
+  chevron flips (`.flip-rtl`); technical values are `<bdi>` so a Latin value sits right in a Hebrew row.
+- The header's switch sets the metadata language and, when it is in `languages.ui`, the interface's.
+- Not translated: the server's own messages (API errors; "find more" and export results show a short
+  local message instead in Hebrew); the encode queue's codec names; the up-next episode label
+  ("S1 E4") from the API on the player's top bar.
+- Seen in screenshots (desktop and phone): home, browse, title with technical details, player with
+  the info drawer. On a phone with a side panel open the subtitles are large (5% of the window, not
+  of the video): not new, not changed.
+- The drive's `openkino.yaml` needs `ui: [en, he]` under `languages:` to offer Hebrew.
 
 ### After phase 8: a real ingest run's problems (2026-11-24)
 

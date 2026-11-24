@@ -5,6 +5,7 @@
   import { offset, subtitleTime, HOLD, SLIDE } from '../lib/syncmap.js';
   import { clockTenths } from '../lib/format.js';
   import { fonts, colors } from '../lib/substyle.js';
+  import { t } from '../lib/i18n.js';
 
   // The player's side panel: subtitles (choose, sync, export, find more),
   // audio, and this profile's subtitle style. The player owns the state.
@@ -15,7 +16,6 @@
 
   const here = $derived(language === 'off' || !sub ? 0 : offset(anchors, subtitleTime(anchors, nowMs)));
   const label = (ms) => (ms > 0 ? '+' : ms < 0 ? '−' : '±') + (Math.abs(ms) / 1000).toFixed(1) + 's';
-  const pct = (x) => Math.round(x * 100) + '%';
 
   function toggleMode(i) {
     onanchors(anchors.map((a, j) => (j === i ? { ...a, mode: a.mode === SLIDE ? HOLD : SLIDE } : a)));
@@ -25,37 +25,37 @@
   }
 </script>
 
-<aside class="panel" aria-label="Audio and subtitles">
+<aside class="panel" aria-label={t('player.audio-and-subs')}>
   <div class="top">
-    <h2>Subtitles</h2>
-    <button class="icon" onclick={onclose} aria-label="Close panel">
+    <h2>{t('subs.title')}</h2>
+    <button class="icon" onclick={onclose} aria-label={t('player.close-panel')}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
     </button>
   </div>
 
-  <div class="options" role="radiogroup" aria-label="Subtitle">
+  <div class="options" role="radiogroup" aria-label={t('subs.title')}>
     {#each languages(video) as l}
       {#each candidates(video, l) as s, i (s.file)}
         <button class="opt" role="radio" aria-checked={language === l && sub?.file === s.file} onclick={() => (language === l ? onversion(s) : onlanguage(l, s))}>
           <span class="dot"></span>
           <span class="txt">
-            <span class="n">{languageName(l)}{i > 0 ? ` (alternative ${i})` : ''}</span>
-            <span class="d">{sourceName(s.source)} · {pct(s.score)} match{isConfirmed(video, s.file) ? ' · chosen' : ''}{s.sync?.length ? ' · synced' : ''}</span>
+            <span class="n">{languageName(l)}{i > 0 ? ` (${t('subs.alternative', { n: i })})` : ''}</span>
+            <span class="d">{sourceName(s.source)} · {t('subs.match', { n: Math.round(s.score * 100) })}{isConfirmed(video, s.file) ? ' · ' + t('subs.chosen') : ''}{s.sync?.length ? ' · ' + t('subs.synced') : ''}</span>
           </span>
         </button>
       {/each}
     {/each}
     <button class="opt" role="radio" aria-checked={language === 'off'} onclick={() => onlanguage('off')}>
-      <span class="dot"></span><span class="txt"><span class="n">Off</span></span>
+      <span class="dot"></span><span class="txt"><span class="n">{t('subs.off')}</span></span>
     </button>
   </div>
 
   {#if language !== 'off'}
     <div class="find">
       <button class="btn" onclick={() => onfind(language)} disabled={findState.busy}>
-        {findState.busy ? 'Searching…' : `Search ${languageName(language)} subtitles again`}
+        {findState.busy ? t('search.searching') : t('subs.search-again', { lang: languageName(language) })}
       </button>
-      <p class="hint">Finds new ones, and removes downloaded ones that turn out to be for another film.</p>
+      <p class="hint">{t('subs.search-again-hint')}</p>
       {#if findState.message}<p class="msg" role="status">{findState.message}</p>{/if}
     </div>
   {/if}
@@ -63,70 +63,70 @@
   {#if sub}
     <section class="box sync" aria-labelledby="sync-h">
       <div class="row">
-        <h3 id="sync-h">Sync</h3>
-        <span class="offset" aria-label="Offset here">{label(here)}</span>
+        <h3 id="sync-h">{t('sync.title')}</h3>
+        <span class="offset" aria-label={t('sync.offset-here')}>{label(here)}</span>
       </div>
-      <div class="nudges">
-        <button onclick={() => onnudge(-1000)} aria-label="Subtitles 1 second earlier">−1s</button>
-        <button onclick={() => onnudge(-100)} aria-label="Subtitles 0.1 seconds earlier">−0.1s</button>
-        <button onclick={() => onnudge(100)} aria-label="Subtitles 0.1 seconds later">+0.1s</button>
-        <button onclick={() => onnudge(1000)} aria-label="Subtitles 1 second later">+1s</button>
+      <div class="nudges" dir="ltr">
+        <button onclick={() => onnudge(-1000)} aria-label={t('sync.earlier', { s: 1 })}>−1s</button>
+        <button onclick={() => onnudge(-100)} aria-label={t('sync.earlier', { s: 0.1 })}>−0.1s</button>
+        <button onclick={() => onnudge(100)} aria-label={t('sync.later', { s: 0.1 })}>+0.1s</button>
+        <button onclick={() => onnudge(1000)} aria-label={t('sync.later', { s: 1 })}>+1s</button>
       </div>
-      <p class="hint">Pause where they're off. Too early? Press +. Each fix adds an anchor here; between anchors the offset holds (a different cut) or slides (drift).</p>
+      <p class="hint">{t('sync.hint')}</p>
       {#if anchors.length}
-        <ol class="anchors" aria-label="Sync anchors">
+        <ol class="anchors" aria-label={t('sync.anchors')}>
           {#each anchors as a, i (a.at_ms)}
             <li>
               <span class="at">{clockTenths(a.at_ms)}</span>
               <span class="off">{label(a.offset_ms)}</span>
               {#if i < anchors.length - 1}
-                <button class="mode" onclick={() => toggleMode(i)} aria-label="Between this anchor and the next: {a.mode === SLIDE ? 'slides' : 'holds'}">
-                  {a.mode === SLIDE ? 'slides' : 'holds'}
+                <button class="mode" onclick={() => toggleMode(i)} aria-label={t('sync.between', { mode: a.mode === SLIDE ? t('sync.slides') : t('sync.holds') })}>
+                  {a.mode === SLIDE ? t('sync.slides') : t('sync.holds')}
                 </button>
               {:else}
-                <span class="mode muted">then holds</span>
+                <span class="mode muted">{t('sync.then-holds')}</span>
               {/if}
-              <button class="x" onclick={() => remove(i)} aria-label="Remove anchor at {clockTenths(a.at_ms)}">✕</button>
+              <button class="x" onclick={() => remove(i)} aria-label={t('sync.remove', { at: clockTenths(a.at_ms) })}>✕</button>
             </li>
           {/each}
         </ol>
         <div class="row actions">
-          <button class="btn" onclick={() => onanchors([])}>Reset</button>
-          <button class="btn primary" onclick={onexport} disabled={exportState.busy}>{exportState.busy ? 'Saving…' : 'Save into the file'}</button>
+          <button class="btn" onclick={() => onanchors([])}>{t('sync.reset')}</button>
+          <button class="btn primary" onclick={onexport} disabled={exportState.busy}>{exportState.busy ? t('saving') : t('sync.export')}</button>
         </div>
-        <p class="hint" role="status">{syncState === 'saved' ? 'Saved for everyone.' : syncState.startsWith('not saved') ? syncState : 'Saving…'}
-          "Save into the file" rewrites the subtitle file with these times and clears the anchors.</p>
+        <p class="hint" role="status">{syncState === 'saved' ? t('sync.saved') : syncState.startsWith('not saved') ? t('sync.not-saved', { why: syncState.replace(/^not saved:?\s*/, '') }) : t('saving')}
+          {t('sync.export-hint')}</p>
       {/if}
       {#if exportState.message}<p class="msg" role="status">{exportState.message}</p>{/if}
     </section>
 
     <section class="box style" aria-labelledby="style-h">
-      <h3 id="style-h">Your subtitle style</h3>
-      <label>Size <span class="muted">{style.size_percent}%</span>
+      <h3 id="style-h">{t('style.title')}</h3>
+      <label>{t('style.size')} <span class="muted">{style.size_percent}%</span>
         <input type="range" min="50" max="300" step="10" value={style.size_percent} name="size"
           oninput={(e) => onstyle({ size_percent: Number(e.currentTarget.value) })} />
       </label>
-      <label>Outline <span class="muted">{style.outline}px</span>
+      <label>{t('style.outline')} <span class="muted">{style.outline}px</span>
         <input type="range" min="0" max="10" step="1" value={style.outline} name="outline"
           oninput={(e) => onstyle({ outline: Number(e.currentTarget.value) })} />
       </label>
-      <div class="colors" role="radiogroup" aria-label="Colour">
+      <div class="colors" role="radiogroup" aria-label={t('profiles.colour')}>
         {#each colors as c}
-          <button class="swatch" role="radio" aria-checked={style.color.toLowerCase() === c} aria-label="Colour {c}" style:background={c}
+          <button class="swatch" role="radio" aria-checked={style.color.toLowerCase() === c} aria-label={t('profiles.colour-n', { c })} style:background={c}
             onclick={() => onstyle({ color: c })}></button>
         {/each}
       </div>
-      <label>Font
+      <label>{t('style.font')}
         <select class="select" value={style.font} onchange={(e) => onstyle({ font: e.currentTarget.value })} name="font">
-          {#each fonts as f}<option value={f.value}>{f.label}</option>{/each}
+          {#each fonts as f}<option value={f.value}>{t(f.label)}</option>{/each}
           {#if !fonts.some((f) => f.value === style.font)}<option value={style.font}>{style.font}</option>{/if}
         </select>
       </label>
     </section>
   {/if}
 
-  <h2>Audio</h2>
-  <div class="options" role="radiogroup" aria-label="Audio">
+  <h2>{t('audio.title')}</h2>
+  <div class="options" role="radiogroup" aria-label={t('audio.title')}>
     {#each video.audio as a (a.index)}
       <button class="opt" role="radio" aria-checked={audio === a.index} onclick={() => onaudio(a.index)}>
         <span class="dot"></span><span class="txt"><span class="n">{audioLabel(a)}</span></span>
@@ -137,7 +137,7 @@
 
 <style>
   .panel {
-    width: 400px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border);
+    width: 400px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--border);
     padding: 24px; display: flex; flex-direction: column; gap: 18px;
   }
   .top, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -147,7 +147,7 @@
   .icon:hover { background: var(--surface-2); }
   .options { display: flex; flex-direction: column; gap: 4px; }
   .opt {
-    display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; text-align: left;
+    display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; text-align: start;
     border: 1px solid var(--border); border-radius: var(--radius); background: transparent;
   }
   .opt:hover { background: var(--surface-2); }

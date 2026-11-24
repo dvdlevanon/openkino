@@ -3,6 +3,8 @@
   import TitleCard from '../components/TitleCard.svelte';
   import { api } from '../lib/api.js';
   import { src, meta } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
+  import { kindName } from '../lib/words.js';
 
   let { id } = $props();
   let company = $state(null);
@@ -12,7 +14,7 @@
     api.get('/api/companies/' + encodeURIComponent(id)).then((c) => {
       company = c;
       document.title = c.name + ' · openkino';
-    }).catch((e) => (error = e.status === 404 ? 'This company is not in the library.' : e.message));
+    }).catch((e) => (error = e.status === 404 ? t('company.not-found') : e.message));
   }
   load();
 </script>
@@ -22,20 +24,20 @@
     <section class="top">
       {#if company.logo}<div class="logo"><img src={src(company.logo, 400)} alt="" /></div>{/if}
       <div>
-        <span class="kicker">COMPANY</span>
+        <span class="kicker">{t('company.kicker')}</span>
         <h1>{company.name}</h1>
       </div>
     </section>
-    <h2 class="section-title">In your library · {company.titles.length}</h2>
+    <h2 class="section-title">{t('library.in')} · {company.titles.length}</h2>
     <Grid min={176}>
-      {#each company.titles as t (t.id)}
-        <TitleCard title={t} sub={meta(t.year, t.kind === 'series' ? 'Series' : '')} showProgress />
+      {#each company.titles as x (x.id)}
+        <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} showProgress />
       {/each}
     </Grid>
   {:else if error}
-    <h1>Not found</h1><p class="muted" role="alert">{error}</p>
+    <h1>{t('not-found')}</h1><p class="muted" role="alert">{error}</p>
   {:else}
-    <p class="muted" aria-busy="true">Loading…</p>
+    <p class="muted" aria-busy="true">{t('loading')}</p>
   {/if}
 </div>
 

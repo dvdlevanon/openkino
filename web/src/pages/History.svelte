@@ -3,24 +3,25 @@
   import { links } from '../lib/paths.js';
   import { session } from '../lib/profile.svelte.js';
   import { percent, status, meta, src, tint } from '../lib/format.js';
+  import { t, locale } from '../lib/i18n.js';
 
   let items = $state(null);
   let error = $state('');
   api.get('/api/history').then((h) => (items = h)).catch((e) => (error = e.message));
 
-  const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
 <div class="page">
-  <h1>History</h1>
+  <h1>{t('nav.history')}</h1>
   {#if !session.profile.keep_history}
-    <p class="muted">{session.profile.name} keeps no history.</p>
+    <p class="muted">{t('history.none-kept', { name: session.profile.name })}</p>
   {:else if error}
     <p class="error" role="alert">{error}</p>
   {:else if !items}
-    <p class="muted" aria-busy="true">Loading…</p>
+    <p class="muted" aria-busy="true">{t('loading')}</p>
   {:else if !items.length}
-    <p class="muted">Nothing watched yet.</p>
+    <p class="muted">{t('history.empty')}</p>
   {:else}
     <ol>
       {#each items as h (h.video_id)}
@@ -34,7 +35,7 @@
               <span class="t">{h.title.title}</span>
               <span class="muted">{meta(h.episode, h.title.year)}</span>
             </span>
-            <span class="st" class:watched={h.progress.watched}>{status(h.progress) || 'Started'}</span>
+            <span class="st" class:watched={h.progress.watched}>{status(h.progress) || t('history.started')}</span>
             <span class="muted date">{when(h.progress.updated_at)}</span>
           </a>
         </li>

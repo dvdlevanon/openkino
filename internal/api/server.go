@@ -70,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	// Writes.
 	mux.HandleFunc("PUT /api/profiles/{id}/subtitle-style", s.putStyle)
 	mux.HandleFunc("PUT /api/profiles/{id}/metadata-language", s.putMetadataLang)
+	mux.HandleFunc("PUT /api/profiles/{id}/ui-language", s.putUILang)
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
 	mux.HandleFunc("PUT /api/watched/{videoId}", s.withProfile(s.putWatched))
 	mux.HandleFunc("PUT /api/audio/{videoId}", s.withProfile(s.putAudio))

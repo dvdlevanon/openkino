@@ -5,6 +5,8 @@
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { src, initials, meta } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
+  import { kindName } from '../lib/words.js';
 
   const q = router.query.get('q')?.trim() || '';
   let found = $state(null);
@@ -23,31 +25,31 @@
 
 <div class="page">
   <form class="box" role="search" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); if (text.trim()) navigate(links.search(text.trim()), { replace: true }); }}>
-    <input type="search" bind:value={text} oninput={typed} placeholder="Titles, actors, directors" aria-label="Search the library" />
+    <input type="search" bind:value={text} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.library')} />
   </form>
-  <h1>{q ? `Results for “${q}”` : 'Search'}</h1>
+  <h1>{q ? t('search.results', { q }) : t('search.label')}</h1>
   {#if !q}
-    <p class="muted">Type a title, an actor, a director or a company in the search box.</p>
+    <p class="muted">{t('search.hint')}</p>
   {:else if error}
     <p class="error" role="alert">{error}</p>
   {:else if !found}
-    <p class="muted" aria-busy="true">Searching…</p>
+    <p class="muted" aria-busy="true">{t('search.searching')}</p>
   {:else if empty}
-    <p class="muted">Nothing in the library matches “{q}”.</p>
+    <p class="muted">{t('search.nothing', { q })}</p>
   {:else}
     {#if found.titles.length}
       <section>
-        <h2 class="section-title">Titles</h2>
+        <h2 class="section-title">{t('search.titles')}</h2>
         <Grid>
-          {#each found.titles as t (t.id)}
-            <TitleCard title={t} sub={meta(t.year, t.kind === 'series' ? 'Series' : '')} showProgress />
+          {#each found.titles as x (x.id)}
+            <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} showProgress />
           {/each}
         </Grid>
       </section>
     {/if}
     {#if found.people.length}
       <section>
-        <h2 class="section-title">People</h2>
+        <h2 class="section-title">{t('search.people')}</h2>
         <div class="list">
           {#each found.people as p (p.id)}
             <a class="item" href={links.person(p.id)}>
@@ -60,7 +62,7 @@
     {/if}
     {#if found.companies.length}
       <section>
-        <h2 class="section-title">Companies</h2>
+        <h2 class="section-title">{t('search.companies')}</h2>
         <div class="list">
           {#each found.companies as c (c.id)}
             <a class="item" href={links.company(c.id)}>

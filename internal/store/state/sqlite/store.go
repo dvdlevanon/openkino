@@ -117,6 +117,19 @@ func (s *Store) SetMetadataLang(ctx context.Context, id int64, language string) 
 	return nil
 }
 
+// SetUILang sets the language of a profile's interface; "" is the
+// config's default.
+func (s *Store) SetUILang(ctx context.Context, id int64, language string) error {
+	n, err := s.q.SetProfileUILang(ctx, db.SetProfileUILangParams{ID: id, UiLang: language})
+	if err != nil {
+		return fmt.Errorf("profile %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("profile %d: %w", id, state.ErrNotFound)
+	}
+	return nil
+}
+
 // SetSubtitleStyle saves a profile's subtitle style.
 func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.SubtitleStyle) error {
 	n, err := s.q.SetSubtitleStyle(ctx, db.SetSubtitleStyleParams{
@@ -133,7 +146,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},

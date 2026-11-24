@@ -111,6 +111,19 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 // putMetadataLang sets the language a profile sees metadata in: one of
 // languages.metadata, or "" for the default.
 func (s *Server) putMetadataLang(w http.ResponseWriter, r *http.Request) {
+	s.putLang(w, r, "languages.metadata", s.Cfg.MetadataLangs, s.State.SetMetadataLang)
+}
+
+// putUILang sets the language of a profile's interface: one of
+// languages.ui, or "" for the default.
+func (s *Server) putUILang(w http.ResponseWriter, r *http.Request) {
+	s.putLang(w, r, "languages.ui", s.Cfg.UILangs, s.State.SetUILang)
+}
+
+// putLang saves a profile's choice among allowed (key names them in
+// openkino.yaml) with set, and returns the profile.
+func (s *Server) putLang(w http.ResponseWriter, r *http.Request, key string, allowed []string,
+	set func(context.Context, int64, string) error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
@@ -123,11 +136,11 @@ func (s *Server) putMetadataLang(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if in.Language != "" && !slices.Contains(s.Cfg.MetadataLangs, in.Language) {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not one of languages.metadata %v", in.Language, s.Cfg.MetadataLangs))
+	if in.Language != "" && !slices.Contains(allowed, in.Language) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not one of %s %v", in.Language, key, allowed))
 		return
 	}
-	err = s.State.SetMetadataLang(r.Context(), id, in.Language)
+	err = set(r.Context(), id, in.Language)
 	switch {
 	case errors.Is(err, state.ErrNotFound):
 		writeError(w, http.StatusNotFound, err)

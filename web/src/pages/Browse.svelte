@@ -6,6 +6,8 @@
   import { router, navigate } from '../lib/router.svelte.js';
   import { languageName } from '../lib/catalog.js';
   import { meta, src, initials } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
+  import { genreName as wordGenre, kindName } from '../lib/words.js';
 
   // Every filter lives in the URL, so a view can be bookmarked and Back works.
   const q = router.query;
@@ -72,45 +74,45 @@
     }, 200);
   }
 
-  const genreName = $derived(genres.find((g) => g.id === f.genre)?.name || f.genre);
+  const genreName = $derived(f.genre ? wordGenre(f.genre, genres.find((g) => g.id === f.genre)?.name || f.genre) : '');
   const heading = $derived(
     [
-      f.kind === 'movie' ? 'Movies' : f.kind === 'series' ? 'Series' : '',
+      f.kind === 'movie' ? t('nav.movies') : f.kind === 'series' ? t('nav.series') : '',
       f.genre && genreName,
-      f.year || (f.decade && `${f.decade}s`),
-      f.person && (personName ? `with ${personName}` : ''),
-      f.company && (companyName ? `from ${companyName}` : ''),
-    ].filter(Boolean).join(' · ') || 'Everything',
+      f.year || (f.decade && t('browse.decade', { d: f.decade })),
+      f.person && (personName ? t('browse.with', { name: personName }) : ''),
+      f.company && (companyName ? t('browse.from', { name: companyName }) : ''),
+    ].filter(Boolean).join(' · ') || t('browse.everything'),
   );
   const pages = $derived(page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1);
 </script>
 
 <div class="page">
-  <div class="by" role="group" aria-label="Browse by">
-    <span class="muted">Browse by</span>
-    {#each [['genre', 'Genre'], ['year', 'Year'], ['person', 'Actor or crew'], ['company', 'Company']] as [k, label]}
+  <div class="by" role="group" aria-label={t('browse.by')}>
+    <span class="muted">{t('browse.by')}</span>
+    {#each [['genre', t('browse.by-genre')], ['year', t('browse.by-year')], ['person', t('browse.by-person')], ['company', t('browse.by-company')]] as [k, label]}
       <button class="pill" aria-pressed={by === k} onclick={() => (by = k)}>{label}</button>
     {/each}
   </div>
   <div class="sub">
     {#if by === 'genre'}
-      <button class="chip" aria-pressed={!f.genre} onclick={() => set({ genre: '' })}>All genres</button>
+      <button class="chip" aria-pressed={!f.genre} onclick={() => set({ genre: '' })}>{t('browse.all-genres')}</button>
       {#each genres as g (g.id)}
-        <button class="chip" aria-pressed={f.genre === g.id} onclick={() => set({ genre: g.id })}>{g.name} <span class="muted">{g.count}</span></button>
+        <button class="chip" aria-pressed={f.genre === g.id} onclick={() => set({ genre: g.id })}>{wordGenre(g.id, g.name)} <span class="muted">{g.count}</span></button>
       {/each}
     {:else if by === 'year'}
-      <button class="chip" aria-pressed={!f.decade && !f.year} onclick={() => set({ decade: '', year: '' })}>Any year</button>
+      <button class="chip" aria-pressed={!f.decade && !f.year} onclick={() => set({ decade: '', year: '' })}>{t('browse.any-year')}</button>
       {#each decades as d}
-        <button class="chip" aria-pressed={f.decade === String(d)} onclick={() => set({ decade: d, year: '' })}>{d}s</button>
+        <button class="chip" aria-pressed={f.decade === String(d)} onclick={() => set({ decade: d, year: '' })}>{t('browse.decade', { d })}</button>
       {/each}
-      <label class="year">Year
-        <input type="number" min="1900" max={thisYear + 1} value={f.year} placeholder="e.g. 1995"
+      <label class="year">{t('browse.by-year')}
+        <input type="number" min="1900" max={thisYear + 1} value={f.year} placeholder={t('browse.year-example')}
           onchange={(e) => set({ year: e.currentTarget.value, decade: '' })} />
       </label>
     {:else}
       <label class="find">
-        <span class="visually-hidden">{by === 'person' ? 'Find a person' : 'Find a company'}</span>
-        <input type="search" bind:value={find} oninput={search} placeholder={by === 'person' ? 'Find an actor, director or producer' : 'Find a company'} />
+        <span class="visually-hidden">{by === 'person' ? t('browse.find-person') : t('browse.find-company')}</span>
+        <input type="search" bind:value={find} oninput={search} placeholder={by === 'person' ? t('browse.find-person-hint') : t('browse.find-company')} />
       </label>
       {#if found}
         {#each by === 'person' ? found.people : found.companies as x (x.id)}
@@ -119,30 +121,30 @@
             {x.name}
           </button>
         {:else}
-          <span class="muted">No match.</span>
+          <span class="muted">{t('browse.no-match')}</span>
         {/each}
       {/if}
     {/if}
   </div>
 
   <div class="layout">
-    <aside aria-label="Filters">
+    <aside aria-label={t('browse.filters')}>
       <fieldset>
-        <legend>Type</legend>
-        {#each [['', 'Movies and series'], ['movie', 'Movies'], ['series', 'Series']] as [v, label]}
+        <legend>{t('browse.type')}</legend>
+        {#each [['', t('browse.movies-and-series')], ['movie', t('nav.movies')], ['series', t('nav.series')]] as [v, label]}
           <label><input type="radio" name="kind" checked={f.kind === v} onchange={() => set({ kind: v })} />{label}</label>
         {/each}
       </fieldset>
       <fieldset>
-        <legend>Status</legend>
-        {#each [['', 'Everything'], ['unwatched', 'Unwatched'], ['in-progress', 'In progress'], ['watched', 'Watched']] as [v, label]}
+        <legend>{t('browse.status')}</legend>
+        {#each [['', t('browse.everything')], ['unwatched', t('browse.unwatched')], ['in-progress', t('browse.in-progress')], ['watched', t('status.watched')]] as [v, label]}
           <label><input type="radio" name="status" checked={f.status === v} onchange={() => set({ status: v })} />{label}</label>
         {/each}
       </fieldset>
       {#if langs.length}
         <fieldset>
-          <legend>Has subtitles in</legend>
-          <label><input type="radio" name="sublang" checked={!f.sublang} onchange={() => set({ sublang: '' })} />Any language</label>
+          <legend>{t('browse.has-subtitles')}</legend>
+          <label><input type="radio" name="sublang" checked={!f.sublang} onchange={() => set({ sublang: '' })} />{t('browse.any-language')}</label>
           {#each langs as l}
             <label><input type="radio" name="sublang" checked={f.sublang === l} onchange={() => set({ sublang: l })} />{languageName(l)}</label>
           {/each}
@@ -153,41 +155,41 @@
     <section class="results">
       <div class="head">
         <h1>{heading}</h1>
-        {#if page}<span class="muted">{page.total} title{page.total === 1 ? '' : 's'}</span>{/if}
+        {#if page}<span class="muted">{t('browse.count', { n: page.total })}</span>{/if}
         <div class="grow"></div>
-        <label class="sort">Sort
+        <label class="sort">{t('browse.sort')}
           <select class="select" value={f.sort} onchange={(e) => set({ sort: e.currentTarget.value })}>
-            <option value="title">Title</option>
-            <option value="-year">Newest</option>
-            <option value="year">Oldest</option>
-            <option value="added">Recently added</option>
+            <option value="title">{t('browse.sort-title')}</option>
+            <option value="-year">{t('browse.sort-newest')}</option>
+            <option value="year">{t('browse.sort-oldest')}</option>
+            <option value="added">{t('row.recently-added.label')}</option>
           </select>
         </label>
       </div>
       {#if f.person || f.company || f.genre || f.decade || f.year || f.kind || f.status || f.sublang}
         <div class="active">
-          {#if f.person}<button class="chip on" onclick={() => set({ person: '' })} aria-label="Remove filter: {personName}">{personName || '…'} ✕</button>{/if}
-          {#if f.company}<button class="chip on" onclick={() => set({ company: '' })} aria-label="Remove filter: {companyName}">{companyName || '…'} ✕</button>{/if}
-          <button class="chip" onclick={() => navigate('/browse', { replace: true })}>Clear all</button>
+          {#if f.person}<button class="chip on" onclick={() => set({ person: '' })} aria-label={t('browse.remove-filter', { name: personName })}>{personName || '…'} ✕</button>{/if}
+          {#if f.company}<button class="chip on" onclick={() => set({ company: '' })} aria-label={t('browse.remove-filter', { name: companyName })}>{companyName || '…'} ✕</button>{/if}
+          <button class="chip" onclick={() => navigate('/browse', { replace: true })}>{t('browse.clear')}</button>
         </div>
       {/if}
       {#if error}
         <p class="error" role="alert">{error}</p>
       {:else if !page}
-        <p class="muted" aria-busy="true">Loading…</p>
+        <p class="muted" aria-busy="true">{t('loading')}</p>
       {:else if !page.items.length}
-        <p class="muted">Nothing matches these filters.</p>
+        <p class="muted">{t('browse.nothing')}</p>
       {:else}
         <Grid>
-          {#each page.items as t (t.id)}
-            <TitleCard title={t} sub={meta(t.year, t.kind === 'series' ? 'Series' : '')} note={t.watched ? 'Watched' : ''} showProgress />
+          {#each page.items as x (x.id)}
+            <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} note={x.watched ? t('status.watched') : ''} showProgress />
           {/each}
         </Grid>
         {#if pages > 1}
-          <nav class="pager" aria-label="Pages">
-            <button class="btn" disabled={f.page <= 1} onclick={() => set({ page: f.page - 1 })}>Previous</button>
-            <span class="muted">Page {f.page} of {pages}</span>
-            <button class="btn" disabled={f.page >= pages} onclick={() => set({ page: f.page + 1 })}>Next</button>
+          <nav class="pager" aria-label={t('browse.pages')}>
+            <button class="btn" disabled={f.page <= 1} onclick={() => set({ page: f.page - 1 })}>{t('browse.previous')}</button>
+            <span class="muted">{t('browse.page', { n: f.page, of: pages })}</span>
+            <button class="btn" disabled={f.page >= pages} onclick={() => set({ page: f.page + 1 })}>{t('browse.next')}</button>
           </nav>
         {/if}
       {/if}
@@ -197,7 +199,7 @@
 
 <style>
   .by, .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .by > span { margin-right: 8px; font-size: 14px; }
+  .by > span { margin-inline-end: 8px; font-size: 14px; }
   .sub { margin-top: 16px; min-height: 44px; }
   .chip {
     display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px;
@@ -209,7 +211,7 @@
     width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--surface-2);
     display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
   }
-  .year { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; font-size: 14px; color: var(--muted); }
+  .year { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; font-size: 14px; color: var(--muted); }
   .year input, .find input {
     min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
   }

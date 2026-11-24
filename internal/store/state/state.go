@@ -23,8 +23,11 @@ type Profile struct {
 	// MetadataLang is the language the profile sees titles, overviews, bios
 	// and posters in; "" means the config's default.
 	MetadataLang string
-	Style        SubtitleStyle
-	CreatedAt    time.Time
+	// UILang is the language of the profile's interface; "" means the
+	// config's default.
+	UILang    string
+	Style     SubtitleStyle
+	CreatedAt time.Time
 }
 
 // SubtitleStyle is how a profile wants subtitles drawn.
@@ -123,6 +126,8 @@ type Profiles interface {
 	SetSubtitleStyle(ctx context.Context, profileID int64, s SubtitleStyle) error
 	// SetMetadataLang sets the profile's metadata language; "" is the default.
 	SetMetadataLang(ctx context.Context, id int64, language string) error
+	// SetUILang sets the profile's interface language; "" is the default.
+	SetUILang(ctx context.Context, id int64, language string) error
 }
 
 // Watching records progress and history.

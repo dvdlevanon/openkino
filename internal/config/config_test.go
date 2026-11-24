@@ -21,6 +21,7 @@ func TestParseDefaults(t *testing.T) {
 		SubtitleLangs: []string{"he", "en"},
 		MetadataLangs: []string{"en"},
 		SubtitleLang:  "he",
+		UILangs:       []string{"en"},
 		Encode:        Encode{CRF: DefaultCRF, Preset: DefaultPreset},
 		Providers: map[string][]string{
 			CapMetadata:  {"tmdb"},
@@ -45,6 +46,8 @@ languages:
   metadata: [en, he]
   default_subtitles: en
   default_metadata: he
+  ui: [en, he]
+  default_ui: he
 encode:
   crf: 30
   preset: 4
@@ -70,6 +73,9 @@ gc:
 	}
 	if got := c.Providers[CapArtwork]; !reflect.DeepEqual(got, []string{"tmdb"}) {
 		t.Errorf("artwork providers default = %v", got)
+	}
+	if !reflect.DeepEqual(c.UILangs, []string{"he", "en"}) { // default_ui first
+		t.Errorf("ui: %v", c.UILangs)
 	}
 	if !reflect.DeepEqual(c.MetadataLangs, []string{"he", "en"}) { // default_metadata first
 		t.Errorf("metadata langs = %v", c.MetadataLangs)
@@ -116,6 +122,8 @@ func TestParseErrors(t *testing.T) {
 		{"bad metadata lang", minimal + "  metadata: [EN]\n", []string{`languages.metadata[0]: "EN"`}},
 		{"default subtitles not listed", "languages: {subtitles: [he, en], default_subtitles: fr}\n", []string{`languages.default_subtitles: "fr" must be one of languages.subtitles [he en]`}},
 		{"default metadata not listed", "languages: {subtitles: [he], default_metadata: he}\n", []string{`languages.default_metadata: "he" must be one of languages.metadata [en]`}},
+		{"interface without a translation", "languages: {subtitles: [he], ui: [en, fr]}\n", []string{`languages.ui: "fr" has no translation; openkino's interface comes in [en he]`}},
+		{"default interface not listed", "languages: {subtitles: [he], default_ui: he}\n", []string{`languages.default_ui: "he" must be one of languages.ui [en]`}},
 		{"old subtitle_lang", minimal + "subtitle_lang: he\n", []string{"subtitle_lang: moved to languages.default_subtitles (write default_subtitles: he under languages:)"}},
 		{"port range", minimal + "port: 70000\n", []string{"port: 70000 is out of range"}},
 		{"port type", minimal + "port: abc\n", []string{"line 3: cannot construct !!str `abc` into int"}},

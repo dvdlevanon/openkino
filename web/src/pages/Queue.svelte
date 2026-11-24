@@ -6,6 +6,7 @@
   import { links } from '../lib/paths.js';
   import { src, tint } from '../lib/format.js';
   import { move, duration, size } from '../lib/queue.js';
+  import { t } from '../lib/i18n.js';
 
   let queue = $state(null);
   let error = $state('');
@@ -38,19 +39,16 @@
 </script>
 
 <div class="page">
-  <h1>Encode queue</h1>
-  <p class="muted intro">
-    Titles in the library whose video still waits for its AV1 encode. They play already where the browser can;
-    <code>encode.sh</code> encodes them one at a time, from the top. Put first what you want next.
-  </p>
+  <h1>{t('queue.title')}</h1>
+  <p class="muted intro">{t('queue.intro-1')} <code>encode.sh</code> {t('queue.intro-2')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !queue}
-    {#if !error}<p class="muted" aria-busy="true">Loading…</p>{/if}
+    {#if !error}<p class="muted" aria-busy="true">{t('loading')}</p>{/if}
   {:else if !queue.items.length}
-    <p class="muted">Nothing waits for its encode.</p>
+    <p class="muted">{t('queue.empty')}</p>
   {:else}
     <p class="summary">
-      {queue.items.length} waiting{#if total}, about {duration(total)} of encoding at the last encode's speed{/if}
+      {t('queue.waiting', { n: queue.items.length })}{#if total}{t('queue.total', { time: duration(total) })}{/if}
     </p>
     <ol>
       {#each queue.items as it, i (it.video_id)}
@@ -60,15 +58,15 @@
             style:background-image={it.poster ? `url(${src(it.poster, 200)})` : undefined} aria-label={it.title}></a>
           <span class="text">
             <a class="t" href={links.title(it.title_id)}>{it.title}</a>
-            <span class="muted">{it.codec} {it.width}×{it.height} · {duration(it.duration_ms)} · {size(it.size_bytes)}{#if it.estimate_ms} · encode ~{duration(it.estimate_ms)}{/if}</span>
+            <span class="muted">{it.codec} {it.width}×{it.height} · {duration(it.duration_ms)} · {size(it.size_bytes)}{#if it.estimate_ms} · {t('queue.estimate', { time: duration(it.estimate_ms) })}{/if}</span>
             {#if running(it)}
-              <span class="enc">Encoding now: {Math.round(queue.running.percent)}%{#if queue.running.eta_ms}, {duration(queue.running.eta_ms)} left{/if}</span>
+              <span class="enc">{t('queue.now', { n: Math.round(queue.running.percent) })}{#if queue.running.eta_ms}, {t('time.left', { time: duration(queue.running.eta_ms) })}{/if}</span>
             {/if}
           </span>
           <span class="moves">
-            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -i))} aria-label="Move {it.title} to the top">Top</button>
-            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -1))} aria-label="Move {it.title} up">↑</button>
-            <button class="btn ghost" disabled={saving || i === queue.items.length - 1} onclick={() => save(move(ids(), i, 1))} aria-label="Move {it.title} down">↓</button>
+            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -i))} aria-label={t('queue.top-label', { title: it.title })}>{t('queue.top')}</button>
+            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -1))} aria-label={t('queue.up-label', { title: it.title })}>↑</button>
+            <button class="btn ghost" disabled={saving || i === queue.items.length - 1} onclick={() => save(move(ids(), i, 1))} aria-label={t('queue.down-label', { title: it.title })}>↓</button>
           </span>
         </li>
       {/each}
@@ -84,7 +82,7 @@
   li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 10px; border-radius: 12px; }
   li:hover { background: var(--surface-2); }
   li.now { background: var(--surface); }
-  .n { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+  .n { width: 28px; text-align: end; font-variant-numeric: tabular-nums; }
   .thumb { flex: 0 0 48px; height: 72px; border-radius: 6px; background-size: cover; background-position: center; }
   .text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .t { font-weight: 600; font-size: 16px; }

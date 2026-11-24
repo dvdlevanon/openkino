@@ -14,6 +14,8 @@ type Effective struct {
 		Metadata         []string `json:"metadata"`
 		DefaultSubtitles string   `json:"default_subtitles"`
 		DefaultMetadata  string   `json:"default_metadata"`
+		UI               []string `json:"ui"`
+		DefaultUI        string   `json:"default_ui"`
 	} `json:"languages"`
 	Encode struct {
 		CRF    int `json:"crf"`
@@ -43,6 +45,10 @@ func (c *Config) Effective() Effective {
 	e.Languages.Metadata = slices.Clone(c.MetadataLangs)
 	e.Languages.DefaultSubtitles = c.SubtitleLang
 	e.Languages.DefaultMetadata = c.MetadataLangs[0]
+	e.Languages.UI = slices.Clone(c.UILangs)
+	if len(c.UILangs) > 0 {
+		e.Languages.DefaultUI = c.UILangs[0]
+	}
 	e.Encode.CRF = c.Encode.CRF
 	e.Encode.Preset = c.Encode.Preset
 	e.GC.TrashDays = c.TrashDays

@@ -1,10 +1,11 @@
 <script>
   // Loading shows a promise's state: children(data) when it resolves.
+  import { t } from '../lib/i18n.js';
   let { promise, children } = $props();
 </script>
 
 {#await promise}
-  <p class="muted wait" aria-busy="true">Loading…</p>
+  <p class="muted wait" aria-busy="true">{t('loading')}</p>
 {:then data}
   {@render children(data)}
 {:catch err}

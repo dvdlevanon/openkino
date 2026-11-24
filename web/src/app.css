@@ -61,3 +61,9 @@ img { display: block; }
 .section-title { font-size: 22px; font-weight: 600; margin-bottom: 16px; }
 .error { color: var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Right-to-left interfaces: arrows that mean "back" point the other way.
+   Play and seek icons keep their direction, as video players do. */
+[dir='rtl'] .flip-rtl { transform: scaleX(-1); }
+/* Hebrew has no capitals: the kickers' spacing is for English ones. */
+:root[dir='rtl'] .kicker { letter-spacing: 0; } /* beats each page's .kicker */

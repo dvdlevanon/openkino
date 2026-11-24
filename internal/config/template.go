@@ -21,6 +21,10 @@ languages:
   # Left out, each is the first of its list.
   default_subtitles: {{.Default}}
   default_metadata: en
+  # The interface's languages (openkino ships en and he); the default first
+  # unless default_ui says otherwise. Each profile can choose among them.
+  ui: [en]
+  default_ui: en
 
 # Port the server listens on (LAN only).
 port: {{.Port}}

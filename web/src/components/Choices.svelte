@@ -5,6 +5,7 @@
   import { languages, candidates, chosen, pickLanguage } from '../lib/subs.js';
   import { getPref, setPref } from '../lib/prefs.js';
   import { session } from '../lib/profile.svelte.js';
+  import { t } from '../lib/i18n.js';
 
   // Audio and subtitles of one video, chosen before playing. The language
   // shown is this profile's (per title); which file in that language is
@@ -47,35 +48,35 @@
       error = err.message;
     }
   }
-  const versionLabel = (s, i) => `${i === 0 ? 'Best match' : 'Alternative ' + i} · ${sourceName(s.source)} · ${Math.round(s.score * 100)}%`;
+  const versionLabel = (s, i) => `${i === 0 ? t('subs.best') : t('subs.alternative', { n: i })} · ${sourceName(s.source)} · ${Math.round(s.score * 100)}%`;
 </script>
 
 <div class="choices">
-  <label class="audio">Audio
+  <label class="audio">{t('audio.title')}
     {#if video.audio.length > 1}
       <select class="select" value={audio} onchange={setAudio}>
         {#each video.audio as a (a.index)}<option value={a.index}>{audioLabel(a)}</option>{/each}
       </select>
     {:else}
-      <span class="fixed">{video.audio[0] ? audioLabel(video.audio[0]) : 'None'}</span>
+      <span class="fixed">{video.audio[0] ? audioLabel(video.audio[0]) : t('audio.none')}</span>
     {/if}
   </label>
-  <label class="lang">Subtitles
+  <label class="lang">{t('subs.title')}
     <select class="select" value={language} onchange={setLanguage} name="subtitle-language">
       {#each langs as l}<option value={l}>{languageName(l)}</option>{/each}
-      <option value="off">Off</option>
+      <option value="off">{t('subs.off')}</option>
     </select>
   </label>
   {#if versions.length > 1}
-    <label class="version">Version
+    <label class="version">{t('subs.version')}
       <select class="select" value={current?.file} onchange={setVersion} name="subtitle-version">
         {#each versions as s, i (s.file)}<option value={s.file}>{versionLabel(s, i)}</option>{/each}
       </select>
     </label>
   {:else if current}
-    <span class="version fixed-note">{sourceName(current.source)} · {Math.round(current.score * 100)}% match</span>
+    <span class="version fixed-note">{sourceName(current.source)} · {t('subs.match', { n: Math.round(current.score * 100) })}</span>
   {/if}
-  <p class="note">The subtitle version and its sync are shared by everyone; the language is yours.</p>
+  <p class="note">{t('subs.shared-note')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
 

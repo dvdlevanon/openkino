@@ -3,15 +3,16 @@
   import GenreLinks from './GenreLinks.svelte';
   import { links } from '../lib/paths.js';
   import { runtime, src, initials } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
   // The player's info drawer: what is playing, its description, cast and
   // technical details. Closed by default; the player owns whether it is open.
   let { video, title, episode, onclose } = $props();
 </script>
 
-<aside class="panel info" aria-label="About this video">
+<aside class="panel info" aria-label={t('info.label')}>
   <div class="top">
     <h2 dir="auto">{title?.title ?? ''}</h2>
-    <button class="icon" onclick={onclose} aria-label="Close info">
+    <button class="icon" onclick={onclose} aria-label={t('info.close')}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
     </button>
   </div>
@@ -31,14 +32,14 @@
     {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
 
     {#if title.directors?.length}
-      <p class="crew"><span class="muted">{title.kind === 'series' ? 'Created by' : 'Directed by'}</span>
+      <p class="crew"><span class="muted">{title.kind === 'series' ? t('info.created-by') : t('info.directed-by')}</span>
         {#each title.directors as p, i (p.id)}{i ? ', ' : ' '}<a href={links.person(p.id)}>{p.name}</a>{/each}
       </p>
     {/if}
 
     {#if title.cast?.length}
       <section>
-        <h3>Cast</h3>
+        <h3>{t('credits.cast')}</h3>
         <ul class="cast">
           {#each title.cast.slice(0, 15) as p (p.id)}
             <li>
@@ -54,14 +55,14 @@
   {/if}
 
   <section>
-    <h3>Technical details</h3>
+    <h3>{t('tech.title')}</h3>
     <TechDetails {video} />
   </section>
 </aside>
 
 <style>
   .panel {
-    width: 400px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border);
+    width: 400px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--border);
     padding: 24px; display: flex; flex-direction: column; gap: 18px;
   }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

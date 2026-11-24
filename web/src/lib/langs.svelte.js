@@ -1,9 +1,9 @@
-// The metadata languages the config fetches, and the active profile's
-// choice among them.
+// The languages the config offers (metadata, and the interface's) and the
+// active profile's choice among them.
 import { api } from './api.js';
 import { session, choose } from './profile.svelte.js';
 
-export const langs = $state({ metadata: [], default: '' });
+export const langs = $state({ metadata: [], default: '', ui: ['en'], defaultUI: 'en', loaded: false });
 
 let loaded = null;
 export function loadLangs() {
@@ -12,6 +12,9 @@ export function loadLangs() {
     .then((l) => {
       langs.metadata = l.metadata || [];
       langs.default = l.default_metadata || '';
+      langs.ui = l.ui?.length ? l.ui : ['en'];
+      langs.defaultUI = l.default_ui || langs.ui[0];
+      langs.loaded = true;
     })
     .catch(() => {
       loaded = null; // try again next time
@@ -24,10 +27,25 @@ export function current() {
   return session.profile?.metadata_lang || langs.default;
 }
 
-// setLang saves a profile's language ('' is the default) and, for the
-// active profile, makes it so at once.
+// currentUI is the language of the active profile's interface.
+export function currentUI() {
+  const own = session.profile?.ui_lang;
+  return own && langs.ui.includes(own) ? own : langs.defaultUI;
+}
+
+// setLang saves a profile's metadata language ('' is the default) and, for
+// the active profile, makes it so at once.
 export async function setLang(profileId, language) {
-  const p = await api.put(`/api/profiles/${profileId}/metadata-language`, { language });
+  return save(profileId, 'metadata-language', language);
+}
+
+// setUILang saves a profile's interface language ('' is the default).
+export async function setUILang(profileId, language) {
+  return save(profileId, 'ui-language', language);
+}
+
+async function save(profileId, what, language) {
+  const p = await api.put(`/api/profiles/${profileId}/${what}`, { language });
   if (session.profile?.id === p.id) choose(p);
   return p;
 }

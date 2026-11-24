@@ -4,6 +4,7 @@
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { toFront } from '../lib/queue.js';
+  import { t } from '../lib/i18n.js';
 
   let { titleId } = $props();
   let queue = $state(null);
@@ -27,13 +28,13 @@
 {#if mine.length}
   <div class="waiting">
     <span class="muted">
-      {mine.length === 1 ? 'The video waits' : `${mine.length} videos wait`} for the AV1 encode; until then it plays only where the browser can.
-      <a href={links.queue()}>Encode queue</a>
+      {t('encode-next.waits', { n: mine.length })}
+      <a href={links.queue()}>{t('queue.title')}</a>
     </span>
     {#if first}
-      <span class="muted">Next in the queue.</span>
+      <span class="muted">{t('encode-next.first')}</span>
     {:else}
-      <button class="btn" onclick={next}>Encode next</button>
+      <button class="btn" onclick={next}>{t('encode-next.button')}</button>
     {/if}
     {#if error}<span class="error" role="alert">{error}</span>{/if}
   </div>

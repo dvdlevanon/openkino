@@ -20,3 +20,6 @@ WHERE id = sqlc.arg(id);
 
 -- name: SetProfileMetadataLang :execrows
 UPDATE profiles SET metadata_lang = sqlc.arg(metadata_lang) WHERE id = sqlc.arg(id);
+
+-- name: SetProfileUILang :execrows
+UPDATE profiles SET ui_lang = sqlc.arg(ui_lang) WHERE id = sqlc.arg(id);

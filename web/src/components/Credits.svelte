@@ -1,13 +1,14 @@
 <script>
   import { links } from '../lib/paths.js';
   import { src, initials } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
   // Cast, crew and companies at the bottom of a title page.
   let { title } = $props();
 
   // One chip per person, their roles joined: "Director · Writer · Producer".
   const crew = $derived.by(() => {
     const byId = new Map();
-    for (const [role, list] of [['Director', title.directors], ['Writer', title.writers], ['Producer', title.producers]]) {
+    for (const [role, list] of [[t('role.director'), title.directors], [t('role.writer'), title.writers], [t('role.producer'), title.producers]]) {
       for (const p of list) {
         if (!byId.has(p.id)) byId.set(p.id, { ...p, roles: [] });
         byId.get(p.id).roles.push(role);
@@ -19,7 +20,7 @@
 
 {#if title.cast.length}
   <section class="block">
-    <h2 class="section-title">Cast</h2>
+    <h2 class="section-title">{t('credits.cast')}</h2>
     <div class="cast">
       {#each title.cast as p (p.id)}
         <a class="person" href={links.person(p.id)}>
@@ -37,7 +38,7 @@
 <div class="two">
   {#if crew.length}
     <section class="block">
-      <h2 class="section-title">{title.kind === 'series' ? 'Creators & producers' : 'Director & producers'}</h2>
+      <h2 class="section-title">{title.kind === 'series' ? t('credits.creators') : t('credits.directors')}</h2>
       <div class="chips">
         {#each crew as p (p.id)}
           <a class="chip" href={links.person(p.id)}><span class="n">{p.name}</span><span class="r">{p.roles.join(' · ')}</span></a>
@@ -47,7 +48,7 @@
   {/if}
   {#if title.companies.length}
     <section class="block">
-      <h2 class="section-title">Companies</h2>
+      <h2 class="section-title">{t('search.companies')}</h2>
       <div class="chips">
         {#each title.companies as c (c.id)}
           <a class="company" href={links.company(c.id)} title={c.name}>

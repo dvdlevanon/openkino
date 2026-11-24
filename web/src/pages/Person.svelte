@@ -5,6 +5,7 @@
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { src, initials, meta } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
 
   let { id } = $props();
   let person = $state(null);
@@ -14,11 +15,11 @@
     api.get('/api/people/' + encodeURIComponent(id)).then((p) => {
       person = p;
       document.title = p.name + ' · openkino';
-    }).catch((e) => (error = e.status === 404 ? 'This person is not in the library.' : e.message));
+    }).catch((e) => (error = e.status === 404 ? t('person.not-found') : e.message));
   }
   load();
 
-  const roleNames = { actor: 'Actor', director: 'Director', writer: 'Writer', producer: 'Producer' };
+  const roleNames = { actor: t('role.actor'), director: t('role.director'), writer: t('role.writer'), producer: t('role.producer') };
   const order = ['actor', 'director', 'writer', 'producer'];
   const roles = $derived(person ? order.filter((r) => person.titles[r]?.length) : []);
   const role = $derived(router.query.get('role') || 'all');
@@ -30,10 +31,10 @@
     const byId = new Map();
     for (const r of roles) {
       if (role !== 'all' && role !== r) continue;
-      for (const t of person.titles[r]) {
-        if (!byId.has(t.id)) byId.set(t.id, { ...t, roles: [] });
-        const x = byId.get(t.id);
-        x.roles.push(r === 'actor' && t.character ? t.character : roleNames[r]);
+      for (const ti of person.titles[r]) {
+        if (!byId.has(ti.id)) byId.set(ti.id, { ...ti, roles: [] });
+        const x = byId.get(ti.id);
+        x.roles.push(r === 'actor' && ti.character ? ti.character : roleNames[r]);
       }
     }
     const list = [...byId.values()];
@@ -66,34 +67,34 @@
     </section>
     <section class="titles">
       <div class="bar-row">
-        <h2>In your library · {titles.length}</h2>
+        <h2>{t('library.in')} · {titles.length}</h2>
         {#if roles.length > 1}
-          <div class="pills" role="group" aria-label="Role">
-            <button class="pill" aria-pressed={role === 'all'} onclick={() => setQuery('role', 'all')}>All</button>
+          <div class="pills" role="group" aria-label={t('person.role')}>
+            <button class="pill" aria-pressed={role === 'all'} onclick={() => setQuery('role', 'all')}>{t('person.all')}</button>
             {#each roles as r}
               <button class="pill" aria-pressed={role === r} onclick={() => setQuery('role', r)}>{roleNames[r]}</button>
             {/each}
           </div>
         {/if}
         <div class="grow"></div>
-        <label class="sort">Sort
+        <label class="sort">{t('browse.sort')}
           <select class="select" value={sort} onchange={(e) => setQuery('sort', e.currentTarget.value)}>
-            <option value="year">Year</option>
-            <option value="title">Title</option>
-            <option value="unwatched">Unwatched first</option>
+            <option value="year">{t('browse.by-year')}</option>
+            <option value="title">{t('browse.sort-title')}</option>
+            <option value="unwatched">{t('person.unwatched-first')}</option>
           </select>
         </label>
       </div>
       <Grid min={176}>
-        {#each titles as t (t.id)}
-          <TitleCard title={t} sub={meta(t.roles.join(' · '), t.year)} note={t.watched ? 'Watched' : ''} showProgress />
+        {#each titles as x (x.id)}
+          <TitleCard title={x} sub={meta(x.roles.join(' · '), x.year)} note={x.watched ? t('status.watched') : ''} showProgress />
         {/each}
       </Grid>
     </section>
   {:else if error}
-    <h1>Not found</h1><p class="muted" role="alert">{error}</p>
+    <h1>{t('not-found')}</h1><p class="muted" role="alert">{error}</p>
   {:else}
-    <p class="muted" aria-busy="true">Loading…</p>
+    <p class="muted" aria-busy="true">{t('loading')}</p>
   {/if}
 </div>
 
@@ -110,7 +111,7 @@
   .bio { margin: 0; max-width: 720px; font-size: 16px; line-height: 1.6; color: var(--soft); white-space: pre-line; }
   .titles { margin-top: 40px; }
   .bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
-  h2 { font-size: 22px; margin-right: 8px; }
+  h2 { font-size: 22px; margin-inline-end: 8px; }
   .pills { display: flex; flex-wrap: wrap; gap: 8px; }
   .grow { flex: 1; }
   .sort { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }

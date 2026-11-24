@@ -8,6 +8,8 @@
   import { router, navigate } from '../lib/router.svelte.js';
   import { clock } from '../lib/format.js';
   import { seasonOf } from '../lib/media.js';
+  import { t, locale } from '../lib/i18n.js';
+  import { upNextReason } from '../lib/words.js';
   import { isRTL } from '../lib/catalog.js';
   import { chosen, pickLanguage } from '../lib/subs.js';
   import { parse, active } from '../lib/vtt.js';
@@ -71,7 +73,7 @@
           .catch(() => {});
       }
     } catch (e) {
-      error = e.status === 404 ? 'This video is not in the library.' : e.message;
+      error = e.status === 404 ? t('watch.not-found') : e.message;
     }
   }
   load();
@@ -86,7 +88,7 @@
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       if (sub === s) cues = parse(await r.text());
     } catch (e) {
-      error = 'The subtitle could not be loaded: ' + e.message;
+      error = t('watch.subtitle-failed', { why: e.message });
     }
   }
 
@@ -274,9 +276,9 @@
       const r = await api.post(`/api/subtitles/${enc(videoId)}/export`, { file: sub.file });
       video = await api.get('/api/videos/' + enc(videoId));
       await showSubtitle(video.subtitles.find((s) => s.file === sub.file) || chosen(video, language));
-      exportState = { busy: false, message: r.message || 'Saved into the file.' };
+      exportState = { busy: false, message: (locale() === 'en' && r.message) || t('sync.exported') };
     } catch (e) {
-      exportState = { busy: false, message: 'Could not save: ' + e.message };
+      exportState = { busy: false, message: t('sync.export-failed', { why: e.message }) };
     }
   }
 
@@ -291,7 +293,7 @@
       video.subtitle_requests = fresh.subtitle_requests;
       // The one showing may have been removed (it was another title's).
       if (language === l && !video.subtitles.some((s) => s.file === sub?.file)) await showSubtitle(chosen(video, l));
-      findState = { busy: false, message: r.message || (r.status === 'done' ? 'Done.' : 'Queued for the next ingest run.') };
+      findState = { busy: false, message: (locale() === 'en' && r.message) || (r.status === 'done' ? t('subs.find-done') : t('subs.find-queued')) };
     } catch (e) {
       findState = { busy: false, message: e.message };
     }
@@ -344,8 +346,8 @@
     {/if}
 
     <div class="hud top">
-      <a class="icon" href={back} aria-label="Back">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      <a class="icon" href={back} aria-label={t('watch.back')}>
+        <svg class="flip-rtl" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
       </a>
       <span class="name">{title?.title ?? ''}</span>
       {#if video?.episode}<span class="muted">{video.episode}</span>{:else if title?.year}<span class="muted">{title.year}</span>{/if}
@@ -355,49 +357,50 @@
     {#if blocked || ended}
       <div class="center">
         {#if ended && next}
-          <a class="btn primary big" href={links.watch(next.video_id)}>{next.reason}</a>
+          <a class="btn primary big" href={links.watch(next.video_id)}>{upNextReason(next)}</a>
         {/if}
-        <button class="play-big" onclick={toggle} aria-label={ended ? 'Watch again' : 'Play'}>
+        <button class="play-big" onclick={toggle} aria-label={ended ? t('watch.again') : t('play')}>
           <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
         </button>
       </div>
     {/if}
 
-    <div class="hud bottom">
+    <!-- Left to right in every language, like the timeline: back is left. -->
+    <div class="hud bottom" dir="ltr">
       <div class="timeline">
         <span class="t">{clock(nowMs)}</span>
-        <input type="range" min="0" max={durMs || 1} step="100" value={nowMs} oninput={seek} aria-label="Position" />
+        <input type="range" min="0" max={durMs || 1} step="100" value={nowMs} oninput={seek} aria-label={t('watch.position')} />
         <span class="t">-{clock(Math.max(0, durMs - nowMs))}</span>
       </div>
       <div class="buttons">
-        <button class="icon" onclick={() => skip(-10)} aria-label="Back 10 seconds">
+        <button class="icon" onclick={() => skip(-10)} aria-label={t('watch.back-10')}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"></path></svg>
         </button>
-        <button class="icon main" onclick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
+        <button class="icon main" onclick={toggle} aria-label={playing ? t('watch.pause') : t('play')}>
           {#if playing}
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
           {:else}
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
           {/if}
         </button>
-        <button class="icon" onclick={() => skip(10)} aria-label="Forward 10 seconds">
+        <button class="icon" onclick={() => skip(10)} aria-label={t('watch.forward-10')}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"></path></svg>
         </button>
         <div class="volume">
-          <button class="icon" onclick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted}>
+          <button class="icon" onclick={toggleMute} aria-label={muted ? t('watch.unmute') : t('watch.mute')} aria-pressed={muted}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9z"></path>
               {#if muted || volume === 0}<path d="M17 9l5 6M22 9l-5 6"></path>
               {:else}<path d="M16.5 8.5a5 5 0 0 1 0 7"></path>{#if volume > 0.5}<path d="M19.5 5.5a9 9 0 0 1 0 13"></path>{/if}{/if}
             </svg>
           </button>
-          <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} aria-label="Volume"
+          <input type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} aria-label={t('watch.volume')}
             oninput={(e) => setVolume(Number(e.currentTarget.value))} />
         </div>
         <div class="grow"></div>
-        <button class="btn ghost" onclick={() => openInfo(!info)} aria-expanded={info} title="Description, cast and technical details (i)">Info</button>
-        <button class="btn ghost accent" onclick={() => openPanel(!panel)} aria-expanded={panel}>Audio &amp; subtitles</button>
-        <button class="icon" onclick={fullscreen} aria-label="Full screen">
+        <button class="btn ghost" onclick={() => openInfo(!info)} aria-expanded={info} title={t('watch.info-hint')}>{t('watch.info')}</button>
+        <button class="btn ghost accent" onclick={() => openPanel(!panel)} aria-expanded={panel}>{t('player.audio-and-subs')}</button>
+        <button class="icon" onclick={fullscreen} aria-label={t('watch.full-screen')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
         </button>
       </div>
@@ -418,7 +421,7 @@
   .player { position: fixed; inset: 0; display: flex; background: #000; color: var(--text); }
   .stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
   video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
-  .hud { position: absolute; left: 0; right: 0; transition: opacity 0.3s; }
+  .hud { position: absolute; inset-inline: 0; transition: opacity 0.3s; }
   .idle { cursor: none; }
   .idle .hud { opacity: 0; pointer-events: none; }
   .top { top: 0; display: flex; align-items: center; gap: 14px; padding: 18px 24px; background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
@@ -451,7 +454,7 @@
   @media (max-width: 720px) {
     .player { flex-direction: column; }
     .stage { flex: 1 1 45%; min-height: 0; }
-    .player :global(.panel) { width: 100%; height: auto; flex: 1 1 55%; border-left: 0; border-top: 1px solid var(--border); padding: 16px; }
+    .player :global(.panel) { width: 100%; height: auto; flex: 1 1 55%; border-inline-start: 0; border-top: 1px solid var(--border); padding: 16px; }
     .top { padding: 10px 12px; }
     .bottom { padding: 10px 12px 12px; }
     .timeline { gap: 8px; }
@@ -460,5 +463,5 @@
     .buttons .btn { padding: 0 12px; }
     .volume input { display: none; }
   }
-  .banner { position: absolute; top: 80px; left: 24px; right: 24px; margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); }
+  .banner { position: absolute; top: 80px; inset-inline: 24px; margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); }
 </style>

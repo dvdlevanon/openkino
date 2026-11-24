@@ -35,6 +35,10 @@ const (
 	defaultMetadataLang = "en"
 )
 
+// UILangs are the interface languages openkino ships translations for
+// (web/src/lib/messages/<lang>.js); languages.ui chooses among them.
+var UILangs = []string{"en", "he"}
+
 // Provider capabilities, in the order they appear in openkino.yaml.
 const (
 	CapMetadata  = "metadata"
@@ -56,6 +60,9 @@ type Config struct {
 	// SubtitleLang is the subtitle language shown by default
 	// (languages.default_subtitles); one of SubtitleLangs.
 	SubtitleLang string
+	// UILangs are the interface languages profiles choose among
+	// (languages.ui), the default (languages.default_ui) first.
+	UILangs []string
 	// Encode holds the SVT-AV1 settings.
 	Encode Encode
 	// Providers lists provider names per capability, in priority order:
@@ -101,6 +108,8 @@ type file struct {
 		Metadata         []string `yaml:"metadata"`
 		DefaultSubtitles *string  `yaml:"default_subtitles"`
 		DefaultMetadata  *string  `yaml:"default_metadata"`
+		UI               []string `yaml:"ui"`
+		DefaultUI        *string  `yaml:"default_ui"`
 	} `yaml:"languages"`
 	SubtitleLang *string `yaml:"subtitle_lang"` // moved to languages.default_subtitles
 	Encode       struct {
@@ -273,6 +282,26 @@ func (f *file) validate() (*Config, []string) {
 			add("languages.default_metadata: %q must be one of languages.metadata %v", *d, c.MetadataLangs)
 		} else {
 			c.MetadataLangs = append([]string{*d}, slices.DeleteFunc(slices.Clone(c.MetadataLangs), func(l string) bool { return l == *d })...)
+		}
+	}
+
+	c.UILangs = f.Languages.UI
+	if c.UILangs == nil {
+		c.UILangs = []string{UILangs[0]}
+	}
+	if len(c.UILangs) == 0 {
+		add("languages.ui: at least one language")
+	}
+	for _, l := range c.UILangs {
+		if !slices.Contains(UILangs, l) {
+			add("languages.ui: %q has no translation; openkino's interface comes in %v", l, UILangs)
+		}
+	}
+	if d := f.Languages.DefaultUI; d != nil {
+		if !slices.Contains(c.UILangs, *d) {
+			add("languages.default_ui: %q must be one of languages.ui %v", *d, c.UILangs)
+		} else {
+			c.UILangs = append([]string{*d}, slices.DeleteFunc(slices.Clone(c.UILangs), func(l string) bool { return l == *d })...)
 		}
 	}
 

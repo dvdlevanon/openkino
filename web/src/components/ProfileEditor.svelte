@@ -2,7 +2,8 @@
   import Avatar from './Avatar.svelte';
   import { langs, loadLangs } from '../lib/langs.svelte.js';
   import { languageName } from '../lib/catalog.js';
-  // Name, colour, icon and metadata language of a profile, new or existing.
+  import { t } from '../lib/i18n.js';
+  // Name, colour, icon and languages of a profile, new or existing.
   loadLangs();
   let { profile = null, onsave, oncancel } = $props();
 
@@ -10,7 +11,8 @@
   const icons = ['🦁', '🐯', '🐻', '🐼', '🐨', '🐸', '🐵', '🦊', '🐱', '🐶', '🐰', '🦄', '🐙', '🐢', '🦉', '🐧',
     '🦖', '🐬', '🚀', '⚽', '🎸', '🎨', '🌈', '⭐', '🌻', '🍕', '🍦', '👑', '🤖', '👻', '🧙', '🦸'];
 
-  const start = () => ({ name: profile?.name ?? '', color: profile?.color ?? colors[1], icon: profile?.icon ?? '', lang: profile?.metadata_lang ?? '' });
+  const start = () => ({ name: profile?.name ?? '', color: profile?.color ?? colors[1], icon: profile?.icon ?? '',
+    lang: profile?.metadata_lang ?? '', ui: profile?.ui_lang ?? '' });
   let draft = $state(start());
   let busy = $state(false);
 
@@ -18,7 +20,7 @@
     e.preventDefault();
     busy = true;
     try {
-      await onsave({ name: draft.name.trim(), color: draft.color, icon: draft.icon }, draft.lang);
+      await onsave({ name: draft.name.trim(), color: draft.color, icon: draft.icon }, draft.lang, draft.ui);
     } finally {
       busy = false;
     }
@@ -28,47 +30,55 @@
 <form class="editor" onsubmit={submit}>
   <div class="preview"><Avatar profile={{ ...draft, name: draft.name || '?' }} size={96} /></div>
   <div class="fields">
-    <label class="name">Name <input bind:value={draft.name} maxlength="40" required autocomplete="off" name="profile-name" /></label>
+    <label class="name">{t('profiles.name')} <input bind:value={draft.name} maxlength="40" required autocomplete="off" name="profile-name" /></label>
     <fieldset>
-      <legend>Colour</legend>
+      <legend>{t('profiles.colour')}</legend>
       <div class="row">
         {#each colors as c}
           <label class="swatch" style:background={c}>
-            <input type="radio" name="color" value={c} bind:group={draft.color} aria-label="Colour {c}" />
+            <input type="radio" name="color" value={c} bind:group={draft.color} aria-label={t('profiles.colour-n', { c })} />
           </label>
         {/each}
       </div>
     </fieldset>
     <fieldset>
-      <legend>Icon</legend>
+      <legend>{t('profiles.icon')}</legend>
       <div class="row icons">
-        <label class="pick" title="The first letter of the name">
-          <input type="radio" name="icon" value="" bind:group={draft.icon} aria-label="No icon: the initial" />
+        <label class="pick" title={t('profiles.initial-hint')}>
+          <input type="radio" name="icon" value="" bind:group={draft.icon} aria-label={t('profiles.no-icon')} />
           <span class="letter">{(Array.from(draft.name.trim())[0] || 'A').toUpperCase()}</span>
         </label>
         {#each icons as ic}
-          <label class="pick"><input type="radio" name="icon" value={ic} bind:group={draft.icon} aria-label="Icon {ic}" /><span>{ic}</span></label>
+          <label class="pick"><input type="radio" name="icon" value={ic} bind:group={draft.icon} aria-label={t('profiles.icon-n', { ic })} /><span>{ic}</span></label>
         {/each}
       </div>
     </fieldset>
     {#if langs.metadata.length > 1}
-      <label class="name">Titles and descriptions in
+      <label class="name">{t('profiles.metadata-lang')}
         <select bind:value={draft.lang} name="metadata-lang">
-          <option value="">The default ({languageName(langs.default)})</option>
+          <option value="">{t('profiles.default-lang', { lang: languageName(langs.default) })}</option>
           {#each langs.metadata as l}<option value={l}>{languageName(l)}</option>{/each}
         </select>
       </label>
     {/if}
+    {#if langs.ui.length > 1}
+      <label class="name">{t('profiles.ui-lang')}
+        <select bind:value={draft.ui} name="ui-lang">
+          <option value="">{t('profiles.default-lang', { lang: languageName(langs.defaultUI) })}</option>
+          {#each langs.ui as l}<option value={l}>{languageName(l)}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <div class="buttons">
-      <button type="button" class="btn" onclick={oncancel}>Cancel</button>
-      <button class="btn primary" disabled={!draft.name.trim() || busy}>{profile ? 'Save' : 'Create'}</button>
+      <button type="button" class="btn" onclick={oncancel}>{t('cancel')}</button>
+      <button class="btn primary" disabled={!draft.name.trim() || busy}>{profile ? t('save') : t('create')}</button>
     </div>
   </div>
 </form>
 
 <style>
   .editor {
-    display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; text-align: left; max-width: 720px; width: 100%;
+    display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; text-align: start; max-width: 720px; width: 100%;
     padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
   }
   .preview { flex: 0 0 auto; }

@@ -1,7 +1,8 @@
 <script>
   import Avatar from '../components/Avatar.svelte';
   import ProfileEditor from '../components/ProfileEditor.svelte';
-  import { setLang } from '../lib/langs.svelte.js';
+  import { setLang, setUILang } from '../lib/langs.svelte.js';
+  import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -31,16 +32,18 @@
     navigate(router.path === '/profiles' ? '/' : router.path + router.search, { replace: true });
   }
 
-  async function save(fields, lang) {
+  async function save(fields, lang, uiLang) {
     error = '';
     try {
       if (editing === 'new') {
         let p = await api.post('/api/profiles', fields);
         if (lang) p = await setLang(p.id, lang);
+        if (uiLang) p = await setUILang(p.id, uiLang);
         profiles = sorted([...profiles, p]);
       } else {
         let p = await api.put(`/api/profiles/${editing.id}`, fields);
         if (lang !== (p.metadata_lang ?? '')) p = await setLang(p.id, lang);
+        if (uiLang !== (p.ui_lang ?? '')) p = await setUILang(p.id, uiLang);
         profiles = sorted(profiles.map((x) => (x.id === p.id ? p : x)));
         if (session.profile?.id === p.id) choose(p);
       }
@@ -52,19 +55,19 @@
 </script>
 
 <div class="who">
-  <h1>{managing ? 'Manage profiles' : "Who's watching?"}</h1>
+  <h1>{managing ? t('profiles.manage') : t('profiles.who')}</h1>
   {#if profiles}
     <ul>
       {#each profiles as p (p.id)}
         <li>
           <button class="prof" class:current={session.profile?.id === p.id} class:managing onclick={() => click(p)}
-            aria-label={managing ? `Edit ${p.name}` : undefined}>
+            aria-label={managing ? t('profiles.edit', { name: p.name }) : undefined}>
             <span class="pic">
               <Avatar profile={p} size={148} />
               {#if managing}<span class="pen" aria-hidden="true">✎</span>{/if}
             </span>
             <span class="name">{p.name}</span>
-            <span class="note">{p.keep_history ? '' : 'History not saved'}</span>
+            <span class="note">{p.keep_history ? '' : t('profiles.no-history')}</span>
           </button>
         </li>
       {/each}
@@ -72,7 +75,7 @@
         <li>
           <button class="prof" onclick={() => (editing = 'new')} aria-expanded={editing === 'new'}>
             <span class="plus" aria-hidden="true">+</span>
-            <span class="name">Add profile</span>
+            <span class="name">{t('profiles.add')}</span>
             <span class="note"></span>
           </button>
         </li>
@@ -85,8 +88,8 @@
     {/key}
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button class="btn" onclick={() => { managing = !managing; editing = null; }}>{managing ? 'Done' : 'Manage profiles'}</button>
-  <p class="muted small">No passwords. Each profile keeps its own history, progress and subtitle style.</p>
+  <button class="btn" onclick={() => { managing = !managing; editing = null; }}>{managing ? t('profiles.done') : t('profiles.manage')}</button>
+  <p class="muted small">{t('profiles.note')}</p>
 </div>
 
 <style>

@@ -320,6 +320,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 - Mouse first: every action is a visible click target of at least 44px; hover shows extra actions. Arrow keys and Enter work but are not required.
 - Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; so do titles, overviews and bios in them. The UI itself is English.
 - **Metadata language per profile.** Each profile sees titles, overviews, episode names, bios and posters in its language: its own choice (profile settings, or the header's switch, which moves to the next language), else `languages.default_metadata`; a field missing in that language falls back to the next language in `languages.metadata`, a poster first to one without text. The server picks per request, so a change needs no rebuild. Genres, people's names and slugs stay as they are. Search finds a title by its name in any language.
+- **Interface language per profile.** Buttons, menus and messages come in English or Hebrew (`languages.ui` in `openkino.yaml` lists those offered, `languages.default_ui` the default; openkino ships `en` and `he`). Each profile chooses in profile settings; the header's switch moves the titles' language and, when it is offered, the interface's with it. A right-to-left language lays the whole page out right to left, except the player's controls and timeline, which stay left to right as in every video player. The server's home rows and up-next reasons carry their kind and arguments, worded by the interface; genres are translated by id. The server's own messages (errors, "find more" results) stay in English.
 - No library editing in the UI, except subtitle choice, sync, "find more", marking watched and ordering the encode queue.
 - Progress saves every few seconds and on pause or close; resume is the default action everywhere.
 
@@ -365,7 +366,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Nine phases, bottom up (the last four, Refresh, Deferred encode, Languages and Playback details, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Ten phases, bottom up (the last five, Refresh, Deferred encode, Languages, Playback details and Interface languages, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -411,12 +412,15 @@ Nine phases, bottom up (the last four, Refresh, Deferred encode, Languages and P
 | 40 | Playback details | `audio`: the audio stopgap for waiting videos, from `ingest.sh` and `refresh.sh` | e2e: an H.264 file with Hindi then English AC-3 plays from `video.mp4` with English AAC 5.1 first, one copy, still queued; its encode keeps that audio |
 | 41 | Playback details | Technical details: probe, `meta.json`, `catalog.db` and the API keep container, codecs, profile, colour (primaries, transfer, matrix, range, subsampling, HDR10 light levels), audio layout and sample rate; `refresh` probes older videos again; a collapsed "Technical details" section on the movie page, each value explained in a line | e2e: the API returns them before and after the encode; refresh probes an old `meta.json` once; browser test opens the section |
 | 42 | Playback details | The player's info drawer, closed by default: title, facts, the episode's and the title's description, director, cast, technical details; one side panel at a time; `i` or Escape | Browser test: Info opens it with the cast and details, Audio & subtitles replaces it, Escape closes it |
+| 43 | Interface languages | `languages.ui`/`default_ui`; a profile's interface language in `state.db` and the API; home rows and up-next reasons with kind and arguments | Unit: config validation; e2e: `GET /api/languages`, `PUT …/ui-language` (an unknown language is a 400) |
+| 44 | Interface languages | Every screen's text from `lib/messages/<lang>.js` (English and Hebrew), numbers, dates and language names in the interface's language | Unit: both catalogs have every key, every key the screens use exists, every message renders |
+| 45 | Interface languages | Right to left: logical CSS, mirrored arrows, the player's controls left to right; profile settings and the header's switch | Browser test: the switch makes the page Hebrew and right to left, a new load keeps it, the player's timeline stays left to right, profile settings set it back |
 
 **Future phases** (not planned in detail yet)
 
 - **Re-processing heavy steps.** A title is never re-encoded once in the library; to re-encode (new settings, an encoder fix), the admin moves it back to `raw/` and runs `ingest.sh`. To settle: how `encode` is told to run on a file that already meets the media spec, how the title keeps its id, subtitles and sync, and whether a new openkino version marks steps to run again.
-- **Per-profile settings, the rest.** The metadata language per profile is done (phase 7). Still to bring under the same model (the config sets the default, a profile overrides it, choosing only among what the config prepares): the subtitle language, now remembered per browser, and the UI language. Encoding, providers and fetched languages stay in the config only.
-- **Multi-language UI**, including right-to-left layout for Hebrew and Arabic.
+- **Per-profile settings, the rest.** The metadata language (phase 7) and the interface language (phase 9) per profile are done. Still to bring under the same model (the config sets the default, a profile overrides it, choosing only among what the config prepares): the subtitle language, now remembered per browser. Encoding, providers and fetched languages stay in the config only.
+- **More interface languages, and the server's messages translated.**
 
 ## Open questions & decision log
 
@@ -439,6 +443,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-24 | Phase 9, interface languages: English and Hebrew, per profile (`languages.ui`, `default_ui`); right to left for Hebrew except the player's controls; one header switch for titles and interface; the server words nothing for the screens it can avoid (rows and reasons carry kind and arguments) |
 | 2026-11-24 | Phase 8, playback details: a waiting video whose audio browsers cannot play gets an audio stopgap (video copied, AAC, original language first) from `ingest.sh` and `refresh.sh`; technical details with plain explanations on the title page and in the player's info drawer |
 | 2026-11-23 | Phase 7, languages: posters per metadata language (and without text); every language in `catalog.db`, picked per request for the profile's metadata language (its choice, else `default_metadata`), field by field; profile settings and a header switch; the guest has its own choice |
 | 2026-11-23 | Language defaults live under `languages:` in `openkino.yaml`: `default_subtitles` (was the top-level `subtitle_lang`, now refused with a hint) and `default_metadata` (the language shown first; the rest of `metadata` is the fallback); each is optional and defaults to the first of its list. Profiles will override them in the per-profile settings phase |

@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { catalogs, t, setLocale, locale, dir, isRTL } from './i18n.js';
+import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug } from './words.js';
+import { runtime, left } from './format.js';
+
+const src = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+test('every language has every key, and no other', () => {
+  const en = Object.keys(catalogs.en).sort();
+  for (const [lang, c] of Object.entries(catalogs)) {
+    const keys = Object.keys(c).sort();
+    assert.deepEqual(keys.filter((k) => !en.includes(k)), [], `${lang} has keys English lacks`);
+    assert.deepEqual(en.filter((k) => !keys.includes(k)), [], `${lang} lacks keys`);
+  }
+});
+
+test('every message renders, with any arguments', () => {
+  const args = new Proxy({}, { get: (_, k) => (k === 'genre' ? 'Drama' : '2') });
+  for (const [lang, c] of Object.entries(catalogs)) {
+    for (const [k, m] of Object.entries(c)) {
+      const s = typeof m === 'function' ? m(args) : m;
+      assert.equal(typeof s, 'string', `${lang} ${k}`);
+      assert.ok(!s.includes('undefined') && !s.includes('[object'), `${lang} ${k}: ${s}`);
+    }
+  }
+});
+
+test('every key the screens use exists', () => {
+  const files = [];
+  const walk = (d) => {
+    for (const f of readdirSync(d)) {
+      const p = join(d, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.(svelte|js)$/.test(f) && !f.endsWith('.test.js') && !p.includes('messages')) files.push(p);
+    }
+  };
+  walk(src);
+  const missing = [];
+  for (const f of files) {
+    for (const m of readFileSync(f, 'utf8').matchAll(/\bt\(\s*'([a-z0-9.:()_-]+)'\s*[,)]/g)) {
+      if (!(m[1] in catalogs.en)) missing.push(`${f.slice(src.length)}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('setLocale', () => {
+  try {
+    assert.equal(setLocale('he'), 'he');
+    assert.equal(locale(), 'he');
+    assert.equal(dir(), 'rtl');
+    assert.equal(t('nav.home'), 'בית');
+    assert.equal(t('browse.count', { n: 1 }), 'כותר אחד');
+    assert.equal(t('browse.count', { n: 3 }), '3 כותרים');
+    assert.equal(runtime(170), '2 ש׳ 50 ד׳');
+    assert.equal(left({ duration_ms: 3_600_000, position_ms: 1_200_000 }), 'נותרו 40 ד׳');
+    assert.equal(t('no.such.key'), 'no.such.key');
+    assert.equal(setLocale('fr'), 'en'); // no translation: English
+    assert.equal(dir(), 'ltr');
+    assert.equal(t('nav.home'), 'Home');
+    assert.ok(isRTL('he') && !isRTL('en'));
+  } finally {
+    setLocale('en');
+  }
+});
+
+test('home rows and up next in the interface language, the server English as fallback', () => {
+  const director = { kind: 'director', label: 'More from Michael Mann', reason: 'x', args: { person: 'Michael Mann', from: 'Heat' } };
+  const decade = { kind: 'genre-decade', label: 'Unwatched 90s crime', reason: 'x', args: { genre: 'crime', genre_name: 'Crime', decade: '1990' } };
+  const unknown = { kind: 'something-new', label: 'From the server', reason: 'Because' };
+  assert.equal(rowLabel(director), 'More from Michael Mann');
+  assert.equal(rowLabel(decade), 'Unwatched 90s crime');
+  assert.equal(rowLabel(unknown), 'From the server');
+  assert.equal(rowReason(unknown), 'Because');
+  assert.equal(itemReason({ reason: 'Added today', args: { days: '0' } }, { kind: 'recently-added', args: {} }), 'Added today');
+  assert.equal(itemReason({ reason: 'Next: S1 E2' }, { kind: 'next-episode' }), 'Next: S1 E2'); // no args: the server's
+  try {
+    setLocale('he');
+    assert.equal(rowLabel(director), 'עוד מאת Michael Mann');
+    assert.equal(rowLabel(decade), 'פשע משנות ה־90 שעוד לא ראיתם');
+    assert.equal(rowLabel({ ...decade, args: { ...decade.args, decade: '2000' } }), 'פשע משנות ה־2000 שעוד לא ראיתם');
+    assert.equal(itemReason({ reason: 'Added 3 days ago', args: { days: '3' } }, { kind: 'recently-added', args: {} }), 'נוסף לפני 3 ימים');
+    assert.equal(upNextReason({ reason: 'With Al Pacino', reason_kind: 'actor', args: { person: 'Al Pacino' } }), 'עם Al Pacino');
+    assert.equal(upNextReason({ reason: 'Old server' }), 'Old server');
+    assert.equal(genreName('science-fiction', 'Science Fiction'), 'מדע בדיוני');
+    assert.equal(genreName('Science Fiction'), 'מדע בדיוני');
+    assert.equal(genreName('made-up', 'Made Up'), 'Made Up');
+  } finally {
+    setLocale('en');
+  }
+  assert.equal(slug('Action & Adventure'), 'action-adventure');
+});

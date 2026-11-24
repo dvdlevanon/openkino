@@ -28,6 +28,9 @@ type profileView struct {
 	// MetadataLang is the language the profile sees titles, overviews, bios
 	// and posters in; "" is languages.default_metadata.
 	MetadataLang string `json:"metadata_lang"`
+	// UILang is the language of the profile's interface; "" means the
+	// default (languages.default_ui).
+	UILang string `json:"ui_lang"`
 }
 
 type styleView struct {
@@ -38,7 +41,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 
@@ -88,16 +91,18 @@ func episodeLabel(e *catalog.Episode) string {
 }
 
 type rowView struct {
-	Kind   string    `json:"kind"`
-	Label  string    `json:"label"`
-	Reason string    `json:"reason"`
-	Items  []rowItem `json:"items"`
+	Kind   string            `json:"kind"`
+	Label  string            `json:"label"`
+	Reason string            `json:"reason"`
+	Args   map[string]string `json:"args,omitempty"` // for the interface to word the row in its language
+	Items  []rowItem         `json:"items"`
 }
 
 type rowItem struct {
-	Title   titleSummary `json:"title"`
-	VideoID string       `json:"video_id,omitempty"`
-	Reason  string       `json:"reason"`
+	Title   titleSummary      `json:"title"`
+	VideoID string            `json:"video_id,omitempty"`
+	Reason  string            `json:"reason"`
+	Args    map[string]string `json:"args,omitempty"`
 }
 
 type homeView struct {
@@ -151,13 +156,13 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		in.History = append(in.History, suggest.Watch{VideoID: h.VideoID, Watched: h.Watched, UpdatedAt: h.UpdatedAt})
 	}
 	for _, row := range (suggest.Rules{}).Suggest(in) {
-		rv := rowView{Kind: row.Kind, Label: row.Label, Reason: row.Reason}
+		rv := rowView{Kind: row.Kind, Label: row.Label, Reason: row.Reason, Args: row.Args}
 		for _, it := range row.Items {
 			t, ok := lib.titles[it.TitleID]
 			if !ok {
 				continue
 			}
-			rv.Items = append(rv.Items, rowItem{Title: summary(t, wt), VideoID: it.VideoID, Reason: it.Reason})
+			rv.Items = append(rv.Items, rowItem{Title: summary(t, wt), VideoID: it.VideoID, Reason: it.Reason, Args: it.Args})
 		}
 		if len(rv.Items) > 0 {
 			home.Rows = append(home.Rows, rv)
@@ -197,11 +202,13 @@ type languagesView struct {
 	Default         string   `json:"default"`
 	Metadata        []string `json:"metadata"`
 	DefaultMetadata string   `json:"default_metadata"`
+	UI              []string `json:"ui"`
+	DefaultUI       string   `json:"default_ui"`
 }
 
 func (s *Server) getLanguages(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, languagesView{Subtitles: s.Cfg.SubtitleLangs, Default: s.Cfg.SubtitleLang,
-		Metadata: s.Cfg.MetadataLangs, DefaultMetadata: s.Cfg.MetadataLangs[0]})
+		Metadata: s.Cfg.MetadataLangs, DefaultMetadata: s.Cfg.MetadataLangs[0], UI: s.Cfg.UILangs, DefaultUI: s.Cfg.UILangs[0]})
 }
 
 func (s *Server) getGenres(w http.ResponseWriter, r *http.Request) {
@@ -349,6 +356,11 @@ type upNextView struct {
 	Title   titleSummary `json:"title"`
 	VideoID string       `json:"video_id,omitempty"`
 	Reason  string       `json:"reason"`
+	// ReasonKind and Args word Reason in the interface's language:
+	// "next-episode" (season, episode), "director" and "actor" (person),
+	// "genre" (genre, an id, and genre_name).
+	ReasonKind string            `json:"reason_kind,omitempty"`
+	Args       map[string]string `json:"args,omitempty"`
 }
 
 func (s *Server) findTitle(w http.ResponseWriter, r *http.Request) (*library, *catalog.Title, bool) {
@@ -416,7 +428,8 @@ func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
 			v.SeriesDefault = append(v.SeriesDefault, choiceOf(c))
 		}
 		if next, ok := nextEpisode(t, wt); ok {
-			v.UpNext = append(v.UpNext, upNextView{Title: summary(t, wt), VideoID: next.ID, Reason: "Next: " + episodeLabel(next)})
+			v.UpNext = append(v.UpNext, upNextView{Title: summary(t, wt), VideoID: next.ID, Reason: "Next: " + episodeLabel(next),
+				ReasonKind: "next-episode", Args: map[string]string{"season": strconv.Itoa(next.Season), "episode": strconv.Itoa(next.Number), "title": next.Title}})
 		}
 	} else if len(t.Videos) > 0 {
 		vv, err := s.videoView(ctx, lib.videos[t.Videos[0].ID], profileOf(r), wt)
@@ -457,31 +470,31 @@ func nextEpisode(t *catalog.Title, wt *watching) (*catalog.Episode, bool) {
 func upNext(lib *library, t *catalog.Title, wt *watching) []upNextView {
 	var out []upNextView
 	seen := map[string]bool{t.ID: true}
-	add := func(reason string, match func(*catalog.Title) bool) {
+	add := func(reason, kind string, args map[string]string, match func(*catalog.Title) bool) {
 		for _, o := range lib.order {
 			if len(out) == 8 {
 				return
 			}
 			if !seen[o.ID] && !wt.titleWatched(o) && match(o) {
 				seen[o.ID] = true
-				out = append(out, upNextView{Title: summary(o, wt), Reason: reason})
+				out = append(out, upNextView{Title: summary(o, wt), Reason: reason, ReasonKind: kind, Args: args})
 			}
 		}
 	}
 	for _, d := range credits(t, catalog.RoleDirector) {
-		add("Directed by "+d.Name, func(o *catalog.Title) bool {
+		add("Directed by "+d.Name, "director", map[string]string{"person": d.Name}, func(o *catalog.Title) bool {
 			return slices.ContainsFunc(credits(o, catalog.RoleDirector), func(c catalog.Credit) bool { return c.PersonID == d.PersonID })
 		})
 	}
 	cast := credits(t, catalog.RoleActor)
 	for _, a := range cast[:min(len(cast), 2)] {
-		add("With "+a.Name, func(o *catalog.Title) bool {
+		add("With "+a.Name, "actor", map[string]string{"person": a.Name}, func(o *catalog.Title) bool {
 			c := credits(o, catalog.RoleActor)
 			return slices.ContainsFunc(c[:min(len(c), 3)], func(c catalog.Credit) bool { return c.PersonID == a.PersonID })
 		})
 	}
 	for _, g := range t.Genres {
-		add("More "+strings.ToLower(g.Name), func(o *catalog.Title) bool {
+		add("More "+strings.ToLower(g.Name), "genre", map[string]string{"genre": g.ID, "genre_name": g.Name}, func(o *catalog.Title) bool {
 			return slices.ContainsFunc(o.Genres, func(x catalog.Genre) bool { return x.ID == g.ID })
 		})
 	}
