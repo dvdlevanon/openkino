@@ -93,6 +93,17 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 8: raw/ cleaned whole (2026-11-24)
+
+- On the drive, raw/ kept every release folder with its clutter (screenshots, cover art, tracker
+  notes, samples): `place` trashed only the job's own files. Now `cleanRaw` trashes the highest
+  folder in raw/ that holds nothing else still to ingest (`pending`: another non-sample video, a
+  file still downloading — `.part`, `.!qB`, `.crdownload`… — or any file of 500 MB or more), in one
+  piece; otherwise only the job's files, as before. The sample is no longer left behind.
+- Scan took subtitles only from a `Sub`/`Subs` folder beside the video; `Subtitles` and `Subtitle`
+  now count too (`reSubsDir`).
+- e2e `TestPlaceCleansRaw`.
+
 ### Tasks 40-42: playback details (2026-11-24)
 
 - Found on the drive: a deferred H.264 MKV with Hindi AC-3 first and English AC-3 5.1 second played

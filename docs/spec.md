@@ -145,7 +145,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
 | `subs pick` | `SubtitleScorer` brain ranks candidates into `meta.json`; the best becomes the default in `state.db` |
 | `subs export` | Bake a title's sync map into its `.vtt` file |
-| `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/` |
+| `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/`: the release's folder goes to the trash whole once it holds nothing else to ingest (no other video, no file still downloading, nothing of 500 MB or more); otherwise only the job's files |
 | `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
 | `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
 | `gc` | Clean up (see below) |

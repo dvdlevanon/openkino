@@ -151,8 +151,12 @@ func TestMoviePipeline(t *testing.T) {
 	if jobs, _ := os.ReadDir(e.Path("work")); len(jobs) != 0 {
 		t.Errorf("work/: %v", jobs)
 	}
-	if !e.Exists("raw", "Heat (1995)", "Sample", "heat-sample.mkv") {
-		t.Error("the sample was touched")
+	// Nothing left to ingest in its folder: the rest (the sample) went to the trash with it.
+	if e.Exists("raw", "Heat (1995)") {
+		t.Error("Heat's folder is still in raw/")
+	}
+	if got, _ := filepath.Glob(e.Path("trash", "*", "raw", "Heat (1995)", "Sample", "heat-sample.mkv")); len(got) != 1 {
+		t.Error("the sample is not in the trash")
 	}
 
 	// state.db has the suggested subtitles.

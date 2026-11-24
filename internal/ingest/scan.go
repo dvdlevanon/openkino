@@ -19,6 +19,7 @@ import (
 var (
 	videoExts    = meta.VideoExts
 	subtitleExts = []string{".srt", ".ass", ".ssa", ".sub", ".vtt"}
+	reSubsDir    = regexp.MustCompile(`(?i)^sub(s|titles?)?$`) // a subtitle folder beside the video
 	reSample     = regexp.MustCompile(`(?i)(^|[ ._\-\[(])sample([ ._\-\])]|$)`)
 )
 
@@ -107,13 +108,14 @@ func (e *Env) scanTree(ctx context.Context, root string) Results {
 }
 
 // extras are the loose files that belong to video: with one video in the
-// folder, every subtitle and .nfo there and in a "Subs" folder below it;
+// folder, every subtitle and .nfo there and in a "Subs" (or "Sub",
+// "Subtitles") folder below it;
 // with several, those whose names start with the video's.
 func (e *Env) extras(dir, video string, videos []string, others map[string][]string) []string {
 	var cands []string
 	cands = append(cands, others[dir]...)
 	for sub, files := range others {
-		if filepath.Dir(sub) == dir && strings.EqualFold(strings.TrimRight(filepath.Base(sub), "s"), "sub") {
+		if filepath.Dir(sub) == dir && reSubsDir.MatchString(filepath.Base(sub)) {
 			cands = append(cands, files...)
 		}
 	}

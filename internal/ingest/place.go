@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -216,8 +217,34 @@ func posterFiles(dir string) []string {
 	return out
 }
 
-// cleanRaw sends what is left of the source in raw/ to the trash.
+// cleanRaw sends what is left of the source in raw/ to the trash: the
+// highest folder above it in raw/ that holds nothing else still to ingest
+// (see pending), as one piece, or else just the job's files. What else is
+// in such a folder is the release's clutter: screenshots, samples, notes.
 func (e *Env) cleanRaw(j *job.Job) error {
+	own := map[string]bool{}
+	for _, p := range append([]string{j.Source.Path}, j.Source.Extras...) {
+		own[e.abs(p)] = true
+	}
+	raw := e.L.Raw()
+	top := ""
+	for dir := filepath.Dir(e.abs(j.Source.Path)); strings.HasPrefix(dir, raw+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		busy, err := pending(dir, own)
+		if errors.Is(err, os.ErrNotExist) {
+			continue // gone already: a crash after it was trashed
+		}
+		if err != nil {
+			return err
+		}
+		if busy {
+			break
+		}
+		top = dir
+	}
+	if top != "" {
+		_, err := e.blob.Trash(e.rel(top))
+		return err
+	}
 	for _, p := range append([]string{j.Source.Path}, j.Source.Extras...) {
 		if _, err := os.Lstat(e.abs(p)); errors.Is(err, os.ErrNotExist) {
 			continue
@@ -227,6 +254,37 @@ func (e *Env) cleanRaw(j *job.Job) error {
 		}
 	}
 	return nil
+}
+
+// downloading are the names of files still being downloaded.
+var downloading = []string{".part", ".partial", ".crdownload", ".!qb", ".!ut", ".tmp", ".download"}
+
+// pending reports whether dir still holds something ingest may want,
+// besides the files in skip: a video that is not a sample, a file still
+// downloading, or any file of sampleMax or more (a video under a name scan
+// does not know).
+func pending(dir string, skip map[string]bool) (bool, error) {
+	busy := false
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || skip[p] {
+			return nil
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		sample := reSample.MatchString(strings.TrimSuffix(name, filepath.Ext(name))) && fi.Size() < sampleMax
+		if (hasExt(p, videoExts) && !sample) || hasExt(p, downloading) || fi.Size() >= sampleMax {
+			busy = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return busy, err
 }
 
 func renameIfExists(from, to string) error {
