@@ -65,8 +65,8 @@ func TestAudioStopgap(t *testing.T) {
 	}
 }
 
-// TestAudioStopgapEncodeSh: encode.sh makes the stopgaps first, for every
-// waiting video, then encodes; the encode keeps the stopgap's audio.
+// TestAudioStopgapEncodeSh: encode.sh goes video by video: the stopgap
+// first, then the encode, which keeps the stopgap's audio; then the next.
 func TestAudioStopgapEncodeSh(t *testing.T) {
 	e := newEnv(t)
 	e.installBinary()
@@ -75,7 +75,7 @@ func TestAudioStopgapEncodeSh(t *testing.T) {
 	e.runSteps("place")
 	r := runScript(t, e.Root, "encode.sh", "")
 	stopgap := strings.Index(r.Stdout, "done        tt0113277: stopgap until the encode")
-	if r.Code != 0 || stopgap < 0 || stopgap > strings.Index(r.Stdout, "== encode tt0113277") {
+	if r.Code != 0 || stopgap < strings.Index(r.Stdout, "== encode tt0113277") || stopgap > strings.Index(r.Stdout, "done        tt0113277: encoded") {
 		t.Fatalf("encode.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
 	}
 	file, codec, audio := e.heatAudio()
