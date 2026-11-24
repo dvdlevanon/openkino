@@ -11,6 +11,7 @@
   import History from './pages/History.svelte';
   import Queue from './pages/Queue.svelte';
   import Admin from './pages/Admin.svelte';
+  import People from './pages/People.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
@@ -29,6 +30,7 @@
     ['/history', History],
     ['/queue', Queue],
     ['/admin', Admin],
+    ['/people', People],
     ['/watch/:videoId', Watch],
   ];
 

@@ -47,8 +47,8 @@ func TestUIHome(t *testing.T) {
 	b.see("What shall we watch?")
 	b.see("Recently added")
 	b.see("Breaking Bad")
-	b.see("Genres")
-	b.wait(`!!document.querySelector('a[href="/browse?genre=crime"]')`)
+	// A row per genre, its heading a link to Browse.
+	b.wait(`!!document.querySelector('#genre-crime a[href="/browse?genre=crime"]') && document.querySelectorAll('[aria-labelledby="genre-crime"] .card').length === 2`)
 	b.wait(`[...document.querySelectorAll('img')].some(i => i.complete && i.naturalWidth > 0)`) // posters load
 
 	// Rows scroll sideways with arrows, not a scrollbar: squeezed until it

@@ -106,10 +106,23 @@ type rowItem struct {
 }
 
 type homeView struct {
-	Continue []resumeView `json:"continue"`
-	Rows     []rowView    `json:"rows"`
-	Genres   []genreView  `json:"genres"`
+	Continue  []resumeView `json:"continue"`
+	Rows      []rowView    `json:"rows"`
+	Genres    []genreView  `json:"genres"`
+	GenreRows []genreRow   `json:"genre_rows"` // a row per genre, biggest first
 }
+
+// genreRow is a genre's titles on the home page, newest first; Count is
+// how many it has in all (Browse lists them).
+type genreRow struct {
+	ID    string         `json:"id"`
+	Name  string         `json:"name"`
+	Count int            `json:"count"`
+	Items []titleSummary `json:"items"`
+}
+
+// genreRowSize is how many titles a home genre row shows.
+const genreRowSize = 24
 
 type genreView struct {
 	ID    string `json:"id"`
@@ -128,7 +141,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib)}
+	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt)}
 	for _, h := range hist {
 		if h.Watched || h.Position <= 0 || len(home.Continue) == 10 {
 			continue
@@ -186,6 +199,27 @@ func suggestTitle(t *catalog.Title) suggest.Title {
 		st.Episodes = append(st.Episodes, suggest.Episode{ID: e.ID, Season: e.Season, Number: e.Number})
 	}
 	return st
+}
+
+func genreRows(lib *library, wt *watching) []genreRow {
+	newest := slices.Clone(lib.order)
+	slices.SortStableFunc(newest, func(a, b *catalog.Title) int { return b.AddedAt.Compare(a.AddedAt) })
+	genres := slices.Clone(lib.genres)
+	slices.SortStableFunc(genres, func(a, b genreCount) int { return b.Count - a.Count })
+	out := make([]genreRow, 0, len(genres))
+	for _, g := range genres {
+		row := genreRow{ID: g.ID, Name: g.Name, Count: g.Count, Items: []titleSummary{}}
+		for _, t := range newest {
+			if len(row.Items) == genreRowSize {
+				break
+			}
+			if slices.ContainsFunc(t.Genres, func(x catalog.Genre) bool { return x.ID == g.ID }) {
+				row.Items = append(row.Items, summary(t, wt))
+			}
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 func genresOf(lib *library) []genreView {

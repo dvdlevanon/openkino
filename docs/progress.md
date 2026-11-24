@@ -108,6 +108,18 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: genre rows, one Browse, People (2026-11-24)
+
+- Home: `genre_rows` in `GET /api/home` (genres by size, up to 24 newest titles each); a `Row` per
+  genre replaces the grid, its heading a link to Browse, "See all N" when it holds more.
+- Header and phone tab bar: Home, Browse, People, History (Movies and Series gone; Browse's type
+  filter does that).
+- `GET /api/people?role=actor|director|writer|producer`: everyone credited in that role, collated
+  by name, with photo and title count. `/people` page: role tabs, a sticky letter bar (A–Z, then
+  other scripts' letters, then #; `lib/people.js`), groups by letter, photo grid.
+- Tests: `lib/people.test.js`; e2e `TestUIPeople`; `TestUIHome` (genre row), `TestUIBrowse` and
+  `TestUIPhone` (navigation).
+
 ### After phase 10: media servers' .nfo titles (2026-11-24)
 
 - "37 Days to war", "48hrs" and "84 Charing Cross Road" were asked about with poor or no

@@ -311,14 +311,16 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Screen | What it shows |
 | --- | --- |
 | Who's watching | Profile picker, no passwords; guest keeps no history |
-| Home | Resume card, "Surprise me" random pick, suggestion rows each with its reason, recently added, genre grid |
+| Home | Resume card, "Surprise me" random pick, suggestion rows each with its reason, recently added, then a row per genre (biggest first, newest titles first; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
 | Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom |
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
+| People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
 | Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
 | Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar |
+| Navigation | Home, Browse (movies and series, filtered by type there), People, History; no separate Movies and Series entries |
 
 **Behaviour**
 
@@ -450,6 +452,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-24 | After phase 10: home shows a row per genre instead of the genre grid; Movies and Series leave the navigation (Browse filters by type); a People page browses actors, directors, writers and producers by photo with a letter bar |
 | 2026-11-24 | After phase 10: identify searches more loosely when the name finds nothing (either kind, words dropped from the end); a series chosen for a file with no episode number asks for the episode |
 | 2026-11-24 | After phase 10: `redo` puts a wrongly matched video back into `raw/` and erases every other trace of it (folder, jobs, its `state.db` rows); a bare leading number before a year starts a movie's title, not an episode. `encode.sh` goes video by video (its stopgap, then its encode). The queues page shows the subtitle searches too. Sideways rows: arrows and mouse drag, no scrollbar |
 | 2026-11-24 | After phase 10: `ingest.sh` runs nothing slow: the audio stopgaps move to `encode.sh` (before its encodes; also out of `refresh.sh`), queued subtitle searches to a new `subs.sh` |

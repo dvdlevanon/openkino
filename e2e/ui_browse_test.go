@@ -3,6 +3,7 @@ package e2e
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -66,10 +67,9 @@ func TestUIBrowse(t *testing.T) {
 		b.wait(`!document.querySelector('[aria-busy=true]') && document.querySelectorAll('.results .card').length === ` + itoa(n))
 	}
 
-	// The header's Series link.
-	b.clickText("Series")
-	b.wait(`location.search === "?kind=series"`)
-	b.see("Series")
+	// The header has Browse, not Movies and Series.
+	b.wait(`!!document.querySelector('header nav a[href="/browse"]') && !document.querySelector('header nav a[href*="kind="]')`)
+	b.open("/browse?kind=series")
 	cards(1)
 	b.see("Breaking Bad")
 
@@ -143,3 +143,50 @@ func TestUIHistory(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// TestUIPeople: the people browser lists everyone in a role, by name, with
+// photos and a bar of letters that jumps; Movies and Series are not in the
+// header, People is.
+func TestUIPeople(t *testing.T) {
+	s := libraryEnv(t).serve()
+	type card struct {
+		ID     string            `json:"id"`
+		Name   string            `json:"name"`
+		Photo  map[string]string `json:"photo"`
+		Titles int               `json:"titles"`
+	}
+	var actors, directors struct {
+		Role   string `json:"role"`
+		People []card `json:"people"`
+	}
+	s.get("/api/people", guest, http.StatusOK, &actors)
+	s.get("/api/people?role=director", guest, http.StatusOK, &directors)
+	var names []string
+	for _, p := range actors.People {
+		names = append(names, p.Name)
+	}
+	if actors.Role != "actor" || strings.Join(names, ", ") != "Aaron Paul, Al Pacino, Bryan Cranston, Robert De Niro" ||
+		actors.People[3].Titles != 1 || actors.People[3].Photo["200"] == "" {
+		t.Errorf("actors: %+v", actors)
+	}
+	if len(directors.People) != 1 || directors.People[0].Name != "Michael Mann" {
+		t.Errorf("directors: %+v", directors)
+	}
+	s.get("/api/people?role=grip", guest, http.StatusBadRequest, nil)
+
+	b := s.browser(desktop)
+	b.as("Guest")
+	b.click(`header nav a[href="/people"]`)
+	b.see("Robert De Niro")
+	b.wait(`document.querySelectorAll('.person').length === 4 && !!document.querySelector('.person img')`)
+	// The letters: A, B and R have people, others are greyed out.
+	b.wait(`!document.querySelector('button[aria-label="Jump to R"]').disabled && document.querySelector('button[aria-label="Jump to C"]').disabled`)
+	b.eval(`(document.querySelector(".page").style.paddingBottom = "3000px") === "3000px"`) // room to scroll: the library is small
+	b.click(`button[aria-label="Jump to R"]`)
+	b.wait(`Math.abs(document.getElementById("letter-R").getBoundingClientRect().top - 64) < 40`)
+	// Directors.
+	b.click(`a[href="/people?role=director"]`)
+	b.see("Michael Mann")
+	b.wait(`document.querySelectorAll('.person').length === 1`)
+	b.noHorizontalScroll()
+}

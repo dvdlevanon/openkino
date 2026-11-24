@@ -49,10 +49,13 @@ func TestUIPhone(t *testing.T) {
 
 	// The tab bar goes places.
 	b.open("/")
-	b.click(`.tabbar a[href="/browse?kind=series"]`)
-	b.wait(`location.search === "?kind=series"`)
+	b.click(`.tabbar a[href="/browse"]`)
+	b.wait(`location.pathname === "/browse"`)
 	b.see("Breaking Bad")
-	b.wait(`document.querySelector('.tabbar a[aria-current=page]')?.textContent.trim() === "Series"`)
+	b.wait(`document.querySelector('.tabbar a[aria-current=page]')?.textContent.trim() === "Browse"`)
+	b.click(`.tabbar a[href="/people"]`)
+	b.see("Al Pacino")
+	b.noHorizontalScroll()
 
 	// Search from its own page.
 	b.click(`header a[aria-label=Search]`)

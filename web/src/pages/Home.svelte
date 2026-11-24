@@ -103,16 +103,14 @@
       </Row>
     {/each}
 
-    {#if home.genres.length}
-      <section class="genres">
-        <h2 class="section-title">{t('home.genres')}</h2>
-        <div class="grid">
-          {#each home.genres as g (g.id)}
-            <a class="genre" href={links.browse({ genre: g.id })}>{genreName(g.id, g.name)}<span class="muted">{g.count}</span></a>
-          {/each}
-        </div>
-      </section>
-    {/if}
+    {#each home.genre_rows as g (g.id)}
+      <Row label={genreName(g.id, g.name)} id="genre-{g.id}" href={links.browse({ genre: g.id })}
+        more={g.count > g.items.length ? { href: links.browse({ genre: g.id }), label: t('home.see-all', { n: g.count }) } : null}>
+        {#each g.items as tt (tt.id)}
+          <TitleCard title={tt} href={links.title(tt.id)} sub={meta(tt.year, kindName(tt.kind))} showProgress />
+        {/each}
+      </Row>
+    {/each}
   {:else if !error}
     <p class="muted" aria-busy="true">{t('loading')}</p>
   {/if}
@@ -144,19 +142,10 @@
   .chips .pill { min-height: 40px; font-weight: 500; font-size: 14px; }
   .grow { flex: 1; }
   .surprise { border-color: var(--accent); color: var(--accent); background: transparent; min-height: 48px; }
-  .genres { margin-top: 40px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .genre {
-    display: flex; justify-content: space-between; align-items: center; min-height: 64px; padding: 0 18px;
-    border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); font-weight: 500;
-  }
-  .genre:hover { background: var(--surface-2); }
-  .genre span { font-size: 13px; }
   @media (max-width: 720px) {
     .top { gap: 16px; }
     .hero { min-height: 240px; flex-basis: 100%; }
     .shade { padding: 20px; gap: 10px; }
     .decide { padding: 20px; }
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

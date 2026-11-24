@@ -11,9 +11,8 @@
 
   const nav = [
     { label: t('nav.home'), href: links.home(), on: () => router.path === '/' },
-    { label: t('nav.movies'), href: links.browse({ kind: 'movie' }), on: () => router.path === '/browse' && router.query.get('kind') === 'movie' },
-    { label: t('nav.series'), href: links.browse({ kind: 'series' }), on: () => router.path === '/browse' && router.query.get('kind') === 'series' },
-    { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' && !router.query.get('kind') },
+    { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' },
+    { label: t('nav.people'), href: links.people(), on: () => router.path === '/people' },
     { label: t('nav.history'), href: links.history(), on: () => router.path === '/history' },
   ];
 
