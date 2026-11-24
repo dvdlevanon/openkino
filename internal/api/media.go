@@ -93,9 +93,10 @@ func (s *Server) getSubtitleFile(w http.ResponseWriter, r *http.Request) {
 	s.serveFile(w, r, path.Join(path.Dir(ref.video.File), ref.video.Subtitles[i].File), "text/vtt; charset=utf-8", "no-cache")
 }
 
-// reImage is a picture's name: an original (poster.jpg) or a resized copy
-// (poster-400.jpg). Nothing else, so no path can leave its folder.
-var reImage = regexp.MustCompile(`^(poster|backdrop|still|photo|logo)(-[0-9]{2,4})?\.(jpg|png)$`)
+// reImage is a picture's name: an original (poster.jpg, or poster.he.jpg
+// in a language) or a resized copy (poster-400.jpg, poster.he-400.jpg).
+// Nothing else, so no path can leave its folder.
+var reImage = regexp.MustCompile(`^(poster|backdrop|still|photo|logo)(\.[a-z]{2})?(-[0-9]{2,4})?\.(jpg|png)$`)
 
 // getImage serves /img/{kind}/{id}/{name}.
 func (s *Server) getImage(w http.ResponseWriter, r *http.Request) {
@@ -133,13 +134,13 @@ func (s *Server) getImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rel := path.Join(filepath.ToSlash(folder), name)
-	if m[2] != "" {
-		if _, err := strconv.Atoi(m[2][1:]); err == nil {
+	if m[3] != "" {
+		if _, err := strconv.Atoi(m[3][1:]); err == nil {
 			rel = path.Join(filepath.ToSlash(folder), "img", name)
 		}
 	}
 	ct := "image/jpeg"
-	if m[3] == "png" {
+	if m[4] == "png" {
 		ct = "image/png"
 	}
 	s.serveFile(w, r, rel, ct, fileCache)

@@ -89,6 +89,15 @@ func TestMetadataLanguage(t *testing.T) {
 	if bb.Title != "Breaking Bad" || eps[0].Title != "Cancer Man" || strings.HasPrefix(deNiro.Bio, "רוברט") {
 		t.Errorf("English: %+v %+v %+v", bb, eps, deNiro)
 	}
+	// Each size of each language's poster is served, as an image.
+	heatHe, _, _, _ := look(guest)
+	for _, poster := range []map[string]string{heat.Poster, heatHe.Poster} {
+		for size, u := range poster {
+			if resp, body := fetch(t, s.URL+u, nil); resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" || len(body) == 0 {
+				t.Errorf("poster %s %s: %d %s", size, u, resp.StatusCode, resp.Header.Get("Content-Type"))
+			}
+		}
+	}
 	// The guest still sees Hebrew.
 	if heat, _, _, _ := look(guest); heat.Title != "היט" {
 		t.Errorf("the guest's Heat after Dana's change: %+v", heat)
