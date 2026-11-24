@@ -164,3 +164,59 @@ func TestPutAside(t *testing.T) {
 		t.Errorf("resolve: exit %d\n%s%s", res.Code, res.Stdout, res.Stderr)
 	}
 }
+
+// TestJellyfinFolder: a folder as Jellyfin leaves it, the IMDb id in its
+// name and a movie.nfo with both ids (and a title in another language),
+// is matched by the ids at once.
+func TestJellyfinFolder(t *testing.T) {
+	e := newEnv(t)
+	dir := "Heat (1995) [imdbid-tt0113277]/"
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), dir+"Heat (1995) 1080p Surround.mp4")
+	e.writeRaw(dir+"movie.nfo", "<movie><title>היט</title><year>1995</year><imdbid>tt0113277</imdbid><tmdbid>949</tmdbid></movie>")
+	only(t, e.step(0, "scan"), "done")
+	r := only(t, e.step(0, "identify"), "done")
+	if !strings.HasPrefix(r.Message, "Heat (1995) tt0113277 (hint,") {
+		t.Errorf("identify: %+v", r)
+	}
+}
+
+// TestScanSweepsLeftovers: a run stopped between placing a title and
+// cleaning its raw/ folder leaves the rest there; the next scan moves a
+// folder with no job and no video to trash/, names a big file that is not
+// a video, and leaves a folder with a job alone.
+func TestScanSweepsLeftovers(t *testing.T) {
+	e := newEnv(t)
+	e.writeRaw("(500) Days of Summer (2009) [imdbid-tt1022603]/500 Days of Summer (2009).log", "an encoder's log")
+	e.writeRaw("(500) Days of Summer (2009) [imdbid-tt1022603]/title", "")
+	e.writeRaw("12 Angry Men (1957)/.online-subs/1/x.srt", "1\n00:00:01,000 --> 00:00:02,000\nhi\n")
+	big := e.Path("raw", "12 Angry Men (1957)", "12-angry-men.tar.gz")
+	f, err := os.Create(big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(600 << 20); err != nil { // sparse: big, but no disk
+		t.Fatal(err)
+	}
+	f.Close()
+	e.addHeat() // a folder with a video: a job, left alone
+
+	out := e.step(0, "scan")
+	msgs := map[string]stepResult{}
+	for _, r := range out.Results {
+		msgs[r.Item] = r
+	}
+	if r := msgs["raw/(500) Days of Summer (2009) [imdbid-tt1022603]"]; r.Status != "done" || !strings.Contains(r.Message, "moved to trash/") {
+		t.Errorf("leftovers: %+v", out.Results)
+	}
+	if r := msgs["raw/12 Angry Men (1957)"]; r.Status != "skipped" || !strings.Contains(r.Message, "12-angry-men.tar.gz (600 MB)") {
+		t.Errorf("big archive: %+v", out.Results)
+	}
+	if e.Exists("raw", "(500) Days of Summer (2009) [imdbid-tt1022603]") || !e.Exists("raw", "12 Angry Men (1957)", "12-angry-men.tar.gz") ||
+		!e.Exists("raw", "Heat (1995)", heatRelease+".mkv") {
+		t.Error("raw/ after the scan is not as it should be")
+	}
+	days, _ := os.ReadDir(e.Path("trash"))
+	if len(days) != 1 || !e.Exists("trash", days[0].Name(), "raw", "(500) Days of Summer (2009) [imdbid-tt1022603]", "title") {
+		t.Errorf("not in trash/: %v", days)
+	}
+}

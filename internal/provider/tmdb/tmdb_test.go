@@ -110,6 +110,12 @@ func TestLookup(t *testing.T) {
 			Title: "Breaking Bad", OriginalTitle: "Breaking Bad", Year: 2008, Popularity: 250.3,
 			Overview: "A chemistry teacher diagnosed with terminal lung cancer turns to cooking meth.",
 		}},
+		// Both ids (an .nfo's), no kind: the IMDb id says it is a movie.
+		{"both ids", meta.IDs{IMDb: "tt0113277", TMDB: 949}, "", provider.Candidate{
+			Provider: "tmdb", IDs: meta.IDs{IMDb: "tt0113277", TMDB: 949}, Kind: meta.KindMovie,
+			Title: "Heat", OriginalTitle: "Heat", Year: 1995, Popularity: 45.1,
+			Overview: "Obsessive master thief Neil McCauley leads a top-notch crew on various daring heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.",
+		}},
 		{"tmdb id", meta.IDs{TMDB: 949}, meta.KindMovie, provider.Candidate{
 			Provider: "tmdb", IDs: meta.IDs{IMDb: "tt0113277", TMDB: 949}, Kind: meta.KindMovie,
 			Title: "Heat", OriginalTitle: "Heat", Year: 1995,

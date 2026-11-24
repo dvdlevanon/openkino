@@ -149,9 +149,10 @@ func (r resultJSON) candidate(kind string) provider.Candidate {
 }
 
 // Lookup implements provider.MetadataProvider. An IMDb id is looked up
-// through /find; a TMDB id needs the kind, since movie and series ids overlap.
+// through /find; a TMDB id needs the kind, since movie and series ids
+// overlap. With both ids and no kind, the IMDb id says the kind.
 func (c *Client) Lookup(ctx context.Context, x meta.IDs, kind string) (provider.Candidate, error) {
-	if x.TMDB != 0 {
+	if x.TMDB != 0 && (kind != "" || x.IMDb == "") {
 		t, err := c.Title(ctx, x, kind, []string{"en"})
 		if err != nil {
 			return provider.Candidate{}, err
