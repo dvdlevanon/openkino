@@ -1,7 +1,8 @@
 <script>
   // A strip of cards that scrolls sideways without a scrollbar: arrows at
   // its edges page through it (shown on hover, only where there is more),
-  // and touch, trackpads and Shift+wheel scroll it as before. In a right to
+  // the mouse drags it, and touch, trackpads and Shift+wheel scroll it as
+  // before. A drag does not open the card it started on. In a right to
   // left interface "next" is on the left.
   import { onMount } from 'svelte';
   import { t } from '../lib/i18n.js';
@@ -28,6 +29,34 @@
     track.scrollBy({ left: dir * (rtl ? -1 : 1) * track.clientWidth * 0.85, behavior: 'smooth' });
   }
 
+  // Dragging with the mouse: past a few pixels it is a drag, not a click.
+  let drag = null; // { x, left, moved }
+  let dragging = $state(false);
+  function down(e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { x: e.clientX, left: track.scrollLeft, moved: false };
+  }
+  function move(e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    if (!drag.moved) {
+      drag.moved = dragging = true;
+      track.setPointerCapture(e.pointerId);
+    }
+    track.scrollLeft = drag.left - dx;
+  }
+  function up(e) {
+    if (!drag) return;
+    if (drag.moved) {
+      track.releasePointerCapture?.(e.pointerId);
+      // The click that ends a drag (it comes right after) is not a click
+      // on a card.
+      setTimeout(() => (dragging = false), 0);
+    }
+    drag = null;
+  }
+
   onMount(() => {
     update();
     const ro = new ResizeObserver(update);
@@ -38,7 +67,10 @@
 </script>
 
 <div class="scroller" style="--col: {col}px; --gap: {gap}px; --col-sm: {colSmall}px; --gap-sm: {gapSmall}px">
-  <div class="track" bind:this={track} onscroll={update}>
+  <div class="track" class:dragging bind:this={track} onscroll={update}
+    onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
+    onclickcapture={(e) => { if (dragging) { e.preventDefault(); e.stopPropagation(); } }}
+    ondragstart={(e) => e.preventDefault()} role="presentation">
     {@render children()}
   </div>
   {#if !atStart}
@@ -61,6 +93,8 @@
     scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: none;
   }
   .track::-webkit-scrollbar { display: none; }
+  .track.dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+  .track.dragging :global(*) { pointer-events: none; }
   .track > :global(*) { scroll-snap-align: start; }
   .arrow {
     position: absolute; top: 6px; bottom: 12px; width: 56px; z-index: 2;

@@ -58,6 +58,11 @@ func TestUIHome(t *testing.T) {
 	b.wait(`!!document.querySelector('#wide .arrow.next') && !document.querySelector('#wide .arrow.prev')`)
 	b.eval(`(document.querySelector("#wide .arrow.next").click(), true)`)
 	b.wait(`document.querySelector("#wide .track").scrollLeft > 0 && !!document.querySelector('#wide .arrow.prev')`)
+	// The mouse drags it back, and the drag does not open the card under it.
+	b.wait(`document.querySelector("#wide .track").scrollLeft > 100`)
+	b.drag("#wide .track", 150)
+	b.wait(`document.querySelector("#wide .track").scrollLeft < 20`)
+	b.eval(`location.pathname === "/"`)
 	b.open("/")
 	b.see("Recently added")
 

@@ -108,6 +108,21 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: review of redo, encode.sh, subtitle queue, drag (2026-11-24)
+
+- `redo` takes one argument and erases every trace: library folder and jobs deleted (not trashed),
+  `state.ForgetVideo` deletes the video's rows (progress, subtitle choices and sync, audio choice,
+  subtitle requests, lookups, encode order); a series left empty is forgotten too. Re-ingesting
+  goes through the normal identify (which asks when unsure, and takes an IMDb link as the answer).
+- `encode.sh` goes video by video: `audio --dry-run <id>`, and if it needs one, `audio <id>` and
+  `build`; then `encode <id>`; then the next.
+- Queues page: tabs "Encode queue" and "Subtitle searches" (`GET /api/subtitle-queue`), the header
+  icon is "Queues"; the admin page counts the subtitle searches. A queued search now records why it
+  waits (the quota or outage error) from the start.
+- Scroller: the mouse drags the strip; a drag does not open the card it ends on.
+- Tests: `TestForgetVideo` (store), `TestRedo` (progress gone, no trash, no job), `TestUISubtitleQueue`,
+  `TestUIHome` (drag), `TestAudioStopgapEncodeSh` (stopgap between the video's heading and its encode).
+
 ### After phase 10: `redo` (2026-11-24)
 
 - `openkino redo <id | UI address> [right IMDb id | address]` (`--dry-run`): the video file to
