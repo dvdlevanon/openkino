@@ -82,7 +82,10 @@ var (
 	reSeasonDir = regexp.MustCompile(`(?i)^(?:season|series|staffel|saison|temporada|stagione|seizoen|sezon|сезон|עונה|s)[ ._-]?(\d{1,2})$`)
 	reSpecials  = regexp.MustCompile(`(?i)^specials?$`)
 
-	reYear     = regexp.MustCompile(`(?:19|20)\d{2}`)
+	reYear = regexp.MustCompile(`(?:19|20)\d{2}`)
+	// A year as a word: a bare number followed by one ("28 Weeks Later
+	// 2007 1080p") starts a movie's title, not an episode.
+	reWordYear = regexp.MustCompile(`(?:^|[ ._\-(\[])(?:19|20)\d{2}(?:$|[ ._\-)\]])`)
 	reLeadYear = regexp.MustCompile(`^\(((?:19|20)\d{2})\)[ ._-]+`)
 	reBrackets = regexp.MustCompile(`\[[^\]]*\]|\{[^}]*\}`)
 	reParens   = regexp.MustCompile(`\([^)]*\)`)
@@ -256,7 +259,7 @@ func looksLikeEpisode(base string) bool {
 // parseEpisode finds season and episode numbers. The season comes from the
 // file name, else the season folder, else 1 (files right under the series
 // folder are season 1). Bare numbers count only inside a season folder or
-// among several files.
+// among several files, and not before a year.
 func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, siblings int) bool {
 	clean := stripBrackets(base)
 	season := seasonDir
@@ -282,7 +285,7 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 	} else if m := reEpOnly.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || seriesDir != "") {
 		r.Season, r.Episode = season, atoi(clean[m[2]:m[3]])
 		at, end, confidence, reason = m[0], m[1], 0.8, "episode number in the name, season from the folder"
-	} else if m := reLeadNum.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || siblings > 1) && seriesDir != "" {
+	} else if m := reLeadNum.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || siblings > 1) && seriesDir != "" && !reWordYear.MatchString(clean[m[1]:]) {
 		r.Season, r.Episode = season, atoi(clean[m[2]:m[3]])
 		at, end, confidence, reason = m[0], m[1], 0.6, "a bare number among several files read as the episode"
 	} else {

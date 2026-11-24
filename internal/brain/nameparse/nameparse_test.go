@@ -130,6 +130,18 @@ func TestNotEpisodes(t *testing.T) {
 			t.Errorf("%q: %+v", p, got)
 		}
 	}
+	// A title that starts with a number, beside other files: the year
+	// after it says movie.
+	for p, title := range map[string]string{
+		"28 Later/28 Weeks Later 2007 1080p BluRay HEVC x265 5.1 BONE.mkv": "28 Weeks Later",
+		"28 Later/28.Days.Later.2002.1080p.BluRay.x264.mkv":                "28 Days Later",
+		"Movies/Season 1/300 (2006).mkv":                                   "300",
+	} {
+		got := Rules{}.Parse(Input{Path: p, Siblings: 2})
+		if got.Kind != meta.KindMovie || got.Episode != 0 || got.Title != title {
+			t.Errorf("%q: %+v", p, got)
+		}
+	}
 }
 
 func TestNFO(t *testing.T) {
