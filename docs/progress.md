@@ -44,9 +44,12 @@
 | 36 | Deferred encode: the encode queue in the API and UI | done | See below. e2e: `GET`/`PUT /api/encode-queue` (an id that does not wait is a 400; `openkino queue` follows the new order; encoded videos leave it); in Chromium, the queue page's "Top" and a title page's "Encode next" reorder it |
 | 37 | Languages: posters per metadata language | done | See below. e2e: after Hebrew is added, `refresh` downloads Heat's Hebrew poster and resizes it; the English one is the poster ingest chose |
 | 38 | Languages: every language in the catalog, picked per request | done | See below. e2e: the guest sees Heat as "היט" with the Hebrew overview and poster, Breaking Bad's overview in English (no Hebrew one), the Hebrew episode name and bio; Dana switches to English and sees all in English at once, the guest still Hebrew; search finds Heat by its Hebrew name |
+| 40 | Playback details: the audio stopgap (`audio`) | done | See below. e2e `TestAudioStopgap`, `TestAudioStopgapRefresh` |
+| 41 | Playback details: technical details (probe → meta → catalog → API → title page) | done | See below. e2e `TestAPITechDetails`, `TestRefreshProbe`; browser test opens the section |
+| 42 | Playback details: the player's info drawer | done | Browser test `TestUITechDetailsAndInfoDrawer` |
 | 39 | Languages: metadata language per profile in the UI | done | See below. Browser test: Heat's heading is Hebrew, laid out right to left; the header switch shows "Heat" at once, and a new page load keeps it |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode) and 7 (Languages) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages) and 8 (Playback details) are waiting for review.
 
 ### Task 33: refresh
 
@@ -89,6 +92,30 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Tasks 40-42: playback details (2026-11-24)
+
+- Found on the drive: a deferred H.264 MKV with Hindi AC-3 first and English AC-3 5.1 second played
+  silent (browsers do not decode AC-3) and would have played Hindi (browsers play the first track).
+- `encode.Shape{CopyVideo, FirstAudio}` shapes a plan: the video copied, the first track in a
+  language moved to the front (`-disposition:a:0 default`, the others 0). `encode.AudioOrder`.
+- `ingest.Stopgaps` (CLI `audio`): needs one when a waiting video has audio outside aac, mp3, opus,
+  flac, or a first track not in the title's original language while another is. Runs under the
+  encode lock (skips, exit 0, while `encode.sh` runs), writes `.video.stopgap.mp4`, verifies (MP4, as
+  long, every track AAC), swaps it in as `video.mp4`, deletes the source. Targets: video ids, title
+  ids or title folder names (what `refresh.sh` passes on).
+- Not done: saved audio choices in `state.db` point at track indexes, which a reorder changes. They
+  only matter in Safari (the only browser that switches tracks).
+- Catalog migration `0003_video_details.sql`: container, codec, bit depth, fps, source name and
+  size, colour (`catalog.Color`) on `videos`; codec, layout, sample rate, bit rate on
+  `audio_tracks`. `meta.VideoStream`/`AudioStream` keep the same (all `omitempty`); `refresh` probes
+  a video again when its `pix_fmt` is empty (written before).
+- API: `video.tech` (with `color`) and audio `codec`, `layout`, `sample_rate`, `bit_rate`. UI:
+  `lib/tech.js` turns them into groups of label, value and a one-line explanation;
+  `TechDetails.svelte` on the movie page (collapsed `<details>`) and in `InfoDrawer.svelte`. Series
+  pages show no details (an episode's are in the player's drawer).
+- The e2e poster test now fetches every poster size (the per-language posters were 404s: commit
+  ceaa49d).
 
 ### Tasks 37-39: languages
 

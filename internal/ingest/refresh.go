@@ -22,6 +22,7 @@ const (
 	refreshBio    = "bio"
 	refreshPoster = "posters"
 	refreshSubs   = "subtitles"
+	refreshProbe  = "probe"
 )
 
 // Refresh brings library titles (all, or those targets name by id or
@@ -49,6 +50,14 @@ func (e *Env) Refresh(ctx context.Context, targets []string, dryRun bool) Result
 	}
 	for _, id := range slices.Sorted(maps.Keys(people)) {
 		r.bio(id)
+	}
+	for _, t := range titles {
+		if mv, ok := t.doc.(*meta.Movie); ok {
+			r.probe(t.dir, mv.ID, mv, mv.Video)
+		}
+		for _, ep := range t.episodes {
+			r.probe(ep.dir, ep.doc.ID, ep.doc, ep.doc.Video)
+		}
 	}
 	for _, t := range titles {
 		if mv, ok := t.doc.(*meta.Movie); ok {
@@ -82,6 +91,31 @@ type refreshTitle struct {
 type refreshEpisode struct {
 	dir string
 	doc *meta.Episode
+}
+
+// probe probes a video again when meta.json was written before it kept
+// the details the title page shows (colour, profile, audio layout): local
+// and quick, once per video.
+func (r *refresher) probe(dir, item string, doc meta.Doc, v *meta.Video) {
+	if v == nil || v.Probe == nil || v.Probe.Video.PixFmt != "" {
+		return
+	}
+	if r.dry {
+		r.add(item, refreshProbe, StatusSkipped, "would probe "+v.File+" again for its colour and audio details")
+		return
+	}
+	res, err := r.e.Prober.Probe(r.ctx, filepath.Join(dir, v.File))
+	if err != nil {
+		r.add(item, refreshProbe, StatusFailed, err.Error())
+		return
+	}
+	p := res.Meta()
+	v.Probe = &p
+	if _, err := meta.Save(filepath.Join(dir, meta.FileName), doc); err != nil {
+		r.add(item, refreshProbe, StatusFailed, err.Error())
+		return
+	}
+	r.add(item, refreshProbe, StatusDone, "colour and audio details recorded")
 }
 
 func (r *refresher) add(item, step, status, msg string) {

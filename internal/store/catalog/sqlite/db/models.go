@@ -9,11 +9,15 @@ import (
 )
 
 type AudioTrack struct {
-	VideoID  string
-	Idx      int64
-	Language string
-	Label    string
-	Channels int64
+	VideoID    string
+	Idx        int64
+	Language   string
+	Label      string
+	Channels   int64
+	Codec      string
+	Layout     string
+	SampleRate int64
+	BitRate    int64
 }
 
 type Company struct {
@@ -131,13 +135,31 @@ type TitleLang struct {
 }
 
 type Video struct {
-	ID         string
-	TitleID    string
-	EpisodeID  sql.NullString
-	File       string
-	DurationMs int64
-	Width      int64
-	Height     int64
-	Hdr        string
-	SizeBytes  int64
+	ID             string
+	TitleID        string
+	EpisodeID      sql.NullString
+	File           string
+	DurationMs     int64
+	Width          int64
+	Height         int64
+	Hdr            string
+	SizeBytes      int64
+	Container      string
+	VideoCodec     string
+	BitDepth       int64
+	Fps            float64
+	SourceName     string
+	SourceSize     int64
+	Profile        string
+	PixFmt         string
+	Chroma         string
+	ColorPrimaries string
+	ColorTransfer  string
+	ColorSpace     string
+	ColorRange     string
+	MasteringMax   float64
+	MasteringMin   float64
+	MaxCll         int64
+	MaxFall        int64
+	DolbyVision    int64
 }

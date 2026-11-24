@@ -199,12 +199,19 @@ func putVideo(ctx context.Context, q *db.Queries, titleID string, v catalog.Vide
 		ID: v.ID, TitleID: titleID, EpisodeID: nullString(v.EpisodeID), File: v.File,
 		DurationMs: v.Duration.Milliseconds(), Width: int64(v.Width), Height: int64(v.Height),
 		Hdr: v.HDR, SizeBytes: v.SizeBytes,
+		Container: v.Container, VideoCodec: v.Codec, BitDepth: int64(v.BitDepth), Fps: v.FPS,
+		SourceName: v.SourceName, SourceSize: v.SourceSize,
+		Profile: v.Color.Profile, PixFmt: v.Color.PixFmt, Chroma: v.Color.Chroma,
+		ColorPrimaries: v.Color.Primaries, ColorTransfer: v.Color.Transfer, ColorSpace: v.Color.Matrix, ColorRange: v.Color.Range,
+		MasteringMax: v.Color.MasterMax, MasteringMin: v.Color.MasterMin,
+		MaxCll: int64(v.Color.MaxCLL), MaxFall: int64(v.Color.MaxFALL), DolbyVision: int64(v.Color.DolbyVision),
 	}); err != nil {
 		return err
 	}
 	for _, a := range v.AudioTracks {
 		if err := q.InsertAudioTrack(ctx, db.InsertAudioTrackParams{
-			VideoID: v.ID, Idx: int64(a.Index), Language: a.Language, Label: a.Label, Channels: int64(a.Channels),
+			VideoID: v.ID, Idx: int64(a.Index), Language: a.Language, Label: a.Label, Channels: int64(a.Channels), Codec: a.Codec,
+			Layout: a.Layout, SampleRate: int64(a.SampleRate), BitRate: int64(a.BitRate),
 		}); err != nil {
 			return fmt.Errorf("audio track %d: %w", a.Index, err)
 		}
@@ -332,6 +339,14 @@ func (s *Store) fillTitle(ctx context.Context, q *db.Queries, t *catalog.Title) 
 		video := catalog.Video{
 			ID: v.ID, EpisodeID: v.EpisodeID.String, File: v.File, Duration: time.Duration(v.DurationMs) * time.Millisecond,
 			Width: int(v.Width), Height: int(v.Height), HDR: v.Hdr, SizeBytes: v.SizeBytes,
+			Container: v.Container, Codec: v.VideoCodec, BitDepth: int(v.BitDepth), FPS: v.Fps,
+			SourceName: v.SourceName, SourceSize: v.SourceSize,
+			Color: catalog.Color{
+				Profile: v.Profile, PixFmt: v.PixFmt, Chroma: v.Chroma,
+				Primaries: v.ColorPrimaries, Transfer: v.ColorTransfer, Matrix: v.ColorSpace, Range: v.ColorRange,
+				MasterMax: v.MasteringMax, MasterMin: v.MasteringMin,
+				MaxCLL: int(v.MaxCll), MaxFALL: int(v.MaxFall), DolbyVision: int(v.DolbyVision),
+			},
 		}
 		tracks, err := q.ListAudioTracks(ctx, v.ID)
 		if err != nil {
@@ -339,7 +354,8 @@ func (s *Store) fillTitle(ctx context.Context, q *db.Queries, t *catalog.Title) 
 		}
 		for _, a := range tracks {
 			video.AudioTracks = append(video.AudioTracks, catalog.AudioTrack{
-				Index: int(a.Idx), Language: a.Language, Label: a.Label, Channels: int(a.Channels),
+				Index: int(a.Idx), Language: a.Language, Label: a.Label, Channels: int(a.Channels), Codec: a.Codec,
+				Layout: a.Layout, SampleRate: int(a.SampleRate), BitRate: int(a.BitRate),
 			})
 		}
 		subs, err := q.ListSubtitles(ctx, v.ID)

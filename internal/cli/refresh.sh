@@ -6,7 +6,10 @@
 # bios in each metadata language, and subtitles in each subtitle language
 # that has none. Nothing is fetched or downloaded twice, and a search that
 # found nothing waits 30 days before it runs again, so running this again
-# does nothing. It never re-encodes and never changes a title's id.
+# does nothing. Videos still waiting for their encode whose audio the
+# browser cannot play get a stopgap: the video copied as is, the audio
+# made AAC, the original language's track first (minutes, no internet).
+# It never re-encodes a video and never changes a title's id.
 #
 # Arguments are passed on: ./refresh.sh --dry-run, or ./refresh.sh tt0113277
 #
@@ -23,6 +26,11 @@ say() { printf '\n== %s\n' "$*"; }
 say "refresh: what the config asks for and the library lacks"
 "$ok" refresh "$@"
 status=$?
+
+say "audio the browser cannot play: a stopgap until the encode"
+"$ok" audio "$@"
+a=$?
+[ "$a" -gt "$status" ] && status=$a
 
 for a in "$@"; do
 	[ "$a" = --dry-run ] && exit "$status"

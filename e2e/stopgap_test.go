@@ -1,0 +1,119 @@
+package e2e
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/testkit"
+)
+
+// heatAudio is Heat's video as meta.json records it: its file, video codec,
+// and audio tracks as "language codec channels".
+func (e *env) heatAudio() (string, string, []string) {
+	e.t.Helper()
+	m, err := meta.LoadAs[*meta.Movie](e.Path("library", "movies", "heat-1995-tt0113277", "meta.json"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var audio []string
+	for _, a := range m.Video.Probe.Audio {
+		audio = append(audio, a.Language+" "+a.Codec+" "+strconv.Itoa(a.Channels))
+	}
+	return m.Video.File, m.Video.Probe.Video.Codec, audio
+}
+
+// TestAudioStopgap: a source whose AC-3 audio browsers cannot play, with
+// the original language second, gets a stopgap from ingest.sh: the video
+// copied, the audio AAC with English first, one copy. It still waits for
+// its encode, which keeps that audio.
+func TestAudioStopgap(t *testing.T) {
+	e := newEnv(t)
+	e.installBinary()
+	e.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
+	r := e.script("")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "stopgap until the encode: audio the browser does not play (ac3); the English track first") {
+		t.Fatalf("ingest.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	file, codec, audio := e.heatAudio()
+	if file != "video.mp4" || codec != "h264" || strings.Join(audio, ", ") != "en aac 6, hi aac 2" {
+		t.Errorf("after the stopgap: %s %s %v", file, codec, audio)
+	}
+	if e.Exists("library", "movies", "heat-1995-tt0113277", "video.mkv") || e.Exists("library", "movies", "heat-1995-tt0113277", ".video.stopgap.mp4") {
+		t.Error("more than one copy left in Heat's folder")
+	}
+	if q := e.Run("queue", "--ids"); q.Stdout != "tt0113277\n" {
+		t.Errorf("Heat left the encode queue: %q", q.Stdout)
+	}
+	// Again: nothing to do.
+	if r := e.Run("audio"); r.Code != 0 || strings.Contains(r.Stdout, "done") {
+		t.Errorf("audio again: exit %d\n%s", r.Code, r.Stdout)
+	}
+
+	// The encode replaces it in place and keeps its audio.
+	if r := runScript(t, e.Root, "encode.sh", ""); r.Code != 0 {
+		t.Fatalf("encode.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	file, codec, audio = e.heatAudio()
+	if file != "video.mp4" || codec != "av1" || strings.Join(audio, ", ") != "en aac 6, hi aac 2" {
+		t.Errorf("after the encode: %s %s %v", file, codec, audio)
+	}
+}
+
+// TestAudioStopgapRefresh: a title already in the library gets its
+// stopgap from refresh.sh; --dry-run only says so.
+func TestAudioStopgapRefresh(t *testing.T) {
+	e := newEnv(t)
+	e.installBinary()
+	e.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
+	e.step(0, "scan")
+	e.runSteps("place")
+	if r := e.Run("audio", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, "tt0113277: would make a stopgap") {
+		t.Fatalf("audio --dry-run: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if file, _, _ := e.heatAudio(); file != "video.mkv" {
+		t.Fatalf("--dry-run changed Heat: %s", file)
+	}
+	r := runScript(t, e.Root, "refresh.sh", "")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "done        tt0113277: stopgap until the encode") {
+		t.Fatalf("refresh.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if file, codec, audio := e.heatAudio(); file != "video.mp4" || codec != "h264" || audio[0] != "en aac 6" {
+		t.Errorf("after refresh.sh: %s %s %v", file, codec, audio)
+	}
+	if e.Exists("library", "movies", "heat-1995-tt0113277", "video.mkv") {
+		t.Error("the source is still in Heat's folder")
+	}
+}
+
+// TestRefreshProbe: a meta.json written before the colour and audio
+// details were kept is probed again by refresh, once.
+func TestRefreshProbe(t *testing.T) {
+	e := newEnv(t)
+	e.addHeat()
+	e.step(0, "scan")
+	e.runSteps("place")
+	path := e.Path("library", "movies", "heat-1995-tt0113277", "meta.json")
+	m, err := meta.LoadAs[*meta.Movie](path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Video.Probe.Video.PixFmt, m.Video.Probe.Video.Chroma, m.Video.Probe.Audio[0].Layout = "", "", ""
+	if _, err := meta.Save(path, m); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.Run("refresh", "--dry-run"); !strings.Contains(r.Stdout, "tt0113277: probe: would probe video.mkv again") {
+		t.Fatalf("refresh --dry-run:\n%s%s", r.Stdout, r.Stderr)
+	}
+	if r := e.Run("refresh"); !strings.Contains(r.Stdout, "done        tt0113277: probe: colour and audio details recorded") {
+		t.Fatalf("refresh:\n%s%s", r.Stdout, r.Stderr)
+	}
+	m, _ = meta.LoadAs[*meta.Movie](path)
+	if m.Video.Probe.Video.PixFmt != "yuv420p" || m.Video.Probe.Video.Chroma != "4:2:0" || m.Video.Probe.Audio[0].Layout != "stereo" {
+		t.Errorf("after refresh: %+v", m.Video.Probe)
+	}
+	if r := e.Run("refresh"); strings.Contains(r.Stdout, "probe:") {
+		t.Errorf("probed twice:\n%s", r.Stdout)
+	}
+}

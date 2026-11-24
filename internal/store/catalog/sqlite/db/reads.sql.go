@@ -67,7 +67,7 @@ func (q *Queries) GetTitle(ctx context.Context, id string) (Title, error) {
 }
 
 const listAudioTracks = `-- name: ListAudioTracks :many
-SELECT video_id, idx, language, label, channels FROM audio_tracks WHERE video_id = ?1 ORDER BY idx
+SELECT video_id, idx, language, label, channels, codec, layout, sample_rate, bit_rate FROM audio_tracks WHERE video_id = ?1 ORDER BY idx
 `
 
 func (q *Queries) ListAudioTracks(ctx context.Context, videoID string) ([]AudioTrack, error) {
@@ -85,6 +85,10 @@ func (q *Queries) ListAudioTracks(ctx context.Context, videoID string) ([]AudioT
 			&i.Language,
 			&i.Label,
 			&i.Channels,
+			&i.Codec,
+			&i.Layout,
+			&i.SampleRate,
+			&i.BitRate,
 		); err != nil {
 			return nil, err
 		}
@@ -496,7 +500,7 @@ func (q *Queries) ListTitleLangs(ctx context.Context, titleID string) ([]ListTit
 }
 
 const listVideos = `-- name: ListVideos :many
-SELECT id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes FROM videos WHERE title_id = ?1 ORDER BY id
+SELECT id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes, container, video_codec, bit_depth, fps, source_name, source_size, profile, pix_fmt, chroma, color_primaries, color_transfer, color_space, color_range, mastering_max, mastering_min, max_cll, max_fall, dolby_vision FROM videos WHERE title_id = ?1 ORDER BY id
 `
 
 func (q *Queries) ListVideos(ctx context.Context, titleID string) ([]Video, error) {
@@ -518,6 +522,24 @@ func (q *Queries) ListVideos(ctx context.Context, titleID string) ([]Video, erro
 			&i.Height,
 			&i.Hdr,
 			&i.SizeBytes,
+			&i.Container,
+			&i.VideoCodec,
+			&i.BitDepth,
+			&i.Fps,
+			&i.SourceName,
+			&i.SourceSize,
+			&i.Profile,
+			&i.PixFmt,
+			&i.Chroma,
+			&i.ColorPrimaries,
+			&i.ColorTransfer,
+			&i.ColorSpace,
+			&i.ColorRange,
+			&i.MasteringMax,
+			&i.MasteringMin,
+			&i.MaxCll,
+			&i.MaxFall,
+			&i.DolbyVision,
 		); err != nil {
 			return nil, err
 		}

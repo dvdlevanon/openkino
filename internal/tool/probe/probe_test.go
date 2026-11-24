@@ -21,7 +21,7 @@ var ctx = context.Background()
 // what it found and what the media spec makes of it.
 func TestFixtures(t *testing.T) {
 	stereo := func(lang string) []Audio {
-		return []Audio{{Index: 0, StreamIndex: 1, Codec: "aac", Channels: 2, ChannelLayout: "stereo", Language: lang}}
+		return []Audio{{Index: 0, StreamIndex: 1, Codec: "aac", Channels: 2, ChannelLayout: "stereo", SampleRate: 48000, Language: lang}}
 	}
 	tests := []struct {
 		file      string
@@ -37,11 +37,11 @@ func TestFixtures(t *testing.T) {
 		{testkit.AV1AAC, "mp4", true, "av1/yuv420p10le/sdr", nil, 0, "compliant"},
 		{testkit.AV1AACNoFaststart, "mp4", false, "av1/yuv420p10le/sdr", nil, 0, "remux: no faststart (index at the end)"},
 		{testkit.AV1Opus, "matroska", false, "av1/yuv420p10le/sdr",
-			[]Audio{{Index: 0, StreamIndex: 1, Codec: "opus", Channels: 2, ChannelLayout: "stereo"}}, 0,
+			[]Audio{{Index: 0, StreamIndex: 1, Codec: "opus", Channels: 2, ChannelLayout: "stereo", SampleRate: 48000}}, 0,
 			"audio 0: opus, not AAC; remux: container is matroska, not MP4"},
 		{testkit.MultiAudio, "matroska", false, "h264/yuv420p/sdr", []Audio{
-			{Index: 0, StreamIndex: 1, Codec: "aac", Channels: 6, ChannelLayout: "5.1", Language: "en", Title: "English 5.1", Default: true},
-			{Index: 1, StreamIndex: 2, Codec: "ac3", Channels: 2, ChannelLayout: "stereo", Language: "he", Title: "Hebrew dub"},
+			{Index: 0, StreamIndex: 1, Codec: "aac", Channels: 6, ChannelLayout: "5.1", SampleRate: 48000, Language: "en", Title: "English 5.1", Default: true},
+			{Index: 1, StreamIndex: 2, Codec: "ac3", Channels: 2, ChannelLayout: "stereo", SampleRate: 48000, BitRate: 96000, Language: "he", Title: "Hebrew dub"},
 		}, 0, "video: codec is h264, not AV1, 8-bit, not 10-bit; audio 1: ac3, not AAC; remux: container is matroska, not MP4"},
 		{testkit.EmbeddedSubs, "matroska", false, "h264/yuv420p/sdr", stereo(""), 2,
 			"video: codec is h264, not AV1, 8-bit, not 10-bit; remux: container is matroska, not MP4, 2 subtitle stream(s) inside (kept as separate files)"},
@@ -325,10 +325,11 @@ func TestMeta(t *testing.T) {
 	got := r.Meta()
 	want := meta.Probe{
 		Container: "matroska", DurationMS: r.DurationMS, SizeBytes: r.SizeBytes,
-		Video: meta.VideoStream{Codec: "h264", Width: 320, Height: 180, BitDepth: 8, HDR: meta.SDR, FPS: 24},
+		Video: meta.VideoStream{Codec: "h264", Width: 320, Height: 180, BitDepth: 8, HDR: meta.SDR, FPS: 24,
+			Profile: "Constrained Baseline", PixFmt: "yuv420p", Chroma: "4:2:0", ColorRange: "tv"},
 		Audio: []meta.AudioStream{
-			{Index: 0, Codec: "aac", Language: "en", Label: "English 5.1", Channels: 6},
-			{Index: 1, Codec: "ac3", Language: "he", Label: "Hebrew dub", Channels: 2},
+			{Index: 0, Codec: "aac", Language: "en", Label: "English 5.1", Channels: 6, Layout: "5.1", SampleRate: 48000},
+			{Index: 1, Codec: "ac3", Language: "he", Label: "Hebrew dub", Channels: 2, Layout: "stereo", SampleRate: 48000, BitRate: 96000},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -348,5 +349,26 @@ func TestStopped(t *testing.T) {
 	_, err := Prober{}.Probe(stopped, testkit.Media(t, testkit.H264AAC))
 	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrNotVideo) {
 		t.Errorf("stopped probe: %v", err)
+	}
+}
+
+func TestFraction(t *testing.T) {
+	for in, want := range map[string]float64{"40000000/10000": 4000, "50/10000": 0.005, "1000": 1000, "": 0, "1/0": 0, "N/A": 0} {
+		if got := fraction(in); got != want {
+			t.Errorf("fraction(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+// TestMetaHDR10: the HDR10 light levels reach meta.json, in nits.
+func TestMetaHDR10(t *testing.T) {
+	r, err := Prober{}.Probe(ctx, testkit.Media(t, testkit.HEVCHDR10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := r.Meta().Video
+	if v.HDR != meta.HDR10 || v.ColorPrimaries != "bt2020" || v.ColorTransfer != "smpte2084" || v.ColorSpace != "bt2020nc" ||
+		v.MasteringMaxNits != 1000 || v.MasteringMinNits != 0.0001 || v.MaxCLL != 1000 || v.MaxFALL != 400 || v.Chroma != "4:2:0" {
+		t.Errorf("%+v", v)
 	}
 }

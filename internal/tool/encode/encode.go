@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,24 +61,43 @@ type Plan struct {
 	Args []string // ffmpeg arguments after the input, up to (not including) the output
 }
 
+// Shape is how a plan departs from the plain one.
+type Shape struct {
+	// CopyVideo keeps the video stream as it is even when the media spec
+	// rejects it: a stopgap that fixes only the audio (minutes, not hours)
+	// until the video's encode.
+	CopyVideo bool
+	// FirstAudio (ISO 639-1) puts the first audio track in this language
+	// first, as the default: browsers play the first track. "" keeps the
+	// source's order.
+	FirstAudio string
+}
+
 // MakePlan works out the ffmpeg arguments for a source from its probe
 // result and report.
 func (e Encoder) MakePlan(r *probe.Result, rep probe.Report) (Plan, error) {
+	return e.MakeShapedPlan(r, rep, Shape{})
+}
+
+// MakeShapedPlan is MakePlan, shaped by s.
+func (e Encoder) MakeShapedPlan(r *probe.Result, rep probe.Report, s Shape) (Plan, error) {
 	if rep.Fatal != "" {
 		return Plan{}, fmt.Errorf("cannot encode: %s", rep.Fatal)
 	}
-	if rep.Compliant() {
+	audio := AudioOrder(r.Audio, s.FirstAudio)
+	reordered := len(audio) > 0 && audio[0].Index != r.Audio[0].Index
+	if rep.Compliant() && !reordered {
 		return Plan{}, ErrNothingToDo
 	}
 	p := Plan{Mode: ModeRemux}
 	args := []string{"-map", "0:" + strconv.Itoa(r.Video.Index)}
-	for _, a := range r.Audio {
+	for _, a := range audio {
 		args = append(args, "-map", "0:"+strconv.Itoa(a.StreamIndex))
 	}
 	// Stream tags (language, title) are kept; the source's global tags are not.
 	args = append(args, "-map_metadata:g", "-1")
 
-	if len(rep.Video) > 0 {
+	if len(rep.Video) > 0 && !s.CopyVideo {
 		p.Mode = ModeEncode
 		args = append(args, "-c:v", "libsvtav1",
 			"-crf", strconv.Itoa(e.Options.CRF), "-preset", strconv.Itoa(e.Options.Preset),
@@ -90,19 +110,44 @@ func (e Encoder) MakePlan(r *probe.Result, rep probe.Report) (Plan, error) {
 		args = append(args, "-c:v", "copy")
 	}
 
-	for _, a := range r.Audio {
-		n := strconv.Itoa(a.Index)
+	// Codec options name output tracks, which follow audio's order.
+	for i, a := range audio {
+		n := strconv.Itoa(i)
 		if _, ok := rep.Audio[a.Index]; !ok {
 			args = append(args, "-c:a:"+n, "copy")
-			continue
+		} else {
+			p.Mode = ModeEncode
+			// Channels are kept as in the source: 5.1 stays 5.1.
+			args = append(args, "-c:a:"+n, "aac", "-b:a:"+n, aacBitrate(a.Channels))
 		}
-		p.Mode = ModeEncode
-		// Channels are kept as in the source: 5.1 stays 5.1.
-		args = append(args, "-c:a:"+n, "aac", "-b:a:"+n, aacBitrate(a.Channels))
+		if reordered {
+			d := "0"
+			if i == 0 {
+				d = "default"
+			}
+			args = append(args, "-disposition:a:"+n, d)
+		}
 	}
 	args = append(args, "-movflags", "+faststart", "-f", "mp4")
 	p.Args = args
 	return p, nil
+}
+
+// AudioOrder is the audio tracks with the first one in language moved to
+// the front; the rest keep their order. language "" (or no track in it)
+// keeps the order as it is.
+func AudioOrder(audio []probe.Audio, language string) []probe.Audio {
+	out := slices.Clone(audio)
+	if language == "" {
+		return out
+	}
+	i := slices.IndexFunc(out, func(a probe.Audio) bool { return a.Language == language })
+	if i > 0 {
+		first := out[i]
+		copy(out[1:i+1], out[:i])
+		out[0] = first
+	}
+	return out
 }
 
 // aacBitrate is 64 kb/s per channel, at least 128 kb/s.
@@ -163,7 +208,12 @@ func ratio(s string, decimals int) string {
 // a temporary file next to dst and renames it into place only when ffmpeg
 // succeeds, so dst is either complete or absent. dst must not exist.
 func (e Encoder) Encode(ctx context.Context, src, dst string, r *probe.Result, rep probe.Report) (Plan, error) {
-	p, err := e.MakePlan(r, rep)
+	return e.EncodeShaped(ctx, src, dst, r, rep, Shape{})
+}
+
+// EncodeShaped is Encode, shaped by s.
+func (e Encoder) EncodeShaped(ctx context.Context, src, dst string, r *probe.Result, rep probe.Report, s Shape) (Plan, error) {
+	p, err := e.MakeShapedPlan(r, rep, s)
 	if err != nil {
 		return Plan{}, err
 	}

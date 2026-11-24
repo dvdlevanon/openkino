@@ -2,10 +2,12 @@
   import { onDestroy } from 'svelte';
   import SubtitleOverlay from '../components/SubtitleOverlay.svelte';
   import PlayerPanel from '../components/PlayerPanel.svelte';
+  import InfoDrawer from '../components/InfoDrawer.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { clock } from '../lib/format.js';
+  import { seasonOf } from '../lib/media.js';
   import { isRTL } from '../lib/catalog.js';
   import { chosen, pickLanguage } from '../lib/subs.js';
   import { parse, active } from '../lib/vtt.js';
@@ -28,7 +30,9 @@
   let durMs = $state(0);
   let ended = $state(false);
   let blocked = $state(false); // autoplay refused: a click must start it
-  let panel = $state(false);
+  let panel = $state(false); // audio & subtitles
+  let info = $state(false); // the info drawer
+  let episode = $state(null); // the episode playing, for its title and overview
   let idle = $state(false);
   // Volume, remembered per profile in this browser.
   const startVolume = () => Math.min(1, Math.max(0, Number(getPref(pid, 'volume', '1')) || 0));
@@ -61,6 +65,11 @@
         title = t;
         document.title = t.title + (video.episode ? ' · ' + video.episode : '') + ' · openkino';
       }).catch(() => {});
+      if (seasonOf(video.id)) {
+        api.get(`/api/titles/${enc(video.title_id)}/seasons/${seasonOf(video.id)}`)
+          .then((eps) => (episode = eps.find((x) => x.video_id === video.id) ?? null))
+          .catch(() => {});
+      }
     } catch (e) {
       error = e.status === 404 ? 'This video is not in the library.' : e.message;
     }
@@ -188,7 +197,7 @@
   function wake() {
     idle = false;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => (idle = playing && !panel), 3000);
+    idleTimer = setTimeout(() => (idle = playing && !panel && !info), 3000);
   }
   function key(e) {
     if (e.target.closest?.('input, select, textarea')) return;
@@ -200,10 +209,21 @@
     else if (k === 'ArrowUp') setVolume((muted ? 0 : volume) + 0.1);
     else if (k === 'ArrowDown') setVolume(volume - 0.1);
     else if (k === 'm') toggleMute();
-    else if (k === 'Escape' && panel) panel = false;
+    else if (k === 'Escape' && (panel || info)) panel = info = false;
+    else if (k === 'i') openInfo(!info);
     else return;
     e.preventDefault();
     wake();
+  }
+
+  // One side panel at a time: audio & subtitles, or info.
+  function openPanel(on) {
+    panel = on;
+    if (on) info = false;
+  }
+  function openInfo(on) {
+    info = on;
+    if (on) panel = false;
   }
 
   // Subtitle choices.
@@ -313,7 +333,7 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="player" class:idle class:with-panel={panel} bind:this={stage} onmousemove={wake} ontouchstart={wake} role="presentation">
+<div class="player" class:idle class:with-panel={panel || info} bind:this={stage} onmousemove={wake} ontouchstart={wake} role="presentation">
   <div class="stage">
     {#if video}
       <!-- svelte-ignore a11y_media_has_caption: openkino draws its own subtitles -->
@@ -375,7 +395,8 @@
             oninput={(e) => setVolume(Number(e.currentTarget.value))} />
         </div>
         <div class="grow"></div>
-        <button class="btn ghost accent" onclick={() => (panel = !panel)} aria-expanded={panel}>Audio &amp; subtitles</button>
+        <button class="btn ghost" onclick={() => openInfo(!info)} aria-expanded={info} title="Description, cast and technical details (i)">Info</button>
+        <button class="btn ghost accent" onclick={() => openPanel(!panel)} aria-expanded={panel}>Audio &amp; subtitles</button>
         <button class="icon" onclick={fullscreen} aria-label="Full screen">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
         </button>
@@ -387,6 +408,9 @@
     <PlayerPanel {video} {language} {sub} {anchors} {nowMs} {style} {audio} {syncState} {findState} {exportState}
       onlanguage={setLanguage} onversion={setVersion} onnudge={onNudge} onanchors={setAnchors} onexport={onExport}
       onfind={onFind} onstyle={onStyle} onaudio={onAudio} onclose={() => (panel = false)} />
+  {/if}
+  {#if info && video}
+    <InfoDrawer {video} {title} {episode} onclose={() => (info = false)} />
   {/if}
 </div>
 
@@ -433,7 +457,7 @@
     .timeline { gap: 8px; }
     .t { min-width: 40px; }
     .buttons { gap: 4px; }
-    .accent { padding: 0 12px; }
+    .buttons .btn { padding: 0 12px; }
     .volume input { display: none; }
   }
   .banner { position: absolute; top: 80px; left: 24px; right: 24px; margin: 0; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.75); }

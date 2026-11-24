@@ -153,6 +153,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
 | `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
+| `audio [ids]` | A stopgap for library videos waiting for their encode: audio browsers cannot play (AC-3, DTS, TrueHD…) becomes AAC and the original language's track goes first, the video copied as is (see below); `--dry-run` |
 | `subs requests` | Run queued subtitle searches (quota left them pending, or "find more" without internet) |
 
 **Series naming.** `Series Name/S01/…`, `s01`, `Season 01` and similar are all accepted; episode files directly under the series folder are season 1.
@@ -161,17 +162,20 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 
 1. **Plan:** `scan`, then `identify` for every job; ambiguous matches and duplicates are asked right away, one after another.
 2. **Process**, per job: `probe` → `encode` (subtitle extraction, and a remux only when the video is already AV1) → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`. Video encodes are left for `encode.sh`.
-3. `build` once at the end, then a summary: added, failed, why.
+3. `subs requests`, then `audio` (stopgaps for what was just placed), then `build` once at the end, then a summary: added, failed, why.
 
 **`encode.sh`** (bash) runs `encode` on the first video of `queue --ids` (read again before each, so a new order counts), then `build` after each title so the UI shows it encoded. It runs until the queue is empty, or for `--limit N` titles or `--hours H` (it finishes the title it is on); arguments are passed on. Ctrl-C drops the half-written file and keeps the source; the next run starts that title over. Run from a terminal (often on another machine, with the drive mounted); only one runs at a time.
 
-**`refresh.sh`** (bash) runs `refresh`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
+**Audio stopgap.** Browsers play only the first audio track, and not AC-3, E-AC-3, DTS or TrueHD, so a video waiting for its encode can play silent or in the wrong language. `audio` rewrites such a video as `video.mp4` (MP4 with `+faststart`): the video stream copied, every audio track AAC with its channels kept, the title's original-language track first and marked default. Minutes, not hours; no internet. Like an encode it shares the encode lock (never during `encode.sh`), is verified (as long as the source, every track AAC) before it replaces the source, which is then deleted, and a swap cut short is finished on the next run. The video stays in the encode queue; its encode later copies this audio.
+
+**`refresh.sh`** (bash) runs `refresh`, then `audio`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
 
 **`refresh`** fills in, for every library title (or the titles named), what the config now asks for and the title lacks:
 
 - Title and episode text (title, overview, tagline) in each metadata language; people's bios in each metadata language.
 - A poster in each metadata language, and one without text.
 - Subtitle candidates in each subtitle language that has none, searched and picked as in `subs fetch` and `subs pick`.
+- The probe details the technical details show (colour, codec profile, audio layout and sample rate), for videos probed before they were kept: the file is probed again, locally.
 
 Rules:
 
@@ -361,7 +365,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Eight phases, bottom up (the last three, Refresh, Deferred encode and Languages, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Nine phases, bottom up (the last four, Refresh, Deferred encode, Languages and Playback details, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -404,6 +408,9 @@ Eight phases, bottom up (the last three, Refresh, Deferred encode and Languages,
 | 37 | Languages | Posters per metadata language (and without text) in `meta.json`, from ingest and `refresh` | e2e: `refresh` adds the Hebrew poster, resized; a second run fetches nothing |
 | 38 | Languages | `catalog.db` keeps every language; the server picks per request; search in any language | e2e: two profiles see Heat in Hebrew and English, posters included, with field-by-field fallback |
 | 39 | Languages | Metadata language per profile: `state.db`, API, profile settings, header switch, right-to-left text | Browser test: the switch shows English at once and the choice stays |
+| 40 | Playback details | `audio`: the audio stopgap for waiting videos, from `ingest.sh` and `refresh.sh` | e2e: an H.264 file with Hindi then English AC-3 plays from `video.mp4` with English AAC 5.1 first, one copy, still queued; its encode keeps that audio |
+| 41 | Playback details | Technical details: probe, `meta.json`, `catalog.db` and the API keep container, codecs, profile, colour (primaries, transfer, matrix, range, subsampling, HDR10 light levels), audio layout and sample rate; `refresh` probes older videos again; a collapsed "Technical details" section on the movie page, each value explained in a line | e2e: the API returns them before and after the encode; refresh probes an old `meta.json` once; browser test opens the section |
+| 42 | Playback details | The player's info drawer, closed by default: title, facts, the episode's and the title's description, director, cast, technical details; one side panel at a time; `i` or Escape | Browser test: Info opens it with the cast and details, Audio & subtitles replaces it, Escape closes it |
 
 **Future phases** (not planned in detail yet)
 
@@ -432,6 +439,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-24 | Phase 8, playback details: a waiting video whose audio browsers cannot play gets an audio stopgap (video copied, AAC, original language first) from `ingest.sh` and `refresh.sh`; technical details with plain explanations on the title page and in the player's info drawer |
 | 2026-11-23 | Phase 7, languages: posters per metadata language (and without text); every language in `catalog.db`, picked per request for the profile's metadata language (its choice, else `default_metadata`), field by field; profile settings and a header switch; the guest has its own choice |
 | 2026-11-23 | Language defaults live under `languages:` in `openkino.yaml`: `default_subtitles` (was the top-level `subtitle_lang`, now refused with a hint) and `default_metadata` (the language shown first; the rest of `metadata` is the fallback); each is optional and defaults to the first of its list. Profiles will override them in the per-profile settings phase |
 | 2026-11-23 | Phase 6, deferred encode: ingest places titles with their source as is; `encode.sh`, run by hand from a terminal, encodes them one at a time in the order people set in the UI; one copy at all times except during an encode; the replaced source is deleted, not trashed; remux/audio-only fixes stay in ingest |

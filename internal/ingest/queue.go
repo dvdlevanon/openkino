@@ -55,6 +55,7 @@ func Waiting(v *meta.Video) bool {
 // libVideo is a movie's or an episode's video in the library.
 type libVideo struct {
 	dir, id, titleID, title string
+	language                string // the title's original language (ISO 639-1), "" if unknown
 	doc                     meta.Doc
 	video                   *meta.Video
 	added                   time.Time
@@ -77,7 +78,8 @@ func (e *Env) libraryVideos() ([]libVideo, error) {
 		if mv.Year != 0 {
 			title = fmt.Sprintf("%s (%d)", title, mv.Year)
 		}
-		out = append(out, libVideo{dir: d, id: mv.ID, titleID: mv.ID, title: title, doc: mv, video: mv.Video, added: mv.AddedAt})
+		out = append(out, libVideo{dir: d, id: mv.ID, titleID: mv.ID, title: title, language: mv.OriginalLanguage,
+			doc: mv, video: mv.Video, added: mv.AddedAt})
 	}
 	series, err := subdirs(e.L.Series())
 	if err != nil {
@@ -97,7 +99,7 @@ func (e *Env) libraryVideos() ([]libVideo, error) {
 				if err != nil {
 					continue
 				}
-				out = append(out, libVideo{dir: ed, id: ep.ID, titleID: s.ID, doc: ep, video: ep.Video, added: ep.AddedAt,
+				out = append(out, libVideo{dir: ed, id: ep.ID, titleID: s.ID, language: s.OriginalLanguage, doc: ep, video: ep.Video, added: ep.AddedAt,
 					title: fmt.Sprintf("%s S%02dE%02d", name, ep.Season, ep.Number)})
 			}
 		}
@@ -287,7 +289,7 @@ func (e *Env) EncodeVideo(ctx context.Context, videoID string) (string, error) {
 	return e.swapIn(dir, path, doc, v, src, final, out, msg)
 }
 
-// swapIn records the encoded video.mp4 in meta.json, then deletes the
+// swapIn records the new video.mp4 (an encode or a stopgap) in meta.json, then deletes the
 // source (unless it was video.mp4 itself, which the encode replaced).
 func (e *Env) swapIn(dir, path string, doc meta.Doc, v *meta.Video, src, final string, r *probe.Result, msg string) (string, error) {
 	p := r.Meta()
@@ -300,7 +302,7 @@ func (e *Env) swapIn(dir, path string, doc meta.Doc, v *meta.Video, src, final s
 			return "", err
 		}
 	}
-	e.Log.Info("encoded", "folder", e.rel(dir))
+	e.Log.Info("video.mp4 swapped in", "folder", e.rel(dir), "what", msg)
 	return msg, nil
 }
 

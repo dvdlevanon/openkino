@@ -26,6 +26,7 @@ const (
 	AV1AACNoFaststart = "av1_aac_nofaststart.mp4" // needs a remux only
 	AV1Opus           = "av1_opus.mkv"            // audio must become AAC
 	MultiAudio        = "multi_audio.mkv"         // eng AAC 5.1 + heb AC-3 stereo
+	H264AC3           = "h264_ac3.mkv"            // hin AC-3 stereo + eng AC-3 5.1: a stopgap until the encode
 	EmbeddedSubs      = "embedded_subs.mkv"       // eng (tagged) + untagged Hebrew SRT
 	HEVCHDR10         = "hevc_hdr10.mkv"          // HDR10 signalling and mastering metadata
 	HEVCHLG           = "hevc_hlg.mkv"            // HLG signalling

@@ -182,10 +182,14 @@ type anchorView struct {
 }
 
 type audioView struct {
-	Index    int    `json:"index"`
-	Language string `json:"language,omitempty"`
-	Label    string `json:"label,omitempty"`
-	Channels int    `json:"channels"`
+	Index      int    `json:"index"`
+	Language   string `json:"language,omitempty"`
+	Label      string `json:"label,omitempty"`
+	Channels   int    `json:"channels"`
+	Codec      string `json:"codec,omitempty"`
+	Layout     string `json:"layout,omitempty"`
+	SampleRate int    `json:"sample_rate,omitempty"`
+	BitRate    int    `json:"bit_rate,omitempty"`
 }
 
 // choiceView is the subtitle chosen for a language.

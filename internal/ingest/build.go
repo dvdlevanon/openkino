@@ -288,9 +288,20 @@ func (b *builder) video(dir, id, episodeID string, v *meta.Video) catalog.Video 
 		ID: id, EpisodeID: episodeID, File: b.e.rel(filepath.Join(dir, v.File)),
 		Duration: time.Duration(p.DurationMS) * time.Millisecond, Width: p.Video.Width, Height: p.Video.Height,
 		HDR: p.Video.HDR, SizeBytes: p.SizeBytes,
+		Container: p.Container, Codec: p.Video.Codec, BitDepth: p.Video.BitDepth, FPS: p.Video.FPS,
+		Color: catalog.Color{
+			Profile: p.Video.Profile, PixFmt: p.Video.PixFmt, Chroma: p.Video.Chroma,
+			Primaries: p.Video.ColorPrimaries, Transfer: p.Video.ColorTransfer, Matrix: p.Video.ColorSpace, Range: p.Video.ColorRange,
+			MasterMax: p.Video.MasteringMaxNits, MasterMin: p.Video.MasteringMinNits,
+			MaxCLL: p.Video.MaxCLL, MaxFALL: p.Video.MaxFALL, DolbyVision: p.Video.DolbyVision,
+		},
+	}
+	if v.Source != nil {
+		out.SourceName, out.SourceSize = v.Source.FileName, v.Source.SizeBytes
 	}
 	for _, a := range p.Audio {
-		out.AudioTracks = append(out.AudioTracks, catalog.AudioTrack{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels})
+		out.AudioTracks = append(out.AudioTracks, catalog.AudioTrack{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels, Codec: a.Codec,
+			Layout: a.Layout, SampleRate: a.SampleRate, BitRate: a.BitRate})
 	}
 	for _, s := range v.Subtitles {
 		if _, err := os.Stat(filepath.Join(dir, s.File)); err != nil {

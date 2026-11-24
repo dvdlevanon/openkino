@@ -67,6 +67,8 @@ type Video struct {
 	ColorPrimaries string
 	ColorTransfer  string
 	ColorSpace     string
+	ColorRange     string // "tv" (limited) or "pc" (full); "" if unset
+	Profile        string // the codec's profile: "High", "Main 10"; "" if unknown
 	// Mastering and ContentLight are the HDR10 static metadata, if any.
 	Mastering    *Mastering
 	ContentLight *ContentLight
@@ -103,6 +105,8 @@ type Audio struct {
 	Codec         string
 	Channels      int
 	ChannelLayout string
+	SampleRate    int    // Hz; 0 if unknown
+	BitRate       int    // bits per second; 0 if unknown (MKV often leaves it out)
 	Language      string // ISO 639-1, "" if untagged or unknown
 	Title         string
 	Default       bool
@@ -256,6 +260,10 @@ type ffStream struct {
 	ColorPrimaries string            `json:"color_primaries"`
 	ColorTransfer  string            `json:"color_transfer"`
 	ColorSpace     string            `json:"color_space"`
+	ColorRange     string            `json:"color_range"`
+	Profile        string            `json:"profile"`
+	SampleRate     string            `json:"sample_rate"`
+	BitRate        string            `json:"bit_rate"`
 	Channels       int               `json:"channels"`
 	ChannelLayout  string            `json:"channel_layout"`
 	Disposition    map[string]int    `json:"disposition"`
@@ -328,6 +336,8 @@ func parse(data []byte) (*Result, error) {
 				Codec:         s.CodecName,
 				Channels:      s.Channels,
 				ChannelLayout: s.ChannelLayout,
+				SampleRate:    atoi(s.SampleRate),
+				BitRate:       atoi(s.BitRate),
 				Language:      language(s.Tags),
 				Title:         title(s.Tags),
 				Default:       s.Disposition["default"] == 1,
@@ -366,6 +376,8 @@ func video(s ffStream) Video {
 		ColorPrimaries: unknownIsEmpty(s.ColorPrimaries),
 		ColorTransfer:  unknownIsEmpty(s.ColorTransfer),
 		ColorSpace:     unknownIsEmpty(s.ColorSpace),
+		ColorRange:     unknownIsEmpty(s.ColorRange),
+		Profile:        unknownIsEmpty(s.Profile),
 	}
 	if v.FPS == 0 {
 		v.FPS = rate(s.RFrameRate)
@@ -563,10 +575,46 @@ func (r *Result) Meta() meta.Probe {
 		Video: meta.VideoStream{
 			Codec: r.Video.Codec, Width: r.Video.Width, Height: r.Video.Height,
 			BitDepth: r.Video.BitDepth, HDR: r.Video.HDR, FPS: r.Video.FPS,
+			Profile: r.Video.Profile, PixFmt: r.Video.PixFmt, Chroma: r.Video.Chroma,
+			ColorPrimaries: r.Video.ColorPrimaries, ColorTransfer: r.Video.ColorTransfer,
+			ColorSpace: r.Video.ColorSpace, ColorRange: r.Video.ColorRange,
 		},
 	}
+	if m := r.Video.Mastering; m != nil {
+		p.Video.MasteringMaxNits, p.Video.MasteringMinNits = fraction(m.MaxLuminance), fraction(m.MinLuminance)
+	}
+	if c := r.Video.ContentLight; c != nil {
+		p.Video.MaxCLL, p.Video.MaxFALL = c.MaxCLL, c.MaxFALL
+	}
+	if dv := r.Video.DolbyVision; dv != nil {
+		p.Video.DolbyVision = dv.Profile
+	}
 	for _, a := range r.Audio {
-		p.Audio = append(p.Audio, meta.AudioStream{Index: a.Index, Codec: a.Codec, Language: a.Language, Label: a.Title, Channels: a.Channels})
+		p.Audio = append(p.Audio, meta.AudioStream{Index: a.Index, Codec: a.Codec, Language: a.Language, Label: a.Title, Channels: a.Channels,
+			Layout: a.ChannelLayout, SampleRate: a.SampleRate, BitRate: a.BitRate})
 	}
 	return p
+}
+
+// atoi is s as a number, 0 if it is not one ("N/A").
+func atoi(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
+}
+
+// fraction is ffprobe's "40000000/10000" as a number; 0 if it is not one.
+func fraction(s string) float64 {
+	n, d, ok := strings.Cut(s, "/")
+	num, err := strconv.ParseFloat(n, 64)
+	if err != nil {
+		return 0
+	}
+	if !ok {
+		return num
+	}
+	den, err := strconv.ParseFloat(d, 64)
+	if err != nil || den == 0 {
+		return 0
+	}
+	return num / den
 }

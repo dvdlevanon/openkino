@@ -45,6 +45,9 @@ done
 say "subtitle searches queued earlier (quota, find more)"
 "$ok" subs requests
 
+say "audio the browser cannot play: a stopgap until the encode"
+"$ok" audio
+
 say "catalog"
 "$ok" build || exit 1
 

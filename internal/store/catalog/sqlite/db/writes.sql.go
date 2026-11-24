@@ -54,16 +54,21 @@ func (q *Queries) DeleteTitle(ctx context.Context, id string) error {
 }
 
 const insertAudioTrack = `-- name: InsertAudioTrack :exec
-INSERT INTO audio_tracks (video_id, idx, language, label, channels)
-VALUES (?1, ?2, ?3, ?4, ?5)
+INSERT INTO audio_tracks (video_id, idx, language, label, channels, codec, layout, sample_rate, bit_rate)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+        ?7, ?8, ?9)
 `
 
 type InsertAudioTrackParams struct {
-	VideoID  string
-	Idx      int64
-	Language string
-	Label    string
-	Channels int64
+	VideoID    string
+	Idx        int64
+	Language   string
+	Label      string
+	Channels   int64
+	Codec      string
+	Layout     string
+	SampleRate int64
+	BitRate    int64
 }
 
 func (q *Queries) InsertAudioTrack(ctx context.Context, arg InsertAudioTrackParams) error {
@@ -73,6 +78,10 @@ func (q *Queries) InsertAudioTrack(ctx context.Context, arg InsertAudioTrackPara
 		arg.Language,
 		arg.Label,
 		arg.Channels,
+		arg.Codec,
+		arg.Layout,
+		arg.SampleRate,
+		arg.BitRate,
 	)
 	return err
 }
@@ -269,21 +278,46 @@ func (q *Queries) InsertTitleLang(ctx context.Context, arg InsertTitleLangParams
 }
 
 const insertVideo = `-- name: InsertVideo :exec
-INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes)
+INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes,
+                    container, video_codec, bit_depth, fps, source_name, source_size,
+                    profile, pix_fmt, chroma, color_primaries, color_transfer, color_space, color_range,
+                    mastering_max, mastering_min, max_cll, max_fall, dolby_vision)
 VALUES (?1, ?2, ?3, ?4, ?5,
-        ?6, ?7, ?8, ?9)
+        ?6, ?7, ?8, ?9,
+        ?10, ?11, ?12, ?13, ?14, ?15,
+        ?16, ?17, ?18, ?19, ?20,
+        ?21, ?22, ?23, ?24,
+        ?25, ?26, ?27)
 `
 
 type InsertVideoParams struct {
-	ID         string
-	TitleID    string
-	EpisodeID  sql.NullString
-	File       string
-	DurationMs int64
-	Width      int64
-	Height     int64
-	Hdr        string
-	SizeBytes  int64
+	ID             string
+	TitleID        string
+	EpisodeID      sql.NullString
+	File           string
+	DurationMs     int64
+	Width          int64
+	Height         int64
+	Hdr            string
+	SizeBytes      int64
+	Container      string
+	VideoCodec     string
+	BitDepth       int64
+	Fps            float64
+	SourceName     string
+	SourceSize     int64
+	Profile        string
+	PixFmt         string
+	Chroma         string
+	ColorPrimaries string
+	ColorTransfer  string
+	ColorSpace     string
+	ColorRange     string
+	MasteringMax   float64
+	MasteringMin   float64
+	MaxCll         int64
+	MaxFall        int64
+	DolbyVision    int64
 }
 
 func (q *Queries) InsertVideo(ctx context.Context, arg InsertVideoParams) error {
@@ -297,6 +331,24 @@ func (q *Queries) InsertVideo(ctx context.Context, arg InsertVideoParams) error 
 		arg.Height,
 		arg.Hdr,
 		arg.SizeBytes,
+		arg.Container,
+		arg.VideoCodec,
+		arg.BitDepth,
+		arg.Fps,
+		arg.SourceName,
+		arg.SourceSize,
+		arg.Profile,
+		arg.PixFmt,
+		arg.Chroma,
+		arg.ColorPrimaries,
+		arg.ColorTransfer,
+		arg.ColorSpace,
+		arg.ColorRange,
+		arg.MasteringMax,
+		arg.MasteringMin,
+		arg.MaxCll,
+		arg.MaxFall,
+		arg.DolbyVision,
 	)
 	return err
 }

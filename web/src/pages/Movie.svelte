@@ -4,6 +4,7 @@
   import GenreLinks from '../components/GenreLinks.svelte';
   import UpNext from '../components/UpNext.svelte';
   import EncodeNext from '../components/EncodeNext.svelte';
+  import TechDetails from '../components/TechDetails.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
@@ -62,6 +63,12 @@
     <UpNext items={title.up_next} />
   </div>
   <Credits {title} />
+  {#if video}
+    <details class="geek">
+      <summary>Technical details</summary>
+      <TechDetails {video} />
+    </details>
+  {/if}
 </div>
 
 <style>
@@ -88,5 +95,9 @@
   .orig { margin: -4px 0 8px; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .geek { margin-top: 32px; border-top: 1px solid var(--border); padding-top: 16px; }
+  .geek summary { cursor: pointer; font-weight: 600; font-size: 16px; color: var(--soft); padding: 10px 0; }
+  .geek summary:hover { color: var(--text); }
+  .geek[open] summary { margin-bottom: 12px; }
   .overview { margin: 0; font-size: 16px; line-height: 1.6; color: var(--soft); max-width: 760px; }
 </style>

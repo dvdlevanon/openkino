@@ -113,16 +113,44 @@ type Video struct {
 	Height      int
 	HDR         string
 	SizeBytes   int64
+	Container   string  // "mp4", "matroska", …
+	Codec       string  // the video stream's: "av1", "h264", …
+	BitDepth    int     // 0 if unknown
+	FPS         float64 // 0 if unknown
+	SourceName  string  // the file name it came with
+	SourceSize  int64   // the source's size as it came; 0 if unknown
+	Color       Color
 	AudioTracks []AudioTrack
 	Subtitles   []Subtitle
 }
 
 // AudioTrack is one audio stream of a video.
 type AudioTrack struct {
-	Index    int
-	Language string // ISO 639-1, "" if unknown
-	Label    string
-	Channels int
+	Index      int
+	Language   string // ISO 639-1, "" if unknown
+	Label      string
+	Channels   int
+	Codec      string // "aac", "ac3", …
+	Layout     string // "5.1(side)", "stereo"; "" if unknown
+	SampleRate int    // Hz; 0 if unknown
+	BitRate    int    // bits per second; 0 if unknown
+}
+
+// Color is how a video stream encodes colour and brightness, in ffprobe's
+// names ("" or 0 when not known).
+type Color struct {
+	Profile     string // the codec's profile: "High", "Main 10"
+	PixFmt      string // "yuv420p10le"
+	Chroma      string // "4:2:0"
+	Primaries   string // "bt709", "bt2020"
+	Transfer    string // "bt709", "smpte2084", "arib-std-b67"
+	Matrix      string // "bt709", "bt2020nc"
+	Range       string // "tv" (limited) or "pc" (full)
+	MasterMax   float64
+	MasterMin   float64 // the mastering display's luminance, in nits
+	MaxCLL      int
+	MaxFALL     int // content light levels, in nits
+	DolbyVision int // the source's Dolby Vision profile, 0 if none
 }
 
 // Subtitle is one subtitle candidate of a video.

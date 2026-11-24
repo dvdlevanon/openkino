@@ -288,3 +288,63 @@ func TestPlanArgs(t *testing.T) {
 		}
 	}
 }
+
+// TestShapedPlan: a stopgap copies the video and fixes only the audio; the
+// track in the first language moves to the front as the default.
+func TestShapedPlan(t *testing.T) {
+	r := &probe.Result{
+		Container: "matroska",
+		Video:     probe.Video{Index: 0, Codec: "h264", PixFmt: "yuv420p", BitDepth: 8, Chroma: "4:2:0", Width: 1280, Height: 720},
+		Audio: []probe.Audio{
+			{Index: 0, StreamIndex: 1, Codec: "ac3", Channels: 2, Language: "hi"},
+			{Index: 1, StreamIndex: 2, Codec: "ac3", Channels: 6, Language: "en"},
+		},
+	}
+	e := Encoder{Options: Options{CRF: 28, Preset: 5}}
+	p, err := e.MakeShapedPlan(r, probe.Check(r), Shape{CopyVideo: true, FirstAudio: "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"-map", "0:0", "-map", "0:2", "-map", "0:1", "-map_metadata:g", "-1",
+		"-c:v", "copy",
+		"-c:a:0", "aac", "-b:a:0", "384k", "-disposition:a:0", "default",
+		"-c:a:1", "aac", "-b:a:1", "128k", "-disposition:a:1", "0",
+		"-movflags", "+faststart", "-f", "mp4",
+	}
+	if !slices.Equal(p.Args, want) {
+		t.Errorf("args\n got %q\nwant %q", p.Args, want)
+	}
+
+	// No track in the language, or none asked for: the order stays.
+	for _, lang := range []string{"", "he"} {
+		p, err := e.MakeShapedPlan(r, probe.Check(r), Shape{CopyVideo: true, FirstAudio: lang})
+		if err != nil || !slices.Contains(p.Args, "0:1") || slices.Index(p.Args, "0:1") > slices.Index(p.Args, "0:2") || slices.Contains(p.Args, "-disposition:a:0") {
+			t.Errorf("FirstAudio %q: %q %v", lang, p.Args, err)
+		}
+	}
+}
+
+func TestAudioOrder(t *testing.T) {
+	a := []probe.Audio{{Index: 0, Language: "hi"}, {Index: 1, Language: "de"}, {Index: 2, Language: "en"}, {Index: 3, Language: "en"}}
+	for _, c := range []struct {
+		lang string
+		want []int
+	}{
+		{"", []int{0, 1, 2, 3}},
+		{"hi", []int{0, 1, 2, 3}},
+		{"en", []int{2, 0, 1, 3}},
+		{"fr", []int{0, 1, 2, 3}},
+	} {
+		var got []int
+		for _, x := range AudioOrder(a, c.lang) {
+			got = append(got, x.Index)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("AudioOrder(%q) = %v, want %v", c.lang, got, c.want)
+		}
+	}
+	if a[0].Index != 0 || a[2].Index != 2 {
+		t.Error("AudioOrder changed its argument")
+	}
+}

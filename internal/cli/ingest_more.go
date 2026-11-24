@@ -59,6 +59,7 @@ func moreCommands() []command {
 		{name: "gc", summary: "clean up into trash/ (--purge deletes old trash; --dry-run)", run: runGC},
 		{name: "queue", summary: "list library videos waiting for their encode (encode.sh encodes them)", run: runQueue},
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
+		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}
 }
 
@@ -98,6 +99,37 @@ func runRefresh(ctx context.Context, stdio *IO, args []string) error {
 	}
 	defer env.Close()
 	return report(stdio, *asJSON, "refresh", env.Refresh(ctx, pos, *dry))
+}
+
+// runAudio makes stopgaps for the library videos that wait for their
+// encode and whose audio a browser cannot play (see ingest.Stopgaps).
+func runAudio(ctx context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "audio")
+	dry := fs.Bool("dry-run", false, "list the videos that need a stopgap, change nothing")
+	verbose := fs.Bool("verbose", false, "log progress to stderr")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: openkino audio [flags] [video id | title id | folder name…]")
+		fs.PrintDefaults()
+	}
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	env, err := openEnv(stdio, *verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	if !*asJSON {
+		on, done := liveProgress(stdio.Stderr, env.Now)
+		env.OnProgress = on
+		defer done()
+	}
+	res, err := env.Stopgaps(ctx, pos, *dry)
+	if err != nil {
+		return err
+	}
+	return report(stdio, *asJSON, "audio", res)
 }
 
 func runJobs(ctx context.Context, stdio *IO, args []string) error {

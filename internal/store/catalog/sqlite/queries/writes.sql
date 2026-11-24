@@ -14,13 +14,21 @@ VALUES (sqlc.arg(id), sqlc.arg(series_id), sqlc.arg(season), sqlc.arg(number), s
         sqlc.narg(runtime_min), sqlc.arg(folder), sqlc.narg(still), sqlc.narg(imdb_id), sqlc.narg(tmdb_id));
 
 -- name: InsertVideo :exec
-INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes)
+INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes,
+                    container, video_codec, bit_depth, fps, source_name, source_size,
+                    profile, pix_fmt, chroma, color_primaries, color_transfer, color_space, color_range,
+                    mastering_max, mastering_min, max_cll, max_fall, dolby_vision)
 VALUES (sqlc.arg(id), sqlc.arg(title_id), sqlc.narg(episode_id), sqlc.arg(file), sqlc.arg(duration_ms),
-        sqlc.arg(width), sqlc.arg(height), sqlc.arg(hdr), sqlc.arg(size_bytes));
+        sqlc.arg(width), sqlc.arg(height), sqlc.arg(hdr), sqlc.arg(size_bytes),
+        sqlc.arg(container), sqlc.arg(video_codec), sqlc.arg(bit_depth), sqlc.arg(fps), sqlc.arg(source_name), sqlc.arg(source_size),
+        sqlc.arg(profile), sqlc.arg(pix_fmt), sqlc.arg(chroma), sqlc.arg(color_primaries), sqlc.arg(color_transfer),
+        sqlc.arg(color_space), sqlc.arg(color_range), sqlc.arg(mastering_max), sqlc.arg(mastering_min),
+        sqlc.arg(max_cll), sqlc.arg(max_fall), sqlc.arg(dolby_vision));
 
 -- name: InsertAudioTrack :exec
-INSERT INTO audio_tracks (video_id, idx, language, label, channels)
-VALUES (sqlc.arg(video_id), sqlc.arg(idx), sqlc.arg(language), sqlc.arg(label), sqlc.arg(channels));
+INSERT INTO audio_tracks (video_id, idx, language, label, channels, codec, layout, sample_rate, bit_rate)
+VALUES (sqlc.arg(video_id), sqlc.arg(idx), sqlc.arg(language), sqlc.arg(label), sqlc.arg(channels), sqlc.arg(codec),
+        sqlc.arg(layout), sqlc.arg(sample_rate), sqlc.arg(bit_rate));
 
 -- name: UpsertSubtitle :exec
 INSERT INTO subtitles (video_id, file, language, source, source_id, score)

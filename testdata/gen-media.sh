@@ -62,6 +62,16 @@ multi_audio_mkv() {
 		"$out/multi_audio.mkv"
 }
 
+# H.264 with AC-3 audio browsers cannot play, the original language second:
+# Hindi stereo, then English 5.1. Needs a stopgap until its encode.
+h264_ac3_mkv() {
+	ff "${video_src[@]}" "${tone_a[@]}" "${tone_b[@]}" -map 0 -map 1 -map 2 \
+		-c:v libx264 -preset ultrafast -pix_fmt yuv420p \
+		-c:a ac3 -b:a:0 96k -ac:a:0 2 -b:a:1 192k -ac:a:1 6 -channel_layout:a:1 5.1 \
+		-metadata:s:a:0 language=hin -metadata:s:a:1 language=eng -metadata:s:a:1 title="English 5.1" \
+		"$out/h264_ac3.mkv"
+}
+
 # Embedded text subtitles: English (tagged) and Hebrew (untagged).
 embedded_subs_mkv() {
 	ff "${video_src[@]}" "${tone_a[@]}" -i "$subs/en.utf8.srt" -i "$subs/he.utf8.srt" \
@@ -103,6 +113,7 @@ main() {
 	av1_aac_nofaststart_mp4
 	av1_opus_mkv
 	multi_audio_mkv
+	h264_ac3_mkv
 	embedded_subs_mkv
 	hevc_hdr10_mkv
 	hevc_hlg_mkv

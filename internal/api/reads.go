@@ -503,6 +503,7 @@ type videoView struct {
 	Height      int            `json:"height"`
 	HDR         string         `json:"hdr"`
 	SizeBytes   int64          `json:"size_bytes"`
+	Tech        techView       `json:"tech"`
 	Audio       []audioView    `json:"audio"`
 	AudioChoice *int           `json:"audio_choice,omitempty"`
 	Subtitles   []subtitleView `json:"subtitles"`
@@ -511,6 +512,52 @@ type videoView struct {
 	Progress    *progressView  `json:"progress,omitempty"`
 	Style       styleView      `json:"subtitle_style"`
 	Requests    []requestView  `json:"subtitle_requests,omitempty"`
+}
+
+// techView is what the technical details show beyond videoView's size and
+// resolution.
+type techView struct {
+	File       string  `json:"file"` // relative to the drive root
+	Container  string  `json:"container"`
+	Codec      string  `json:"codec"`
+	BitDepth   int     `json:"bit_depth,omitempty"`
+	FPS        float64 `json:"fps,omitempty"`
+	BitrateBPS int64   `json:"bitrate_bps,omitempty"` // the whole file's, on average
+	SourceName string  `json:"source_name,omitempty"`
+	SourceSize int64   `json:"source_size,omitempty"`
+	// Encoded is false while the video waits for its AV1 encode (encode.sh).
+	Encoded bool      `json:"encoded"`
+	Color   colorView `json:"color"`
+}
+
+// colorView is how the video stream encodes colour and brightness, in
+// ffprobe's names; the UI explains them.
+type colorView struct {
+	Profile     string  `json:"profile,omitempty"`
+	PixFmt      string  `json:"pix_fmt,omitempty"`
+	Chroma      string  `json:"chroma,omitempty"`
+	Primaries   string  `json:"primaries,omitempty"`
+	Transfer    string  `json:"transfer,omitempty"`
+	Matrix      string  `json:"matrix,omitempty"`
+	Range       string  `json:"range,omitempty"`
+	MasterMax   float64 `json:"mastering_max_nits,omitempty"`
+	MasterMin   float64 `json:"mastering_min_nits,omitempty"`
+	MaxCLL      int     `json:"max_cll,omitempty"`
+	MaxFALL     int     `json:"max_fall,omitempty"`
+	DolbyVision int     `json:"dolby_vision,omitempty"`
+}
+
+func techOf(v catalog.Video) techView {
+	t := techView{File: v.File, Container: v.Container, Codec: v.Codec, BitDepth: v.BitDepth, FPS: v.FPS,
+		SourceName: v.SourceName, SourceSize: v.SourceSize, Encoded: v.Codec == "av1" && v.BitDepth == 10}
+	c := v.Color
+	t.Color = colorView{Profile: c.Profile, PixFmt: c.PixFmt, Chroma: c.Chroma, Primaries: c.Primaries, Transfer: c.Transfer,
+		Matrix: c.Matrix, Range: c.Range, MasterMax: c.MasterMax, MasterMin: c.MasterMin,
+		MaxCLL: c.MaxCLL, MaxFALL: c.MaxFALL, DolbyVision: c.DolbyVision}
+	if ms := v.Duration.Milliseconds(); ms > 0 {
+		t.BitrateBPS = v.SizeBytes * 8 * 1000 / ms
+	}
+	return t
 }
 
 type requestView struct {
@@ -526,11 +573,13 @@ func (s *Server) videoView(ctx context.Context, ref videoRef, p state.Profile, w
 	out := videoView{
 		ID: v.ID, TitleID: ref.title.ID, Episode: episodeLabel(ref.episode), URL: mediaURL(v.ID),
 		DurationMS: v.Duration.Milliseconds(), Width: v.Width, Height: v.Height, HDR: v.HDR, SizeBytes: v.SizeBytes,
+		Tech:  techOf(*v),
 		Audio: []audioView{}, Subtitles: []subtitleView{}, Chosen: []choiceView{}, DefaultLang: s.Cfg.SubtitleLang,
 		Style: profileOfState(p).Style,
 	}
 	for _, a := range v.AudioTracks {
-		out.Audio = append(out.Audio, audioView{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels})
+		out.Audio = append(out.Audio, audioView{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels, Codec: a.Codec,
+			Layout: a.Layout, SampleRate: a.SampleRate, BitRate: a.BitRate})
 	}
 	for _, sub := range v.Subtitles {
 		anchors, err := s.State.SyncMap(ctx, v.ID, sub.File)

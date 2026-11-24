@@ -209,15 +209,34 @@ type VideoStream struct {
 	BitDepth int     `json:"bit_depth,omitempty"`
 	HDR      string  `json:"hdr"`
 	FPS      float64 `json:"fps,omitempty"`
+	// What the technical details show; empty in files probed before they
+	// were kept (refresh fills them in).
+	Profile        string `json:"profile,omitempty"`         // "High", "Main 10"
+	PixFmt         string `json:"pix_fmt,omitempty"`         // "yuv420p10le"
+	Chroma         string `json:"chroma,omitempty"`          // "4:2:0"
+	ColorPrimaries string `json:"color_primaries,omitempty"` // ffprobe's names: "bt709", "bt2020"
+	ColorTransfer  string `json:"color_transfer,omitempty"`  // "bt709", "smpte2084", "arib-std-b67"
+	ColorSpace     string `json:"color_space,omitempty"`     // the matrix: "bt709", "bt2020nc"
+	ColorRange     string `json:"color_range,omitempty"`     // "tv" (limited) or "pc" (full)
+	// HDR10 static metadata: the mastering display's luminance and the
+	// content light levels, in nits.
+	MasteringMaxNits float64 `json:"mastering_max_nits,omitempty"`
+	MasteringMinNits float64 `json:"mastering_min_nits,omitempty"`
+	MaxCLL           int     `json:"max_cll,omitempty"`
+	MaxFALL          int     `json:"max_fall,omitempty"`
+	DolbyVision      int     `json:"dolby_vision,omitempty"` // the source's Dolby Vision profile, 0 if none
 }
 
 // AudioStream is one audio stream of a file.
 type AudioStream struct {
-	Index    int    `json:"index"` // order among the file's audio streams
-	Codec    string `json:"codec"`
-	Language string `json:"language,omitempty"` // ISO 639-1
-	Label    string `json:"label,omitempty"`
-	Channels int    `json:"channels"`
+	Index      int    `json:"index"` // order among the file's audio streams
+	Codec      string `json:"codec"`
+	Language   string `json:"language,omitempty"` // ISO 639-1
+	Label      string `json:"label,omitempty"`
+	Channels   int    `json:"channels"`
+	Layout     string `json:"layout,omitempty"`      // ffprobe's: "5.1(side)", "stereo"
+	SampleRate int    `json:"sample_rate,omitempty"` // Hz
+	BitRate    int    `json:"bit_rate,omitempty"`    // bits per second
 }
 
 // Subtitle is one subtitle candidate, with what the scorer needs and what it
