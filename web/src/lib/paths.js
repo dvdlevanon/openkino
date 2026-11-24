@@ -44,6 +44,7 @@ export const links = {
   search: (q) => '/search' + query({ q }),
   history: () => '/history',
   queue: () => '/queue',
+  admin: () => '/admin',
   watch: (videoId, from) => '/watch/' + seg(videoId) + query({ t: from }),
 };
 

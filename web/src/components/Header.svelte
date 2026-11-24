@@ -1,27 +1,10 @@
 <script>
   import Avatar from './Avatar.svelte';
+  import LangMenu from './LangMenu.svelte';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { session } from '../lib/profile.svelte.js';
-  import { langs, loadLangs, current, setLang, setUILang } from '../lib/langs.svelte.js';
   import { t } from '../lib/i18n.js';
-  import { langLabel } from '../lib/format.js';
-  import { languageName } from '../lib/catalog.js';
-
-  loadLangs();
-  const lang = $derived(current());
-  const next = $derived(langs.metadata.length > 1 ? langs.metadata[(langs.metadata.indexOf(lang) + 1) % langs.metadata.length] : '');
-  // One switch for both: titles and descriptions, and the interface when
-  // it comes in that language (profile settings set them apart).
-  async function switchLang() {
-    try {
-      const to = next;
-      if (langs.ui.includes(to)) await setUILang(session.profile.id, to);
-      await setLang(session.profile.id, to);
-    } catch {
-      // the server is away: the choice stays as it was
-    }
-  }
 
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
   let timer;
@@ -63,12 +46,12 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
     <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
   </form>
-  {#if next}
-    <button class="lang" onclick={switchLang} title={t('header.lang', { now: languageName(lang), next: languageName(next) })}
-      aria-label={t('header.lang', { now: languageName(lang), next: languageName(next) })}>{langLabel(lang)}</button>
-  {/if}
+  <LangMenu />
   <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queue.title')} title={t('queue.title')}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
+  </a>
+  <a class="queue" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
   </a>
   <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
     <Avatar profile={session.profile} size={40} />
@@ -90,11 +73,6 @@
     padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
   }
   input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; }
-  .lang {
-    width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
-    color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; margin-inline-end: -24px;
-  }
-  .lang:hover { color: var(--text); }
   .queue {
     display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
     color: var(--muted); margin-inline-end: -24px;
@@ -107,8 +85,10 @@
   }
   /* Phones: the tab bar has the sections; search gets its own page. */
   @media (max-width: 720px) {
-    header { flex-wrap: nowrap; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+    header { flex-wrap: nowrap; gap: 6px; padding-top: 12px; padding-bottom: 12px; }
     nav, form { display: none; }
+    .queue { margin-inline-end: 0; }
+    .grow { flex: 1 1 0; }
     .find { display: inline-flex; }
     .logo { font-size: 20px; }
   }

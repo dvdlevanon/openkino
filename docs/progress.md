@@ -50,9 +50,11 @@
 | 43 | Interface languages: config, profile, API, row arguments | done | See below. e2e `TestAPIUILanguage`; config tests |
 | 44 | Interface languages: English and Hebrew messages | done | See below. `lib/i18n.test.js`; `web/messages_test.go` |
 | 45 | Interface languages: right to left | done | Browser test `TestUIHebrewInterface` |
+| 46 | Admin: the top bar's language menu | done | Browser tests `TestUILanguageSwitch`, `TestUIHebrewInterface` |
+| 47 | Admin: the admin page | done | See below. e2e `TestAPIAdmin`, `TestUIAdmin`; diskspace unit tests |
 | 39 | Languages: metadata language per profile in the UI | done | See below. Browser test: Heat's heading is Hebrew, laid out right to left; the header switch shows "Heat" at once, and a new page load keeps it |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details) and 9 (Interface languages) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 
 ### Task 33: refresh
 
@@ -95,6 +97,22 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Tasks 46-47: admin (2026-11-24)
+
+- The one-click "עב/EN" switch became a menu (`LangMenu.svelte`, a globe and the interface's
+  language): "Interface" and "Titles and descriptions", each language named in itself
+  (`nativeName`), applied at once. A section with one language is left out; with none, no button.
+- `diskspace.FilesystemOf` (device, mount point, source, type from `/proc/self/mountinfo`, plus
+  space) and `diskspace.DirSize` (regular files, symlinks not followed). Tests against `df` and
+  `findmnt`.
+- `GET /api/admin` gathers on each request: the root's top-level folders (walked: a moment on a big
+  drive), grouped by filesystem; `catalog.db` and `state.db` (with WAL) as part of `db`; counts from
+  the loaded catalog; `ListJobs`, the encode queue; `config.Effective()` (secrets masked).
+- No access control: like the rest of the UI, anyone on the LAN can open it. It changes nothing.
+- Byte values in Hebrew sentences are wrapped in LRI…PDI isolates (made at run time: Svelte refuses
+  bidi characters in source) so "969 MB" stays in order.
+- Seen in screenshots: admin on desktop (English) and phone (Hebrew), the language menu open.
 
 ### Tasks 43-45: interface languages (2026-11-24)
 

@@ -81,6 +81,9 @@ const channelLayouts = { 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' };
 const name = (table, v) => (!table[v] ? v || '' : has(table[v][1] + '.name') ? t(table[v][1] + '.name') : table[v][0]);
 const hint = (table, v) => (table[v] ? t(table[v][1]) : '');
 
+// containerName is "Matroska (MKV)" for "matroska".
+export const containerName = (c) => name(containers, c);
+
 // codecName is "H.264 (AVC)" for "h264"; unknown codecs in capitals.
 export function codecName(c) {
   return codecs[c] ? codecs[c][0] : c ? c.toUpperCase() : t('lang.unknown-short');

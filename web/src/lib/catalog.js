@@ -27,6 +27,17 @@ export function languageName(code) {
   }
 }
 
+// nativeName is a language named in itself: "עברית" for "he", "English"
+// for "en", whatever the interface's language.
+export function nativeName(code) {
+  try {
+    const n = new Intl.DisplayNames([code], { type: 'language' }).of(code) || code;
+    return n.charAt(0).toLocaleUpperCase(code) + n.slice(1);
+  } catch {
+    return code;
+  }
+}
+
 // isRTL: the language is written right to left.
 export const isRTL = rtlLang;
 

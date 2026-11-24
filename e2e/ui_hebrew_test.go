@@ -48,19 +48,18 @@ func TestAPIUILanguage(t *testing.T) {
 	}
 }
 
-// TestUIHebrewInterface: the header's switch turns the interface Hebrew,
-// laid out right to left, with titles in Hebrew too; the player's timeline
-// stays left to right; a new page load keeps it; profile settings set the
-// interface's language on its own.
+// TestUIHebrewInterface: the top bar's language menu turns the interface
+// Hebrew, laid out right to left, and the titles' language apart from it;
+// the player's timeline stays left to right; a new page load keeps it;
+// profile settings set the interface's language too.
 func TestUIHebrewInterface(t *testing.T) {
 	s := hebrewEnv(t)
 	b := s.browser(desktop)
 	b.as("Guest")
 	b.open("/")
 	b.wait(`document.documentElement.dir === "ltr" && document.querySelector("nav a")?.textContent === "Home"`)
-	b.click(`button.lang`) // to English: titles; the interface is English already
-	b.wait(`document.querySelector("button.lang")?.textContent === "EN"`)
-	b.click(`button.lang`) // to Hebrew: titles and interface
+	b.click(`button.lang`)
+	b.click(`[data-ui="he"]`)
 	b.wait(`document.documentElement.dir === "rtl" && document.documentElement.lang === "he"`)
 	b.wait(`document.querySelector("nav a")?.textContent === "בית"`)
 	b.wait(`getComputedStyle(document.querySelector("header")).direction === "rtl"`)
@@ -70,6 +69,10 @@ func TestUIHebrewInterface(t *testing.T) {
 	b.see("פרטים טכניים")
 	b.click(`details.geek summary`)
 	b.see("דגימת צבע")
+	// Titles in English, the interface still Hebrew.
+	b.click(`button.lang`)
+	b.click(`[data-meta="en"]`)
+	b.wait(`document.querySelector("h1")?.textContent === "Heat" && document.documentElement.dir === "rtl"`)
 
 	b.open("/watch/tt0113277")
 	b.wait(`!!document.querySelector(".timeline")`)
@@ -86,5 +89,5 @@ func TestUIHebrewInterface(t *testing.T) {
 	b.wait(`document.documentElement.dir === "ltr"`)
 	b.see("Manage profiles")
 	b.open("/title/tt0113277")
-	b.wait(`document.querySelector("h1")?.textContent === "היט" && document.documentElement.lang === "en"`)
+	b.wait(`document.querySelector("h1")?.textContent === "Heat" && document.documentElement.lang === "en"`)
 }

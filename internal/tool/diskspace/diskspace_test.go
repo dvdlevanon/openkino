@@ -2,6 +2,7 @@ package diskspace
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -67,5 +68,54 @@ func TestHuman(t *testing.T) {
 		if got := Human(n); got != want {
 			t.Errorf("Human(%d) = %q, want %q", n, got, want)
 		}
+	}
+}
+
+func TestFilesystemOf(t *testing.T) {
+	dir := t.TempDir()
+	fs, err := FilesystemOf(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("findmnt", "-n", "-o", "TARGET,FSTYPE", "--target", dir).Output()
+	if err != nil {
+		t.Skipf("findmnt: %v", err)
+	}
+	want := strings.Fields(string(out))
+	if fs.MountPoint != want[0] || fs.Type != want[1] || fs.Device == "" || fs.Total == 0 {
+		t.Errorf("got %+v, findmnt says %v", fs, want)
+	}
+}
+
+func TestParseMountinfo(t *testing.T) {
+	m, ok := parseMountinfo(`36 35 98:0 /mnt1 /mnt/my\040disk rw,noatime master:1 - ext3 /dev/root rw,errors=continue`)
+	if !ok || m.Device != "98:0" || m.MountPoint != "/mnt/my disk" || m.Type != "ext3" || m.Source != "/dev/root" {
+		t.Errorf("%+v %v", m, ok)
+	}
+	if !within("/mnt/my disk/x", "/mnt/my disk") || within("/mnt/my diskette", "/mnt/my disk") || !within("/a", "/") {
+		t.Error("within")
+	}
+}
+
+func TestDirSize(t *testing.T) {
+	dir := t.TempDir()
+	for name, n := range map[string]int{"a": 10, "sub/b": 5, "sub/deeper/c": 1} {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, make([]byte, n), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, "a"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	u, err := DirSize(dir)
+	if err != nil || u.Bytes != 16 || u.Files != 3 {
+		t.Errorf("%+v %v", u, err)
+	}
+	if u, err := DirSize(filepath.Join(dir, "missing")); err != nil || u != (Usage{}) {
+		t.Errorf("missing: %+v %v", u, err)
 	}
 }

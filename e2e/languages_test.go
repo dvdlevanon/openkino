@@ -127,8 +127,8 @@ func TestMetadataLanguage(t *testing.T) {
 	}
 }
 
-// TestUILanguageSwitch: the header's switch shows titles in the other
-// language at once, and the choice stays with the profile.
+// TestUILanguageSwitch: the top bar's language menu shows titles in the
+// other language at once, and the choice stays with the profile.
 func TestUILanguageSwitch(t *testing.T) {
 	e := newEnv(t)
 	e.WriteConfig(strings.Replace(e.Config(), "metadata: [en]", "metadata: [he, en]", 1))
@@ -144,10 +144,11 @@ func TestUILanguageSwitch(t *testing.T) {
 	b.open("/title/tt0113277")
 	b.wait(`document.querySelector("h1")?.textContent === "היט"`)
 	b.wait(`getComputedStyle(document.querySelector("h1")).direction === "rtl"`)
-	b.see("עב")
 	b.click(`button.lang`)
+	b.wait(`!document.querySelector("[data-ui]") && !!document.querySelector('[data-meta="en"]')`) // one interface language: no such section
+	b.click(`[data-meta="en"]`)
 	b.wait(`document.querySelector("h1")?.textContent === "Heat"`)
-	b.see("EN")
+	b.wait(`!document.querySelector(".menu")`)
 	b.open("/title/tt0113277") // a new page load: the profile keeps English
 	b.wait(`document.querySelector("h1")?.textContent === "Heat"`)
 }

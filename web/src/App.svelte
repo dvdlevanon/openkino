@@ -10,6 +10,7 @@
   import Search from './pages/Search.svelte';
   import History from './pages/History.svelte';
   import Queue from './pages/Queue.svelte';
+  import Admin from './pages/Admin.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
@@ -27,6 +28,7 @@
     ['/search', Search],
     ['/history', History],
     ['/queue', Queue],
+    ['/admin', Admin],
     ['/watch/:videoId', Watch],
   ];
 
@@ -49,7 +51,7 @@
 
 <svelte:document onclick={interceptLinks} />
 
-{#key ui + (langs.loaded ? '' : '…')}
+{#if langs.ready}{#key ui}
   {#if !session.profile || router.path === '/profiles'}
     <Profiles />
   {:else}
@@ -61,7 +63,7 @@
     </main>
     {#if !bare}<TabBar />{/if}
   {/if}
-{/key}
+{/key}{/if}
 
 <style>
   @media (max-width: 720px) {

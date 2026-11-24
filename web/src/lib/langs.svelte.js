@@ -3,7 +3,9 @@
 import { api } from './api.js';
 import { session, choose } from './profile.svelte.js';
 
-export const langs = $state({ metadata: [], default: '', ui: ['en'], defaultUI: 'en', loaded: false });
+// ready: the first load is over (or failed): the app waits for it, so the
+// page is drawn once, in the right language.
+export const langs = $state({ metadata: [], default: '', ui: ['en'], defaultUI: 'en', loaded: false, ready: false });
 
 let loaded = null;
 export function loadLangs() {
@@ -15,8 +17,10 @@ export function loadLangs() {
       langs.ui = l.ui?.length ? l.ui : ['en'];
       langs.defaultUI = l.default_ui || langs.ui[0];
       langs.loaded = true;
+      langs.ready = true;
     })
     .catch(() => {
+      langs.ready = true; // English until the server answers
       loaded = null; // try again next time
     });
   return loaded;
