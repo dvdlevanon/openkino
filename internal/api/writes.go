@@ -415,7 +415,7 @@ type requestIn struct {
 const liveSearch = 45 * time.Second
 
 // postRequest is "find more": a live search when there is internet (and
-// quota); otherwise the request is queued for the next ingest.sh run.
+// quota); otherwise the request is queued for subs.sh.
 func (s *Server) postRequest(w http.ResponseWriter, r *http.Request) {
 	_, ref, ok := s.findVideo(w, r)
 	if !ok {
@@ -447,12 +447,15 @@ func (s *Server) postRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, qerr := s.State.AddSubtitleRequest(r.Context(), ref.video.ID, in.Language)
+	if qerr == nil {
+		qerr = s.State.UpdateSubtitleRequest(r.Context(), req.ID, state.RequestQueued, err.Error()) // why it waits
+	}
 	if qerr != nil {
 		writeError(w, http.StatusInternalServerError, qerr)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, requestView{ID: req.ID, Language: req.Language, Status: req.Status,
-		Message: "queued for the next ingest run: " + err.Error(), At: req.RequestedAt})
+		Message: "queued for subs.sh: " + err.Error(), At: req.RequestedAt})
 }
 
 // refreshSubtitles copies a video's subtitles from its meta.json (which

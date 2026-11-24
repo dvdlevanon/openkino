@@ -1,12 +1,17 @@
 <script>
-  // The encode queue: videos placed in the library before their AV1
-  // encode, in the order encode.sh takes them. Anyone can reorder it; the
-  // encodes themselves run only from encode.sh.
+  // The queues: the encode queue (videos placed in the library before
+  // their AV1 encode, in the order encode.sh takes them; anyone can reorder
+  // it, the encodes run only from encode.sh), and the subtitle searches
+  // subs.sh runs (?show=subtitles).
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { src, tint } from '../lib/format.js';
   import { move, duration, size } from '../lib/queue.js';
   import { t } from '../lib/i18n.js';
+  import { router } from '../lib/router.svelte.js';
+  import SubsQueue from '../components/SubsQueue.svelte';
+
+  const subs = $derived(router.query.get('show') === 'subtitles');
 
   let queue = $state(null);
   let error = $state('');
@@ -39,7 +44,14 @@
 </script>
 
 <div class="page">
-  <h1>{t('queue.title')}</h1>
+  <h1>{t('queues.title')}</h1>
+  <nav class="tabs" aria-label={t('queues.title')}>
+    <a class="pill" href={links.queue()} aria-current={subs ? undefined : 'page'}>{t('queue.title')}</a>
+    <a class="pill" href={links.queue('subtitles')} aria-current={subs ? 'page' : undefined}>{t('subsqueue.title')}</a>
+  </nav>
+  {#if subs}
+    <SubsQueue />
+  {:else}
   <p class="muted intro">{t('queue.intro-1')} <code>encode.sh</code> {t('queue.intro-2')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !queue}
@@ -72,10 +84,14 @@
       {/each}
     </ol>
   {/if}
+  {/if}
 </div>
 
 <style>
-  h1 { font-size: 28px; margin-bottom: 12px; }
+  h1 { font-size: 28px; margin-bottom: 16px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .tabs .pill { display: inline-flex; align-items: center; }
+  .tabs .pill[aria-current='page'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .intro { max-width: 720px; margin-bottom: 20px; }
   .summary { margin-bottom: 12px; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

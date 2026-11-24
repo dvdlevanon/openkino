@@ -307,11 +307,15 @@ func (e *Env) queue(ctx context.Context, j *job.Job, langs []string, why error) 
 		if slices.ContainsFunc(queued, func(r state.SubtitleRequest) bool { return r.VideoID == vid && r.Language == l }) {
 			continue
 		}
-		if _, err := st.AddSubtitleRequest(ctx, vid, l); err != nil {
+		req, err := st.AddSubtitleRequest(ctx, vid, l)
+		if err == nil && why != nil {
+			err = st.UpdateSubtitleRequest(ctx, req.ID, state.RequestQueued, why.Error()) // why it waits
+		}
+		if err != nil {
 			return "subs pending, but state.db: " + err.Error()
 		}
 	}
-	return fmt.Sprintf("subs pending for %s (%v): queued for the next run", strings.Join(langs, ", "), why)
+	return fmt.Sprintf("subs pending for %s (%v): queued for subs.sh", strings.Join(langs, ", "), why)
 }
 
 // SubsConvert turns every candidate into UTF-8 WebVTT in subs/, detecting

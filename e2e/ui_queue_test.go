@@ -82,7 +82,7 @@ func TestUIEncodeQueue(t *testing.T) {
 
 	b := s.browser(desktop)
 	b.as("Guest")
-	b.click(`header a[aria-label="Encode queue"]`)
+	b.click(`header a[aria-label="Queues"]`)
 	b.wait(`location.pathname === "/queue"`)
 	b.see("Encode queue")
 	b.see("2 waiting")
@@ -101,4 +101,36 @@ func TestUIEncodeQueue(t *testing.T) {
 	if r := e.Run("queue", "--ids"); strings.Fields(r.Stdout)[0] != other.VideoID {
 		t.Errorf("after Encode next, the queue is %q", r.Stdout)
 	}
+}
+
+// TestUISubtitleQueue: the subtitle searches a quota left queued are on
+// the queues page, in their own tab, with the reason they wait.
+func TestUISubtitleQueue(t *testing.T) {
+	e := quotaEnv(t)
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s := e.serve()
+	var q struct {
+		Items []struct {
+			VideoID  string `json:"video_id"`
+			Title    string `json:"title"`
+			Language string `json:"language"`
+			Message  string `json:"message"`
+		} `json:"items"`
+	}
+	s.get("/api/subtitle-queue", guest, http.StatusOK, &q)
+	if len(q.Items) != 2 || q.Items[0].VideoID != "tt0113277" || q.Items[0].Title != "Heat" || q.Items[0].Message == "" {
+		t.Fatalf("subtitle queue: %+v", q)
+	}
+
+	b := s.browser(desktop)
+	b.as("Guest")
+	b.click(`header a[aria-label="Queues"]`)
+	b.see("Encode queue")
+	b.click(`a[href="/queue?show=subtitles"]`)
+	b.see("2 waiting")
+	b.see("Heat")
+	b.see("quota")
+	b.noHorizontalScroll()
 }

@@ -67,6 +67,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/search", s.getSearch)
 	mux.HandleFunc("GET /api/history", s.withProfile(s.getHistory))
 	mux.HandleFunc("GET /api/encode-queue", s.getEncodeQueue)
+	mux.HandleFunc("GET /api/subtitle-queue", s.getSubtitleQueue)
 	// Writes.
 	mux.HandleFunc("PUT /api/profiles/{id}/subtitle-style", s.putStyle)
 	mux.HandleFunc("PUT /api/profiles/{id}/metadata-language", s.putMetadataLang)

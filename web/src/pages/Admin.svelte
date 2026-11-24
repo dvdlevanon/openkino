@@ -137,6 +137,7 @@
         <div class="stat"><b class:warn={data.jobs.failed > 0}>{n(data.jobs.failed)}</b><span>{t('admin.jobs-failed')}</span></div>
         <div class="stat"><b>{n(data.jobs.running)}</b><span>{t('admin.jobs-running')}</span></div>
         <div class="stat"><b><a href={links.queue()}>{n(data.jobs.encode_queue)}</a></b><span>{t('queue.title')}</span></div>
+        <div class="stat"><b><a href={links.queue('subtitles')}>{n(data.jobs.subtitle_queue || 0)}</a></b><span>{t('subsqueue.title')}</span></div>
       </div>
       {#if data.jobs.encoding_now}<p class="small">{t('admin.encoding-now', { id: data.jobs.encoding_now })}</p>{/if}
       {#if data.jobs.error || data.jobs.queue_error}<p class="error small">{data.jobs.error || data.jobs.queue_error}</p>{/if}

@@ -247,7 +247,7 @@ func TestAPIFindMore(t *testing.T) {
 		t.Errorf("unconfigured language: %d", code)
 	}
 
-	// Offline (the provider unreachable): queued for the next ingest run.
+	// Offline (the provider unreachable): queued for subs.sh.
 	s.stop()
 	e.WriteConfig(strings.Replace(e.Config(), e.Subs.URL(), "http://127.0.0.1:9", 1))
 	s = e.serve()

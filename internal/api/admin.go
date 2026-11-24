@@ -72,11 +72,12 @@ type libraryStats struct {
 
 // jobStats counts the ingest jobs.
 type jobStats struct {
-	Waiting     int    `json:"waiting"`      // in work/, for their next step
-	ForYou      int    `json:"for_you"`      // waiting for a person
-	Failed      int    `json:"failed"`       // in failed/
-	Running     int    `json:"running"`      // a process works on them now
-	Queue       int    `json:"encode_queue"` // library videos waiting for their encode
+	Waiting     int    `json:"waiting"`        // in work/, for their next step
+	ForYou      int    `json:"for_you"`        // waiting for a person
+	Failed      int    `json:"failed"`         // in failed/
+	Running     int    `json:"running"`        // a process works on them now
+	Queue       int    `json:"encode_queue"`   // library videos waiting for their encode
+	SubsQueue   int    `json:"subtitle_queue"` // subtitle searches waiting for subs.sh
 	EncodingNow string `json:"encoding_now,omitempty"`
 	JobsErr     string `json:"error,omitempty"`
 	QueueErr    string `json:"queue_error,omitempty"`
@@ -156,6 +157,9 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request) {
 		out.Jobs.QueueErr = err.Error()
 	} else {
 		out.Jobs.Queue = len(q)
+	}
+	if reqs, err := s.Ingest.QueuedRequests(r.Context()); err == nil {
+		out.Jobs.SubsQueue = len(reqs)
 	}
 	if p, ok := s.Ingest.EncodeRunning(); ok {
 		out.Jobs.EncodingNow = p.Item

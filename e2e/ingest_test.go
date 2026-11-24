@@ -459,9 +459,11 @@ func TestDuplicate(t *testing.T) {
 	}
 }
 
-func TestSubtitleQuotaQueuesRequests(t *testing.T) {
+// quotaEnv has Heat in the library with its two subtitle languages
+// queued: the day's only download was used before it came.
+func quotaEnv(t *testing.T) *env {
+	t.Helper()
 	e := newEnv(t)
-	// No daily downloads left: the job still goes in, subtitles pending.
 	e.WriteConfig(strings.Replace(e.Config(), "daily_limit: 20", "daily_limit: 1", 1))
 	ctx := context.Background()
 	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
@@ -472,11 +474,17 @@ func TestSubtitleQuotaQueuesRequests(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	st.Close()
-
 	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat (1995)/"+heatRelease+".mkv")
 	e.step(0, "scan")
 	e.runSteps("place")
-	st, err = statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	return e
+}
+
+func TestSubtitleQuotaQueuesRequests(t *testing.T) {
+	// No daily downloads left: the job still goes in, subtitles pending.
+	e := quotaEnv(t)
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
