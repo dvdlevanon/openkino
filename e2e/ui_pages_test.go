@@ -51,6 +51,16 @@ func TestUIHome(t *testing.T) {
 	b.wait(`!!document.querySelector('a[href="/browse?genre=crime"]')`)
 	b.wait(`[...document.querySelectorAll('img')].some(i => i.complete && i.naturalWidth > 0)`) // posters load
 
+	// Rows scroll sideways with arrows, not a scrollbar: squeezed until it
+	// overflows, the first row offers "on", then "back" once scrolled.
+	b.eval(`(() => { const tr = document.querySelector(".scroller .track"); return tr.offsetHeight === tr.clientHeight })()`)
+	b.eval(`(() => { const sc = [...document.querySelectorAll(".scroller")].find(s => s.querySelector(".track").children.length > 1); sc.id = "wide"; sc.style.width = "200px"; return true })()`)
+	b.wait(`!!document.querySelector('#wide .arrow.next') && !document.querySelector('#wide .arrow.prev')`)
+	b.eval(`(document.querySelector("#wide .arrow.next").click(), true)`)
+	b.wait(`document.querySelector("#wide .track").scrollLeft > 0 && !!document.querySelector('#wide .arrow.prev')`)
+	b.open("/")
+	b.see("Recently added")
+
 	// A card opens the title, without reloading the app.
 	b.eval(`(window.__marker = 1) === 1`)
 	b.click(`a[href="/title/tt0903747"]`)

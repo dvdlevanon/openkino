@@ -240,6 +240,8 @@ export default {
   "series.more-like-this": 'More like this',
 
   "credits.cast": 'Cast',
+  "scroller.prev": 'Scroll back',
+  "scroller.next": 'Scroll on',
   "credits.creators": 'Creators & producers',
   "credits.directors": 'Director & producers',
 

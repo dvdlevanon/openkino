@@ -98,6 +98,13 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: rows scroll with arrows (2026-11-24)
+
+- Sideways strips (home rows, a title's cast) hide the scrollbar: `components/Scroller.svelte`
+  shows arrows at the edges on hover, only where there is more, paging by most of a width;
+  right to left in Hebrew. Touch screens swipe (no arrows); trackpads and Shift+wheel still work.
+- e2e `TestUIHome` squeezes a row and pages it.
+
 ### After phase 10: encode.sh beside ingest.sh (2026-11-24)
 
 - `encode.sh` failed every title ("another encode is running") while `ingest.sh` made an audio

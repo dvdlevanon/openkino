@@ -238,6 +238,8 @@ export default {
   "series.more-like-this": 'עוד בסגנון',
 
   "credits.cast": 'שחקנים',
+  "scroller.prev": 'גלילה אחורה',
+  "scroller.next": 'גלילה קדימה',
   "credits.creators": 'יוצרים ומפיקים',
   "credits.directors": 'בימוי והפקה',
 

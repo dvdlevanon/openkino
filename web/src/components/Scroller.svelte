@@ -1,0 +1,87 @@
+<script>
+  // A strip of cards that scrolls sideways without a scrollbar: arrows at
+  // its edges page through it (shown on hover, only where there is more),
+  // and touch, trackpads and Shift+wheel scroll it as before. In a right to
+  // left interface "next" is on the left.
+  import { onMount } from 'svelte';
+  import { t } from '../lib/i18n.js';
+
+  // col and gap are the card width and spacing; colSmall and gapSmall the
+  // same on a phone.
+  let { children, col = 176, gap = 20, colSmall = 120, gapSmall = 12 } = $props();
+
+  let track;
+  let atStart = $state(true);
+  let atEnd = $state(true);
+
+  // RTL scrolls to negative scrollLeft; the distance from the start is the
+  // same either way.
+  function update() {
+    if (!track) return;
+    const from = Math.abs(track.scrollLeft);
+    atStart = from < 8;
+    atEnd = from + track.clientWidth >= track.scrollWidth - 8;
+  }
+
+  function page(dir) {
+    const rtl = getComputedStyle(track).direction === 'rtl';
+    track.scrollBy({ left: dir * (rtl ? -1 : 1) * track.clientWidth * 0.85, behavior: 'smooth' });
+  }
+
+  onMount(() => {
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(track);
+    for (const c of track.children) ro.observe(c);
+    return () => ro.disconnect();
+  });
+</script>
+
+<div class="scroller" style="--col: {col}px; --gap: {gap}px; --col-sm: {colSmall}px; --gap-sm: {gapSmall}px">
+  <div class="track" bind:this={track} onscroll={update}>
+    {@render children()}
+  </div>
+  {#if !atStart}
+    <button class="arrow prev" aria-label={t('scroller.prev')} onclick={() => page(-1)} tabindex="-1">
+      <svg class="flip-rtl" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  {/if}
+  {#if !atEnd}
+    <button class="arrow next" aria-label={t('scroller.next')} onclick={() => page(1)} tabindex="-1">
+      <svg class="flip-rtl" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  {/if}
+</div>
+
+<style>
+  .scroller { position: relative; }
+  .track {
+    display: grid; grid-auto-flow: column; grid-auto-columns: var(--col); gap: var(--gap);
+    overflow-x: auto; padding: 6px 4px 12px; margin: 0 -4px;
+    scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: none;
+  }
+  .track::-webkit-scrollbar { display: none; }
+  .track > :global(*) { scroll-snap-align: start; }
+  .arrow {
+    position: absolute; top: 6px; bottom: 12px; width: 56px; z-index: 2;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; padding: 0; color: var(--text); opacity: 0; transition: opacity .15s;
+  }
+  .prev { inset-inline-start: -4px; background: linear-gradient(to right, var(--bg) 20%, transparent); }
+  .next { inset-inline-end: -4px; background: linear-gradient(to left, var(--bg) 20%, transparent); }
+  :global([dir='rtl']) .prev { background: linear-gradient(to left, var(--bg) 20%, transparent); }
+  :global([dir='rtl']) .next { background: linear-gradient(to right, var(--bg) 20%, transparent); }
+  .arrow svg {
+    border-radius: 50%; background: rgba(14, 15, 18, .75); border: 1px solid var(--border);
+    padding: 8px; width: 44px; height: 44px; box-sizing: border-box;
+  }
+  .scroller:hover .arrow, .arrow:focus-visible { opacity: 1; }
+  .arrow:hover svg { background: var(--surface-2); color: var(--accent); }
+  /* Touch screens swipe; arrows only get in the way there. */
+  @media (hover: none) {
+    .arrow { display: none; }
+  }
+  @media (max-width: 720px) {
+    .track { grid-auto-columns: var(--col-sm); gap: var(--gap-sm); }
+  }
+</style>
