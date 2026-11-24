@@ -3,6 +3,8 @@
 # at a time, in the order of the encode queue (people order it in the UI;
 # "./openkino queue" shows it). ingest.sh puts titles in the library with
 # their source as it came, so they are there at once; this is the slow part.
+# First it gives each waiting video whose audio browsers cannot play an
+# audio stopgap (video copied, AAC, original language first): minutes each.
 #
 # Run it by hand when nobody is watching: each video is replaced in place.
 # Each encode is verified before the source is deleted (one copy at all
@@ -34,10 +36,17 @@ done
 say() { printf '\n== %s\n' "$*"; }
 
 trap 'echo; echo "stopped: the video being encoded keeps its source"; exit 130' INT
+
+# Minutes per video, not hours: every waiting video plays with sound first.
+say "audio the browser cannot play: a stopgap until the encode"
+"$ok" audio
+"$ok" build >/dev/null || exit 1
+
+say "videos waiting for their encode"
 "$ok" queue
 done=0
 failed=" " # videos that failed this run: not tried again until the next run
-busy=" "   # videos the audio stopgap (ingest.sh, refresh.sh) is changing now: tried again later
+busy=" "   # videos an audio stopgap (openkino audio, run by hand) is changing now: tried again later
 while :; do
 	if [ "$limit" -gt 0 ] && [ "$done" -ge "$limit" ]; then
 		say "done: $done encoded (--limit $limit)"

@@ -7,7 +7,9 @@
 #               duplicates are asked right away, one after another.
 #   2. process: per job, probe, encode, metadata, people, pictures,
 #               subtitles, place.
-# Then the queued subtitle searches, the catalog, and a summary.
+# Then the catalog and a summary. The slow work is left to other scripts:
+# encode.sh (video encodes, and before them the audio stopgaps) and
+# subs.sh (subtitle searches a quota or an outage left queued).
 #
 # Every step is an openkino subcommand that can also be run alone, and
 # running this again only does what is left.
@@ -43,12 +45,6 @@ for job in $ready; do
 		"$ok" $step "$job" || break # a failed step stops this job, not the run
 	done
 done
-
-say "subtitle searches queued earlier (quota, find more)"
-"$ok" subs requests
-
-say "audio the browser cannot play: a stopgap until the encode"
-"$ok" audio
 
 say "catalog"
 "$ok" build || exit 1

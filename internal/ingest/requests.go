@@ -234,6 +234,16 @@ func (e *Env) rerank(dir string, v *meta.Video, release, language string) (strin
 	return ranked[0].File, nil
 }
 
+// QueuedRequests are the subtitle searches waiting to run (subs.sh runs
+// them), oldest first.
+func (e *Env) QueuedRequests(ctx context.Context) ([]state.SubtitleRequest, error) {
+	st, err := e.State(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return st.SubtitleRequests(ctx, state.RequestQueued)
+}
+
 // ProcessRequests runs the queued subtitle requests ("find more" from the
 // UI, and languages a quota left pending). One that cannot run now (quota,
 // no internet) stays queued for the next time.

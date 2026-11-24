@@ -489,6 +489,23 @@ func TestSubtitleQuotaQueuesRequests(t *testing.T) {
 	if !strings.Contains(c.Stdout, "no he subtitles yet (a search is queued)") {
 		t.Errorf("check: %s", c.Stdout)
 	}
+
+	// The queue is listed, jobs points at subs.sh, and subs.sh runs it once
+	// the quota is back.
+	if r := e.Run("subs", "requests", "--list"); !strings.Contains(r.Stdout, "tt0113277") || !strings.Contains(r.Stdout, "2 subtitle search(es) queued") {
+		t.Errorf("subs requests --list:\n%s%s", r.Stdout, r.Stderr)
+	}
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "2 subtitle search(es) wait for the quota: ./subs.sh --list, ./subs.sh") {
+		t.Errorf("jobs:\n%s", r.Stdout)
+	}
+	e.installBinary()
+	e.WriteConfig(strings.Replace(e.Config(), "daily_limit: 1", "daily_limit: 20", 1))
+	if r := runScript(t, e.Root, "subs.sh", ""); r.Code != 0 || !strings.Contains(r.Stdout, "done        tt0113277 he") {
+		t.Fatalf("subs.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if r := runScript(t, e.Root, "subs.sh", "", "--list"); !strings.Contains(r.Stdout, "no subtitle searches queued") {
+		t.Errorf("subs.sh --list after:\n%s%s", r.Stdout, r.Stderr)
+	}
 }
 
 func TestSubsExport(t *testing.T) {

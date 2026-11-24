@@ -98,6 +98,22 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: ingest.sh runs nothing slow; subs.sh (2026-11-24)
+
+- The audio stopgaps held up bulk ingests: `ingest.sh` no longer runs `audio` or `subs requests`,
+  nor does `refresh.sh` run `audio`. `encode.sh` runs `audio` (then `build`) before its encodes.
+- New managed `subs.sh`: runs the queued subtitle searches (quota, outage, offline "find more"),
+  then `build`; `--list` shows the queue (`subs requests --list`). `jobs` and the ingest summary
+  say how many encodes and searches wait, and which script runs them.
+- e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
+  `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
+
+### After phase 10: titles that start with a number (2026-11-24)
+
+- "28 Weeks Later 2007 1080p … BONE.mkv" beside another file was read as episode 28 of a series
+  named after its folder, and matched to an unrelated show. A bare leading number followed by a
+  year is now a movie's title. Unit test in `nameparse`.
+
 ### After phase 10: rows scroll with arrows (2026-11-24)
 
 - Sideways strips (home rows, a title's cast) hide the scrollbar: `components/Scroller.svelte`

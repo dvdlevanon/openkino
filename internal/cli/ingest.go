@@ -303,6 +303,7 @@ func runSubsExport(ctx context.Context, stdio *IO, args []string) error {
 
 func runSubsRequests(ctx context.Context, stdio *IO, args []string) error {
 	f := newStepFlags(stdio, "subs requests", "subs requests [flags]")
+	list := f.fs.Bool("list", false, "only list the queued searches")
 	pos, err := parse(f.fs, args)
 	if err != nil {
 		return err
@@ -315,6 +316,28 @@ func runSubsRequests(ctx context.Context, stdio *IO, args []string) error {
 		return err
 	}
 	defer env.Close()
+	if *list {
+		reqs, err := env.QueuedRequests(ctx)
+		if err != nil {
+			return err
+		}
+		if *f.asJSON {
+			return writeJSON(stdio.Stdout, reqs)
+		}
+		if len(reqs) == 0 {
+			fmt.Fprintln(stdio.Stdout, "no subtitle searches queued")
+			return nil
+		}
+		for _, r := range reqs {
+			line := fmt.Sprintf("%-22s %-4s queued %s", r.VideoID, r.Language, r.RequestedAt.Local().Format("2006-01-02 15:04"))
+			if r.Message != "" {
+				line += ": " + r.Message
+			}
+			fmt.Fprintln(stdio.Stdout, line)
+		}
+		fmt.Fprintf(stdio.Stdout, "\n%d subtitle search(es) queued: ./subs.sh runs them\n", len(reqs))
+		return nil
+	}
 	return report(stdio, *f.asJSON, "subs requests", env.ProcessRequests(ctx))
 }
 

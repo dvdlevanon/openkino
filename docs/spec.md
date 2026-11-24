@@ -62,6 +62,8 @@ One fixed layout under the drive root; every tool finds everything by convention
   openkino.yaml                  # config: providers, API keys, languages, port
   ingest.sh                      # the aggregator: raw/ -> library/
   refresh.sh                     # brings library titles up to date with the config
+  encode.sh                      # audio stopgaps, then video encodes, by hand
+  subs.sh                        # runs the queued subtitle searches (quota, find more)
   raw/                           # drop zone, any mess goes here
   work/<job-id>/                 # in-progress items, resumable
     job.json                     # match, steps done, errors
@@ -162,13 +164,15 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 
 1. **Plan:** `scan`, then `identify` for every job; ambiguous matches and duplicates are asked right away, one after another.
 2. **Process**, per job: `probe` → `encode` (subtitle extraction, and a remux only when the video is already AV1) → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`. Video encodes are left for `encode.sh`.
-3. `subs requests`, then `audio` (stopgaps for what was just placed), then `build` once at the end, then a summary: added, failed, why.
+3. `build` once at the end, then a summary: added, failed, why, and what `encode.sh` and `subs.sh` have left. Nothing slow runs here: audio stopgaps and encodes belong to `encode.sh`, queued subtitle searches to `subs.sh`, so a bulk ingest is not held up.
 
-**`encode.sh`** (bash) runs `encode` on the first video of `queue --ids` (read again before each, so a new order counts), then `build` after each title so the UI shows it encoded. It runs until the queue is empty, or for `--limit N` titles or `--hours H` (it finishes the title it is on); arguments are passed on. Ctrl-C drops the half-written file and keeps the source; the next run starts that title over. Run from a terminal (often on another machine, with the drive mounted); only one runs at a time: a second stops at once (`encode` exits 3). It runs beside `ingest.sh` and `refresh.sh`: a video their audio stopgap is changing is skipped (`encode` exits 4) and tried again once the rest are done, after a minute's wait.
+**`encode.sh`** (bash) first runs `audio` (the stopgaps, minutes each, so every waiting video plays with sound) and `build`, then runs `encode` on the first video of `queue --ids` (read again before each, so a new order counts), then `build` after each title so the UI shows it encoded. It runs until the queue is empty, or for `--limit N` titles or `--hours H` (it finishes the title it is on); arguments are passed on. Ctrl-C drops the half-written file and keeps the source; the next run starts that title over. Run from a terminal (often on another machine, with the drive mounted); only one runs at a time: a second stops at once (`encode` exits 3). It runs beside `ingest.sh` and `refresh.sh`. A video that an `audio` run by hand is changing is skipped (`encode` exits 4) and tried again once the rest are done, after a minute's wait.
 
 **Audio stopgap.** Browsers play only the first audio track, and not AC-3, E-AC-3, DTS or TrueHD, so a video waiting for its encode can play silent or in the wrong language. `audio` rewrites such a video as `video.mp4` (MP4 with `+faststart`): the video stream copied, every audio track AAC with its channels kept, the title's original-language track first and marked default. Minutes, not hours; no internet. It runs beside `encode.sh`: each process locks the video it changes (`work/.locks/<video id>`), so a video being encoded is skipped and the encode fixes its audio; one stopgap process at a time (`work/.audio`). Like an encode it is verified (as long as the source, every track AAC) before it replaces the source, which is then deleted, and a swap cut short is finished on the next run. The video stays in the encode queue; its encode later copies this audio.
 
-**`refresh.sh`** (bash) runs `refresh`, then `audio`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
+**`refresh.sh`** (bash) runs `refresh`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
+
+**`subs.sh`** (bash) runs `subs requests` (the queued subtitle searches: languages a quota or an outage left pending in `ingest.sh` or `refresh.sh`, and "find more" from the UI without internet), then `build`. A search that still cannot run stays queued. `./subs.sh --list` (`subs requests --list`) only shows the queue; `jobs` and the ingest summary say how many wait.
 
 **`refresh`** fills in, for every library title (or the titles named), what the config now asks for and the title lacks:
 
@@ -219,7 +223,7 @@ Subtitles are part of every title, not an add-on. For each language in the confi
 - **Sync while watching:** a sync map of anchors, each a time and an offset, e.g. `00:00 → +1s`, `20:23 → +2s`. Between anchors the offset either holds (a jump, for a different cut) or slides to the next anchor (fixes drift). Pause where it's off, nudge ±0.1s or ±1s, and an anchor is added there. Shared by all profiles.
 - **Export:** bakes the sync map into the `.vtt` file and clears the map.
 - **Style, per profile:** size, colour, outline and font. openkino draws subtitles itself over the video rather than using the browser's built-in renderer, for full control and correct right-to-left text.
-- **Find more:** searches OpenSubtitles live when the server has internet; without it, the request is queued for the next `ingest.sh` run. Internet helps but is never required.
+- **Find more:** searches OpenSubtitles live when the server has internet; without it, the request is queued for `subs.sh`. Internet helps but is never required.
 - The chosen file and its sync map are what `gc` keeps; unchosen candidates are removed after 30 days.
 
 ## Data model
@@ -445,6 +449,7 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
+| 2026-11-24 | After phase 10: `ingest.sh` runs nothing slow: the audio stopgaps move to `encode.sh` (before its encodes; also out of `refresh.sh`), queued subtitle searches to a new `subs.sh` |
 | 2026-11-24 | Phase 10, admin: a read-only admin page for storage, the library in numbers, jobs and setup, with no access control (like everything on the family LAN); a language menu in the top bar replaces the one-click switch |
 | 2026-11-24 | Phase 9, interface languages: English and Hebrew, per profile (`languages.ui`, `default_ui`); right to left for Hebrew except the player's controls; one header switch for titles and interface; the server words nothing for the screens it can avoid (rows and reasons carry kind and arguments) |
 | 2026-11-24 | Phase 8, playback details: a waiting video whose audio browsers cannot play gets an audio stopgap (video copied, AAC, original language first) from `ingest.sh` and `refresh.sh`; technical details with plain explanations on the title page and in the player's info drawer |

@@ -29,16 +29,25 @@ func (e *env) heatAudio() (string, string, []string) {
 }
 
 // TestAudioStopgap: a source whose AC-3 audio browsers cannot play, with
-// the original language second, gets a stopgap from ingest.sh: the video
-// copied, the audio AAC with English first, one copy. It still waits for
-// its encode, which keeps that audio.
+// the original language second, is placed as it is by ingest.sh (which
+// leaves the slow work to encode.sh); encode.sh first gives it a stopgap:
+// the video copied, the audio AAC with English first, one copy. Its encode
+// then keeps that audio.
 func TestAudioStopgap(t *testing.T) {
 	e := newEnv(t)
 	e.installBinary()
 	e.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
-	r := e.script("")
-	if r.Code != 0 || !strings.Contains(r.Stdout, "stopgap until the encode: audio the browser does not play (ac3); the English track first") {
+	if r := e.script(""); r.Code != 0 || strings.Contains(r.Stdout, "stopgap") {
 		t.Fatalf("ingest.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if file, _, _ := e.heatAudio(); file != "video.mkv" {
+		t.Fatalf("ingest.sh changed the audio: %s", file)
+	}
+	if r := e.Run("audio", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, "tt0113277: would make a stopgap") {
+		t.Fatalf("audio --dry-run: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if r := e.Run("audio"); r.Code != 0 || !strings.Contains(r.Stdout, "stopgap until the encode: audio the browser does not play (ac3); the English track first") {
+		t.Fatalf("audio: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
 	}
 	file, codec, audio := e.heatAudio()
 	if file != "video.mp4" || codec != "h264" || strings.Join(audio, ", ") != "en aac 6, hi aac 2" {
@@ -54,37 +63,24 @@ func TestAudioStopgap(t *testing.T) {
 	if r := e.Run("audio"); r.Code != 0 || strings.Contains(r.Stdout, "done") {
 		t.Errorf("audio again: exit %d\n%s", r.Code, r.Stdout)
 	}
-
-	// The encode replaces it in place and keeps its audio.
-	if r := runScript(t, e.Root, "encode.sh", ""); r.Code != 0 {
-		t.Fatalf("encode.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
-	}
-	file, codec, audio = e.heatAudio()
-	if file != "video.mp4" || codec != "av1" || strings.Join(audio, ", ") != "en aac 6, hi aac 2" {
-		t.Errorf("after the encode: %s %s %v", file, codec, audio)
-	}
 }
 
-// TestAudioStopgapRefresh: a title already in the library gets its
-// stopgap from refresh.sh; --dry-run only says so.
-func TestAudioStopgapRefresh(t *testing.T) {
+// TestAudioStopgapEncodeSh: encode.sh makes the stopgaps first, for every
+// waiting video, then encodes; the encode keeps the stopgap's audio.
+func TestAudioStopgapEncodeSh(t *testing.T) {
 	e := newEnv(t)
 	e.installBinary()
 	e.AddRaw(testkit.Media(t, testkit.H264AC3), "Heat (1995)/"+heatRelease+".mkv")
 	e.step(0, "scan")
 	e.runSteps("place")
-	if r := e.Run("audio", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, "tt0113277: would make a stopgap") {
-		t.Fatalf("audio --dry-run: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	r := runScript(t, e.Root, "encode.sh", "")
+	stopgap := strings.Index(r.Stdout, "done        tt0113277: stopgap until the encode")
+	if r.Code != 0 || stopgap < 0 || stopgap > strings.Index(r.Stdout, "== encode tt0113277") {
+		t.Fatalf("encode.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
 	}
-	if file, _, _ := e.heatAudio(); file != "video.mkv" {
-		t.Fatalf("--dry-run changed Heat: %s", file)
-	}
-	r := runScript(t, e.Root, "refresh.sh", "")
-	if r.Code != 0 || !strings.Contains(r.Stdout, "done        tt0113277: stopgap until the encode") {
-		t.Fatalf("refresh.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
-	}
-	if file, codec, audio := e.heatAudio(); file != "video.mp4" || codec != "h264" || audio[0] != "en aac 6" {
-		t.Errorf("after refresh.sh: %s %s %v", file, codec, audio)
+	file, codec, audio := e.heatAudio()
+	if file != "video.mp4" || codec != "av1" || strings.Join(audio, ", ") != "en aac 6, hi aac 2" {
+		t.Errorf("after encode.sh: %s %s %v", file, codec, audio)
 	}
 	if e.Exists("library", "movies", "heat-1995-tt0113277", "video.mkv") {
 		t.Error("the source is still in Heat's folder")

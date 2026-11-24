@@ -22,13 +22,15 @@ var (
 	refreshScript []byte
 	//go:embed encode.sh
 	encodeScript []byte
+	//go:embed subs.sh
+	subsScript []byte
 )
 
 // scripts are the root's scripts by file name.
 var scripts = []struct {
 	name string
 	data []byte
-}{{"ingest.sh", ingestScript}, {"encode.sh", encodeScript}, {"refresh.sh", refreshScript}}
+}{{"ingest.sh", ingestScript}, {"encode.sh", encodeScript}, {"refresh.sh", refreshScript}, {"subs.sh", subsScript}}
 
 // managedMarker is the line that lets init keep the scripts up to date.
 const managedMarker = "# managed by openkino init"
@@ -177,8 +179,11 @@ func runJobs(ctx context.Context, stdio *IO, args []string) error {
 		if *asJSON {
 			return writeJSON(stdio.Stdout, s)
 		}
-		_, err = fmt.Fprint(stdio.Stdout, s)
-		return err
+		if _, err = fmt.Fprint(stdio.Stdout, s); err != nil {
+			return err
+		}
+		printLeft(ctx, stdio, env)
+		return nil
 	}
 	jobs, err := env.ListJobs()
 	if err != nil {
@@ -198,10 +203,18 @@ func runJobs(ctx context.Context, stdio *IO, args []string) error {
 		return errors.New("--width: at least 40")
 	}
 	printJobs(stdio.Stdout, jobs, env.Now(), w)
+	printLeft(ctx, stdio, env)
+	return nil
+}
+
+// printLeft says what the other scripts have left to do.
+func printLeft(ctx context.Context, stdio *IO, env *ingest.Env) {
 	if q, err := env.EncodeQueue(ctx); err == nil && len(q) > 0 {
 		fmt.Fprintf(stdio.Stdout, "\n%d video(s) in the library wait for their encode: ./openkino queue, ./encode.sh\n", len(q))
 	}
-	return nil
+	if r, err := env.QueuedRequests(ctx); err == nil && len(r) > 0 {
+		fmt.Fprintf(stdio.Stdout, "%d subtitle search(es) wait for the quota: ./subs.sh --list, ./subs.sh\n", len(r))
+	}
 }
 
 func runGC(ctx context.Context, stdio *IO, args []string) error {
