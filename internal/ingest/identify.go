@@ -229,6 +229,7 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 	lines = append(lines,
 		"  tt…) an IMDb id, or its IMDb link",
 		"  n) it is not on IMDb: keep it under its own id ("+hasher.OKID(j.Source.OSHash)+")",
+		"  f) put it aside in failed/ to look into later (it stays in raw/)",
 		"  s) skip it for now")
 	for range 5 {
 		ans, err := e.Ask.Ask(ctx, lines, "choice: ")
@@ -242,6 +243,8 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 		switch {
 		case ans == "" || ans == "s":
 			return nil, fmt.Errorf("skipped: %s: %w", d.Reason, ErrNeedsHuman)
+		case ans == "f":
+			return nil, fmt.Errorf("put aside to look into later: %s; to bring it back: openkino resolve %s <imdb id | none>: %w", d.Reason, j.ID, ErrFatal)
 		case ans == "n":
 			if p.Title == "" {
 				lines[0] = "That needs a title from the name; choose another answer."

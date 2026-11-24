@@ -108,6 +108,17 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: "put it aside" at the identify question (2026-11-24)
+
+- Answer `f` moves the job to `failed/<job>/` (ErrFatal) with the question's reason and how to
+  bring it back (`openkino resolve <job> <imdb id | none>`) in `reason.txt`; the video stays in
+  `raw/` and scan skips it. For "37 Days to war": the whole 3-part miniseries "37 Days"
+  (tt3101352) in one 171-minute file, which the library cannot hold as one title yet.
+- Checked against live TMDB in a scratch root with the NAS config (deleted after): 28 Days Later,
+  28 Weeks Later, 48 Hrs. and 84 Charing Cross Road match on their own; 37 Days asks, and `f`
+  puts it aside.
+- e2e `TestPutAside`.
+
 ### After phase 10: genre rows, one Browse, People (2026-11-24)
 
 - Home: `genre_rows` in `GET /api/home` (genres by size, up to 24 newest titles each); a `Row` per

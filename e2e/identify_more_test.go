@@ -138,3 +138,29 @@ func TestMediaServerNFO(t *testing.T) {
 		t.Errorf("identify: %+v", r)
 	}
 }
+
+// TestPutAside: "f" at the question puts the job in failed/ with its
+// reason; the video stays in raw/, a new scan leaves it alone, and resolve
+// brings it back.
+func TestPutAside(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv") // two films called Heat: a question
+	r := only(t, e.step(0, "scan"), "done")
+	a := e.Answer("f\n", "identify", "--json")
+	if !strings.Contains(a.Stderr, "f) put it aside in failed/") {
+		t.Fatalf("identify: exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+	reason, err := os.ReadFile(e.Path("failed", r.Item, "reason.txt"))
+	if err != nil || !strings.Contains(string(reason), "put aside to look into later") || !strings.Contains(string(reason), "openkino resolve "+r.Item) {
+		t.Fatalf("failed/%s/reason.txt: %q %v", r.Item, reason, err)
+	}
+	if !e.Exists("raw", "Heat.mkv") {
+		t.Error("the video left raw/")
+	}
+	if s := only(t, e.step(0, "scan"), "skipped"); !strings.Contains(s.Message, "failed earlier") {
+		t.Errorf("scan again: %+v", s)
+	}
+	if res := e.Run("resolve", r.Item, "tt0113277"); res.Code != 0 || !e.Exists("work", r.Item, "job.json") {
+		t.Errorf("resolve: exit %d\n%s%s", res.Code, res.Stdout, res.Stderr)
+	}
+}
