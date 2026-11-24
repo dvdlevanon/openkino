@@ -104,3 +104,20 @@ func TestCtrlCAtAQuestion(t *testing.T) {
 		t.Errorf("Ctrl-C was recorded against the job:\n%s", r.Stdout)
 	}
 }
+
+// TestLooseSearch: a name that finds nothing as it is ("37 Days to War",
+// a BBC miniseries called "37 Days") is searched more loosely, as either
+// kind and with words dropped, so the person gets candidates; choosing the
+// series asks which episode the file is.
+func TestLooseSearch(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "37 Days to War (BBC) (2014) (someone upl) (2014)/37 Days to War (BBC) (2014) (someone upl).mp4")
+	only(t, e.step(0, "scan"), "done")
+	e.TMDB.AllowUnmatched() // the chosen series' details are not recorded: asking is what this tests
+	a := e.Answer("1\nnope\n2\n", "identify", "--json")
+	if !strings.Contains(a.Stderr, "1) 37 Days (2014), series") ||
+		!strings.Contains(a.Stderr, "37 Days is a series. Which episode is this file?") ||
+		!strings.Contains(a.Stderr, `"nope" is not an episode`) {
+		t.Fatalf("identify: exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+}

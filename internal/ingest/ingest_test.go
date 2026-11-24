@@ -108,3 +108,17 @@ func TestResultsWorst(t *testing.T) {
 		t.Error("empty summary")
 	}
 }
+
+func TestEpisodeAnswer(t *testing.T) {
+	for in, want := range map[string][2]int{"4": {1, 4}, "s01e04": {1, 4}, "S2E10": {2, 10}, "1x04": {1, 4}, " s01 e04 ": {1, 4}} {
+		s, e, ok := episodeAnswer(in)
+		if !ok || s != want[0] || e != want[1] {
+			t.Errorf("%q: %d %d %v", in, s, e, ok)
+		}
+	}
+	for _, in := range []string{"", "nope", "0", "s01", "e04x"} {
+		if _, _, ok := episodeAnswer(in); ok {
+			t.Errorf("%q read as an episode", in)
+		}
+	}
+}

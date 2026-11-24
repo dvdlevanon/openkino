@@ -108,6 +108,18 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: identify finds more before asking (2026-11-24)
+
+- "37 Days to War (BBC) (2014) …" asked with no candidates: TMDB knows it as the miniseries
+  "37 Days", and identify only searched movies for the whole name. `search` now goes on, until
+  something comes: without the year, either kind (when "movie" only meant no episode marker), then
+  the title with words dropped from the end, down to two. The matcher still judges.
+- An IMDb id typed at the question, or in the name, is looked up as either kind.
+- Choosing a series for a file with no episode number asked nothing and failed the job; it now asks
+  which episode (4, s01e04, 1x04).
+- e2e `TestLooseSearch` (fixtures `search-{movie,tv}-37-days*`, `search-tv-nothing`), unit
+  `TestEpisodeAnswer`.
+
 ### After phase 10: review of redo, encode.sh, subtitle queue, drag (2026-11-24)
 
 - `redo` takes one argument and erases every trace: library folder and jobs deleted (not trashed),

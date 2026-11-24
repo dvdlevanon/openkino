@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-24): the loose search for a title the name gives too long",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/tv",
+    "query": {
+      "query": "37 Days"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 1,
+      "results": [
+        {
+          "id": 61151,
+          "name": "37 Days",
+          "original_name": "37 Days",
+          "first_air_date": "2014-03-06",
+          "overview": "The weeks before the First World War, seen from London and Berlin.",
+          "popularity": 4.2
+        }
+      ]
+    }
+  }
+}

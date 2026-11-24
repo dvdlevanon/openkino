@@ -1,0 +1,18 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-24): the loose search for a title the name gives too long",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/movie",
+    "query": {
+      "query": "37 Days"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 0,
+      "total_results": 0,
+      "results": []
+    }
+  }
+}

@@ -100,8 +100,11 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 	if p.IMDb != "" || p.TMDB != 0 {
 		hint := meta.IDs{IMDb: p.IMDb, TMDB: p.TMDB}
 		kind := p.Kind
-		if p.IMDb == "" && kind == "" {
-			kind = meta.KindMovie
+		switch {
+		case p.IMDb == "" && kind == "":
+			kind = meta.KindMovie // a TMDB id needs a kind
+		case p.IMDb != "" && kind == meta.KindMovie:
+			kind = "" // "movie" only means no episode marker: an IMDb id knows
 		}
 		c, err := md.Lookup(ctx, hint, kind)
 		if err == nil {
@@ -115,17 +118,9 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 
 	var d match.Decision
 	if p.Title != "" {
-		cands, err := md.Search(ctx, provider.Query{Title: p.Title, Year: p.Year, Kind: p.Kind})
-		if err != nil && !errors.Is(err, provider.ErrNotFound) {
+		cands, err := search(ctx, md, p)
+		if err != nil {
 			return nil, err
-		}
-		if len(cands) == 0 && p.Year != 0 {
-			// The year in a name is sometimes wrong (an upload's year):
-			// search by title alone; the matcher still weighs the year.
-			cands, err = md.Search(ctx, provider.Query{Title: p.Title, Kind: p.Kind})
-			if err != nil && !errors.Is(err, provider.ErrNotFound) {
-				return nil, err
-			}
 		}
 		d = match.Rules{}.Match(match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind}, cands)
 		if d.Best != nil && d.Confidence >= match.AutoAccept {
@@ -135,6 +130,43 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 		d.Reason = p.Reason
 	}
 	return e.askMatch(ctx, md, j, p, d)
+}
+
+// search finds candidates for a parsed name, more loosely until some come:
+// the name as parsed; without its year (sometimes an upload's year); as a
+// movie or a series, when the name said movie only because it has no
+// episode marker (a miniseries in one file); then its title with words
+// dropped from the end, down to two ("37 Days to war" finds "37 Days").
+// The matcher still judges what comes, so a loose find is asked about,
+// not taken.
+func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Result) ([]provider.Candidate, error) {
+	var queries []provider.Query
+	add := func(title, kind string) {
+		queries = append(queries, provider.Query{Title: title, Year: p.Year, Kind: kind})
+		if p.Year != 0 {
+			queries = append(queries, provider.Query{Title: title, Kind: kind})
+		}
+	}
+	add(p.Title, p.Kind)
+	loose := p.Kind
+	if p.Kind == meta.KindMovie {
+		loose = ""
+		add(p.Title, loose)
+	}
+	for w := strings.Fields(p.Title); len(w) > 2; {
+		w = w[:len(w)-1]
+		add(strings.Join(w, " "), loose)
+	}
+	for _, q := range queries {
+		cands, err := md.Search(ctx, q)
+		if err != nil && !errors.Is(err, provider.ErrNotFound) {
+			return nil, err
+		}
+		if len(cands) > 0 {
+			return cands, nil
+		}
+	}
+	return nil, nil
 }
 
 func hintText(x meta.IDs) string {
@@ -217,7 +249,7 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 				Confidence: 1, Reason: "not on IMDb, a person said", By: ByHuman}
 			return m, nil
 		case ids.IsIMDbTitle(ans):
-			c, err := md.Lookup(ctx, meta.IDs{IMDb: ans}, p.Kind)
+			c, err := md.Lookup(ctx, meta.IDs{IMDb: ans}, "") // the id says what it is
 			if err != nil {
 				lines[0] = fmt.Sprintf("%s: %v", ans, err)
 				continue
@@ -236,7 +268,48 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 }
 
 func (e *Env) human(ctx context.Context, md provider.MetadataProvider, c provider.Candidate, p nameparse.Result) (*job.Match, error) {
+	if c.Kind == meta.KindSeries && p.Episode < 1 {
+		// A series chosen for a file whose name has no episode number (a
+		// miniseries, say): which episode it is.
+		lines := []string{fmt.Sprintf("%s is a series. Which episode is this file?", c.Title)}
+		for range 5 {
+			ans, err := e.Ask.Ask(ctx, lines, "episode (4, s01e04 or 1x04; empty to skip): ")
+			if err != nil {
+				return nil, err
+			}
+			ans = strings.TrimSpace(ans)
+			if ans == "" {
+				return nil, fmt.Errorf("skipped: %s is a series and no episode was given: %w", c.Title, ErrNeedsHuman)
+			}
+			if season, ep, ok := episodeAnswer(ans); ok {
+				p.Season, p.Episode = season, ep
+				break
+			}
+			lines[0] = fmt.Sprintf("%q is not an episode: a number (4), or s01e04 or 1x04.", ans)
+		}
+		if p.Episode < 1 {
+			return nil, fmt.Errorf("no episode given for %s: %w", c.Title, ErrNeedsHuman)
+		}
+	}
 	return e.accept(ctx, md, c, p, ByHuman, "a person chose it", 1)
+}
+
+var reEpisodeAnswer = regexp.MustCompile(`(?i)^(?:s(\d{1,2})\s*e|(\d{1,2})x)?(\d{1,3})$`)
+
+// episodeAnswer reads "4" (season 1), "s01e04" or "1x04".
+func episodeAnswer(s string) (season, episode int, ok bool) {
+	m := reEpisodeAnswer.FindStringSubmatch(strings.ReplaceAll(s, " ", ""))
+	if m == nil {
+		return 0, 0, false
+	}
+	season = 1
+	if m[1] != "" {
+		season, _ = strconv.Atoi(m[1])
+	} else if m[2] != "" {
+		season, _ = strconv.Atoi(m[2])
+	}
+	episode, _ = strconv.Atoi(m[3])
+	return season, episode, episode > 0
 }
 
 func yearText(y int) string {
