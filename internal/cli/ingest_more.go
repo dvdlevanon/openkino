@@ -61,7 +61,7 @@ func moreCommands() []command {
 		{name: "gc", summary: "clean up into trash/ (--purge deletes old trash; --dry-run)", run: runGC},
 		{name: "queue", summary: "list library videos waiting for their encode (encode.sh encodes them)", run: runQueue},
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
-		{name: "redo", summary: "put a library video back into raw/ for ingest.sh: redo <address | id> [right IMDb id or address] (--dry-run)", run: runRedo},
+		{name: "redo", summary: "put a library video back into raw/ and erase its traces, for ingest.sh: redo <address | id> (--dry-run)", run: runRedo},
 		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}
 }
@@ -139,32 +139,28 @@ func runRedo(ctx context.Context, stdio *IO, args []string) error {
 	fs, asJSON := newFlags(stdio, "redo")
 	dry := fs.Bool("dry-run", false, "say what would move, change nothing")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), `usage: openkino redo [flags] <video or title: id or UI address> [the right IMDb id or address]
+		fmt.Fprintln(fs.Output(), `usage: openkino redo [flags] <video or title: id or UI address>
 
 Puts a library video back into raw/ (a title: all its videos), named after
-the release it came as, and its leftovers into trash/; then run ./ingest.sh.
-With the right IMDb id, the file name carries it, so identify uses it.
-  openkino redo http://kino:7777/watch/tt0756591-s01e28 https://www.imdb.com/title/tt0289043/`)
+the release it came as, and erases every trace of it, as if it had never
+been ingested; then run ./ingest.sh.
+  openkino redo http://kino:7777/watch/tt0756591-s01e28`)
 		fs.PrintDefaults()
 	}
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	if len(pos) < 1 || len(pos) > 2 {
+	if len(pos) != 1 {
 		fs.Usage()
 		return reported{ExitFailed}
-	}
-	imdb := ""
-	if len(pos) == 2 {
-		imdb = pos[1]
 	}
 	env, err := openEnv(stdio, false)
 	if err != nil {
 		return err
 	}
 	defer env.Close()
-	res, err := env.Redo(ctx, pos[0], imdb, *dry)
+	res, err := env.Redo(ctx, pos[0], *dry)
 	if err != nil {
 		return err
 	}

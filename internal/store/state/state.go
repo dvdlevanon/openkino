@@ -185,6 +185,14 @@ type EncodeQueue interface {
 	SetEncodeOrder(ctx context.Context, videoIDs []string) error
 }
 
+// Forgetting drops what state.db keeps about a video that left the
+// library to be ingested again (redo).
+type Forgetting interface {
+	// ForgetVideo deletes the video's progress, choices, sync maps,
+	// subtitle requests, lookups and encode queue place.
+	ForgetVideo(ctx context.Context, videoID string) error
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
@@ -193,5 +201,6 @@ type Store interface {
 	AccountUsage
 	Lookups
 	EncodeQueue
+	Forgetting
 	Close() error
 }

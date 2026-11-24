@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/dvdlevanon/openkino/internal/job"
-	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
 // reTarget finds an id in what a person pastes: a UI address
@@ -28,25 +27,17 @@ func TargetID(s string) (string, bool) {
 }
 
 // Redo puts a library video back into raw/ for ingest.sh to take again
-// from the start: for a wrong match, or to process it again. The video
-// file goes to raw/<release>/<release>.<ext>, named after its source, with
-// "[imdbid-…]" when the right IMDb id is given so identify takes it as a
-// hint. What it leaves behind goes to trash/: its library folder (a series
-// left without episodes too) and its jobs; its queued subtitle searches
-// are dropped. A title id redoes all its videos. Watch history and
-// subtitle choices stay in state.db, keyed by the old id. The catalog is
+// from the start, as if it had never been ingested: for a wrong match, or
+// to process it again. The video file goes to raw/<release>/<release>.<ext>,
+// named after the release it came as; everything else about it is erased:
+// its library folder (and a series left without episodes), its jobs, and
+// what state.db keeps (progress, choices, sync, subtitle searches,
+// lookups, encode order). A title id redoes all its videos. The catalog is
 // not rebuilt here.
-func (e *Env) Redo(ctx context.Context, target, imdb string, dryRun bool) (Results, error) {
+func (e *Env) Redo(ctx context.Context, target string, dryRun bool) (Results, error) {
 	id, ok := TargetID(target)
 	if !ok {
 		return nil, fmt.Errorf("%q: no video or title id in it", target)
-	}
-	if imdb != "" {
-		right, ok := TargetID(imdb)
-		if !ok || !strings.HasPrefix(right, "tt") || strings.Contains(right, "-") {
-			return nil, fmt.Errorf("%q: not an IMDb title id or address", imdb)
-		}
-		imdb = right
 	}
 	all, err := e.libraryVideos()
 	if err != nil {
@@ -64,9 +55,9 @@ func (e *Env) Redo(ctx context.Context, target, imdb string, dryRun bool) (Resul
 	var res Results
 	for _, v := range todo {
 		o := Outcome{Item: v.id, Step: "redo"}
-		dest := e.redoDest(v, imdb)
+		dest := e.redoDest(v)
 		if dryRun {
-			o.Status, o.Message = StatusSkipped, "would move "+e.rel(filepath.Join(v.dir, v.video.File))+" to "+e.rel(dest)
+			o.Status, o.Message = StatusSkipped, "would move "+e.rel(filepath.Join(v.dir, v.video.File))+" to "+e.rel(dest)+" and erase the rest"
 		} else if err := e.redo(ctx, v, dest); err != nil {
 			o.Status, o.Message = StatusFailed, err.Error()
 		} else {
@@ -79,7 +70,7 @@ func (e *Env) Redo(ctx context.Context, target, imdb string, dryRun bool) (Resul
 
 // redoDest is where a video goes in raw/: named after the release it came
 // as, else its id.
-func (e *Env) redoDest(v libVideo, imdb string) string {
+func (e *Env) redoDest(v libVideo) string {
 	name := ""
 	if src := v.video.Source; src != nil {
 		name = src.ReleaseName
@@ -91,11 +82,7 @@ func (e *Env) redoDest(v libVideo, imdb string) string {
 		name = v.id
 	}
 	name = strings.NewReplacer("/", " ", `\`, " ").Replace(name)
-	file := name
-	if imdb != "" {
-		file += " [imdbid-" + imdb + "]"
-	}
-	return filepath.Join(e.L.Raw(), name, file+filepath.Ext(v.video.File))
+	return filepath.Join(e.L.Raw(), name, name+filepath.Ext(v.video.File))
 }
 
 func (e *Env) redo(ctx context.Context, v libVideo, dest string) error {
@@ -118,15 +105,17 @@ func (e *Env) redo(ctx context.Context, v libVideo, dest string) error {
 		return err
 	}
 
-	// The rest goes to trash/: the folder, and a series left empty.
-	trash := v.dir
+	// Erase the rest: the folder, and a series left empty.
+	forget := []string{v.id}
+	gone := v.dir
 	if v.id != v.titleID {
 		series := filepath.Dir(filepath.Dir(v.dir))
 		if !e.otherEpisodes(series, v.dir) {
-			trash = series
+			gone = series
+			forget = append(forget, v.titleID)
 		}
 	}
-	if _, err := e.blob.Trash(e.rel(trash)); err != nil {
+	if err := os.RemoveAll(gone); err != nil {
 		return err
 	}
 	// Its jobs, so scan makes a new one (an unencoded source keeps its
@@ -141,7 +130,7 @@ func (e *Env) redo(ctx context.Context, v libVideo, dest string) error {
 			if err != nil || j.Match == nil || VideoID(j.Match) != v.id {
 				continue
 			}
-			if _, err := e.blob.Trash(e.rel(d)); err != nil {
+			if err := os.RemoveAll(d); err != nil {
 				return err
 			}
 		}
@@ -150,15 +139,9 @@ func (e *Env) redo(ctx context.Context, v libVideo, dest string) error {
 	if err != nil {
 		return err
 	}
-	reqs, err := st.SubtitleRequests(ctx, state.RequestQueued)
-	if err != nil {
-		return err
-	}
-	for _, r := range reqs {
-		if r.VideoID == v.id {
-			if err := st.UpdateSubtitleRequest(ctx, r.ID, state.RequestFailed, "moved back to raw/"); err != nil {
-				return err
-			}
+	for _, id := range forget {
+		if err := st.ForgetVideo(ctx, id); err != nil {
+			return err
 		}
 	}
 	return nil

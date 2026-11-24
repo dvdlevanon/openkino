@@ -521,3 +521,45 @@ func TestUILang(t *testing.T) {
 		t.Errorf("unknown profile: %v", err)
 	}
 }
+
+func TestForgetVideo(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"tt1", "tt2"} {
+		if err := s.SaveProgress(ctx, state.Progress{ProfileID: p.ID, VideoID: id, Position: time.Minute, Duration: time.Hour}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetAudioChoice(ctx, p.ID, id, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddSubtitleRequest(ctx, id, "he"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetEncodeOrder(ctx, []string{"tt2", "tt1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ForgetVideo(ctx, "tt1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Progress(ctx, p.ID, "tt1"); err == nil && got.Position != 0 {
+		t.Errorf("tt1's progress kept: %+v", got)
+	}
+	if got, _ := s.Progress(ctx, p.ID, "tt2"); got.Position != time.Minute {
+		t.Errorf("tt2's progress lost: %+v", got)
+	}
+	if got, _ := s.AudioChoice(ctx, p.ID, "tt1"); got != 0 {
+		t.Errorf("tt1's audio choice kept: %d", got)
+	}
+	reqs, _ := s.SubtitleRequests(ctx, state.RequestQueued)
+	if len(reqs) != 1 || reqs[0].VideoID != "tt2" {
+		t.Errorf("requests: %+v", reqs)
+	}
+	if got, _ := s.EncodeOrder(ctx); !reflect.DeepEqual(got, []string{"tt2"}) {
+		t.Errorf("encode order: %v", got)
+	}
+}

@@ -439,6 +439,25 @@ func (s *Store) SetEncodeOrder(ctx context.Context, videoIDs []string) error {
 	return tx.Commit()
 }
 
+// ForgetVideo implements state.Forgetting, in one transaction.
+func (s *Store) ForgetVideo(ctx context.Context, videoID string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	q := s.q.WithTx(tx)
+	for _, forget := range []func(context.Context, string) error{
+		q.ForgetProgress, q.ForgetSubtitleChoices, q.ForgetSubtitleSync, q.ForgetAudioChoice,
+		q.ForgetSubtitleRequests, q.ForgetLookups, q.ForgetEncodeQueue,
+	} {
+		if err := forget(ctx, videoID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func notFound(err error, format string, args ...any) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf(format+": %w", append(args, state.ErrNotFound)...)
