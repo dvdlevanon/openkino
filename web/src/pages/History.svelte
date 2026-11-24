@@ -26,7 +26,7 @@
     <ol>
       {#each items as h (h.video_id)}
         <li>
-          <a href={h.progress.watched ? links.title(h.title.id) : links.watch(h.video_id)}>
+          <a href={links.page(h.title.id, h.video_id)}>
             <span class="thumb" style:background-color={tint(h.title.id)}
               style:background-image={h.title.backdrop ? `url(${src(h.title.backdrop, 640)})` : undefined}>
               <span class="bar"><span style:width="{percent(h.progress)}%"></span></span>

@@ -67,6 +67,8 @@ func TestUIHome(t *testing.T) {
 	b.see("CONTINUE WATCHING")
 	b.see("Heat")
 	b.wait(`!!document.querySelector('.hero a[href="/watch/tt0113277"]')`)
+	// The Resume button plays; posters only open title pages.
+	b.wait(`document.querySelectorAll('a.card').length > 0 && !document.querySelector('a.card[href^="/watch/"]')`)
 }
 
 func TestUIMovie(t *testing.T) {

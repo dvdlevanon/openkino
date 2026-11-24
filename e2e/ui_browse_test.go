@@ -132,7 +132,10 @@ func TestUIHistory(t *testing.T) {
 	b.wait(`location.pathname === "/history"`)
 	b.see("Breaking Bad")
 	b.see("S1 E4: Cancer Man")
-	b.wait(`!!document.querySelector('a[href="/watch/tt0903747-s01e04"]')`)
+	// A poster opens the title's page (at the episode's season), never the player.
+	b.wait(`!!document.querySelector('main a[href="/title/tt0903747?season=1"]') && !document.querySelector('main a[href^="/watch/"]')`)
+	b.click(`main ol a`)
+	b.wait(`location.pathname === "/title/tt0903747" && location.search === "?season=1"`)
 
 	b.as("Guest")
 	b.open("/history")

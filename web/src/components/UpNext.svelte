@@ -10,7 +10,7 @@
 <aside class="upnext" aria-labelledby="upnext-h">
   <h2 id="upnext-h">{t('upnext.title')}</h2>
   {#each items as it (it.title.id + (it.video_id || ''))}
-    <a class="item" href={it.video_id ? links.watch(it.video_id) : links.title(it.title.id)}>
+    <a class="item" href={links.page(it.title.id, it.video_id)}>
       <div class="thumb"><Poster title={it.title} sizes="72px" /></div>
       <div class="text">
         <span class="t">{it.title.title}</span>

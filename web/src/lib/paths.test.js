@@ -16,6 +16,9 @@ test('query and links', () => {
   assert.equal(query({ a: 1, b: '', c: undefined, d: false, e: 'x y' }), '?a=1&e=x+y');
   assert.equal(query({}), '');
   assert.equal(links.title('ok-1/2'), '/title/ok-1%2F2');
+  assert.equal(links.page('tt0113277', 'tt0113277'), '/title/tt0113277');
+  assert.equal(links.page('tt0903747', 'tt0903747-s02e04'), '/title/tt0903747?season=2');
+  assert.equal(links.page('tt0113277'), '/title/tt0113277');
   assert.equal(links.watch('tt1-s01e04', 65), '/watch/tt1-s01e04?t=65');
   assert.equal(links.watch('tt1'), '/watch/tt1');
   assert.equal(links.browse({ genre: 'crime', decade: 1990 }), '/browse?genre=crime&decade=1990');

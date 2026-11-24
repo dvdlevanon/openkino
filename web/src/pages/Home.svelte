@@ -33,7 +33,7 @@
   const toggle = (cur, v) => (cur === v ? '' : v);
 
   function itemHref(it) {
-    return it.video_id ? links.watch(it.video_id) : links.title(it.title.id);
+    return links.page(it.title.id, it.video_id);
   }
 </script>
 
@@ -89,7 +89,7 @@
     {#if home.continue.length > 1}
       <Row label={t('home.continue')} id="row-continue">
         {#each home.continue as c (c.video_id)}
-          <TitleCard title={c.title} href={links.watch(c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} showProgress />
+          <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} showProgress />
         {/each}
       </Row>
     {/if}

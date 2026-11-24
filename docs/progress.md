@@ -98,6 +98,13 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: posters never play (2026-11-24)
+
+- "Continue watching" and next-episode cards on the home page, and History's entries, went straight
+  to the player. Every poster now opens the title's page (a series at the episode's season,
+  `links.page`), where Resume and Play are; only buttons that say Play or Resume start playing, and
+  a series' episode rows.
+
 ### Tasks 46-47: admin (2026-11-24)
 
 - The one-click "עב/EN" switch became a menu (`LangMenu.svelte`, a globe and the interface's

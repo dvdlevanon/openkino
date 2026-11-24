@@ -38,6 +38,12 @@ export const links = {
   profiles: () => '/profiles',
   title: (id) => '/title/' + seg(id),
   season: (id, n) => '/title/' + seg(id) + '?season=' + n,
+  // page is where a poster leads: the title's page, at the season of an
+  // episode (videoId "tt0903747-s01e04"). Posters never start playing.
+  page: (id, videoId) => {
+    const m = /-s(\d+)e\d+$/.exec(videoId || '');
+    return m ? links.season(id, Number(m[1])) : links.title(id);
+  },
   person: (id) => '/person/' + seg(id),
   company: (id) => '/company/' + seg(id),
   browse: (params = {}) => '/browse' + query(params),
