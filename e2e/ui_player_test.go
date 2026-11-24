@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 // seekTo pauses the player's video and moves it to sec seconds.
@@ -159,4 +161,32 @@ func TestUIPlayer(t *testing.T) {
 	})
 	b.open("/watch/tt0113277")
 	b.wait(`(() => { const v = document.querySelector('video'); return !!v && v.readyState >= 1 && v.currentTime >= 0.9 })()`)
+}
+
+// TestUIPlayerDoubleClick: a click on the picture plays or pauses; a
+// double click goes full screen and back, and leaves playing as it was.
+func TestUIPlayerDoubleClick(t *testing.T) {
+	s := libraryEnv(t).serve()
+	b := s.browser(desktop)
+	b.as("Guest")
+	b.open("/watch/tt0113277")
+	b.wait(`!!document.querySelector("video") && document.querySelector("video").readyState >= 1`)
+	b.eval(`(() => { const v = document.querySelector("video"); v.loop = true; v.pause(); return true })()`)
+	b.wait(`document.querySelector("video").paused`)
+
+	b.click(`video`)
+	b.wait(`!document.querySelector("video").paused`)
+
+	b.run("double click", chromedp.DoubleClick(chromedp.CSS(`video`), chromedp.NodeVisible))
+	b.wait(`document.fullscreenElement !== null`)
+	time.Sleep(400 * time.Millisecond) // longer than a click waits
+	if paused := evalAs[bool](b, `document.querySelector("video").paused`); paused {
+		t.Error("a double click paused the video")
+	}
+	b.run("double click", chromedp.DoubleClick(chromedp.CSS(`video`), chromedp.NodeVisible))
+	b.wait(`document.fullscreenElement === null`)
+	time.Sleep(400 * time.Millisecond)
+	if paused := evalAs[bool](b, `document.querySelector("video").paused`); paused {
+		t.Error("a double click paused the video")
+	}
 }

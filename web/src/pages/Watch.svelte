@@ -195,6 +195,17 @@
     if (document.fullscreenElement) document.exitFullscreen();
     else stage?.requestFullscreen?.().catch(() => {});
   }
+  // A click on the picture plays or pauses; a double click goes full
+  // screen and back instead, so the click waits a moment for a second one.
+  let clickTimer;
+  function clickPicture() {
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(toggle, 250);
+  }
+  function doubleClickPicture() {
+    clearTimeout(clickTimer);
+    fullscreen();
+  }
   let idleTimer;
   function wake() {
     idle = false;
@@ -341,7 +352,7 @@
       <!-- svelte-ignore a11y_media_has_caption: openkino draws its own subtitles -->
       <video bind:this={el} src={video.url} preload="auto" playsinline onloadedmetadata={onMeta} ontimeupdate={onTime}
         onplay={() => { playing = true; ended = false; wake(); }} onpause={() => { playing = false; save(); wake(); }}
-        onended={onEnded} onclick={toggle}></video>
+        onended={onEnded} onclick={clickPicture} ondblclick={doubleClickPicture}></video>
       <SubtitleOverlay cues={showing} {style} rtl={isRTL(language)} lang={language} raised={!idle} />
     {/if}
 
