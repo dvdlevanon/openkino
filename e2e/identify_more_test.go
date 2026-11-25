@@ -182,8 +182,8 @@ func TestJellyfinFolder(t *testing.T) {
 
 // TestScanSweepsLeftovers: a run stopped between placing a title and
 // cleaning its raw/ folder leaves the rest there; the next scan moves a
-// folder with no job and no video to trash/, names a big file that is not
-// a video, and leaves a folder with a job alone.
+// folder with no job and no video to trash/, a big archive and all, and
+// leaves a folder with a job alone.
 func TestScanSweepsLeftovers(t *testing.T) {
 	e := newEnv(t)
 	e.writeRaw("(500) Days of Summer (2009) [imdbid-tt1022603]/500 Days of Summer (2009).log", "an encoder's log")
@@ -208,15 +208,16 @@ func TestScanSweepsLeftovers(t *testing.T) {
 	if r := msgs["raw/(500) Days of Summer (2009) [imdbid-tt1022603]"]; r.Status != "done" || !strings.Contains(r.Message, "moved to trash/") {
 		t.Errorf("leftovers: %+v", out.Results)
 	}
-	if r := msgs["raw/12 Angry Men (1957)"]; r.Status != "skipped" || !strings.Contains(r.Message, "12-angry-men.tar.gz (600 MB)") {
+	if r := msgs["raw/12 Angry Men (1957)"]; r.Status != "done" || !strings.Contains(r.Message, "moved to trash/") {
 		t.Errorf("big archive: %+v", out.Results)
 	}
-	if e.Exists("raw", "(500) Days of Summer (2009) [imdbid-tt1022603]") || !e.Exists("raw", "12 Angry Men (1957)", "12-angry-men.tar.gz") ||
+	if e.Exists("raw", "(500) Days of Summer (2009) [imdbid-tt1022603]") || e.Exists("raw", "12 Angry Men (1957)") ||
 		!e.Exists("raw", "Heat (1995)", heatRelease+".mkv") {
 		t.Error("raw/ after the scan is not as it should be")
 	}
 	days, _ := os.ReadDir(e.Path("trash"))
-	if len(days) != 1 || !e.Exists("trash", days[0].Name(), "raw", "(500) Days of Summer (2009) [imdbid-tt1022603]", "title") {
+	if len(days) != 1 || !e.Exists("trash", days[0].Name(), "raw", "(500) Days of Summer (2009) [imdbid-tt1022603]", "title") ||
+		!e.Exists("trash", days[0].Name(), "raw", "12 Angry Men (1957)", "12-angry-men.tar.gz") {
 		t.Errorf("not in trash/: %v", days)
 	}
 }

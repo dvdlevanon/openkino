@@ -135,7 +135,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 
 | Command | Job |
 | --- | --- |
-| `scan` | Find videos in `raw/`, group each with its loose subs/nfo files, create one `work/<job>` per title or episode, compute the file hash and keep the release name. A scan of all of `raw/` also sweeps it: a folder no job comes from, with no video, nothing downloading and no big file (what a run stopped right after placing a title leaves), goes to `trash/`; one with a big file that is not a video is named and left |
+| `scan` | Find videos in `raw/`, group each with its loose subs/nfo files, create one `work/<job>` per title or episode, compute the file hash and keep the release name. A scan of all of `raw/` also sweeps it: a folder no job comes from, with no video and nothing downloading (what a run stopped right after placing a title leaves), goes to `trash/` whatever else it holds |
 | `identify` | `NameParser` + `Matcher` brains over the metadata providers. Hard hints win (`tt…` id, `{tmdb-…}`, `.nfo`). An `.nfo` title that is the file name (media servers write that) or has brackets is cleaned like a file name. A name that finds nothing is searched more loosely until something comes: without its year, as a movie or a series, with digits and letters apart (`48hrs`), then with words dropped from the end (down to two); the matcher still judges, so a loose find is asked about, not taken. Ambiguous → asks you interactively (exit 2 when not interactive); an IMDb id or link is a valid answer, of either kind; `f` puts the job aside in `failed/` to look into later (the video stays in `raw/`, scan leaves it alone, `resolve` brings it back); and a series chosen for a file without an episode number asks which episode it is. Already in the library → asks which to keep, showing both side by side: resolution, HDR, codec, size, audio tracks, subtitles |
 | `probe` | Check a video against the media spec, report what fails. Dolby Vision profile 5 (no HDR10 fallback) → `failed/` |
 | `encode` | In a job: extract text subs; when the video is already AV1, remux or convert audio that `probe` rejected. Given library video ids (`encode tt0113277`): check free disk space, encode what `probe` rejected (HDR10 metadata passed through explicitly), verify, swap in, delete the source, update `meta.json`; one at a time |
@@ -147,7 +147,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
 | `subs pick` | `SubtitleScorer` brain ranks candidates into `meta.json`; the best becomes the default in `state.db` |
 | `subs export` | Bake a title's sync map into its `.vtt` file |
-| `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/`: the release's folder goes to the trash whole once it holds nothing else to ingest (no other video, no file still downloading, nothing of 500 MB or more); otherwise only the job's files |
+| `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/`: the release's folder goes to the trash whole once it holds nothing else to ingest (no other video, no file still downloading; archives, images and notes go with it); otherwise only the job's files |
 | `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
 | `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
 | `gc` | Clean up (see below) |
@@ -452,7 +452,8 @@ None right now.
 | 2026-11-23 | Phase 4 review: keep `GET /api/languages`; the subtitle language shown is per profile, the file in a language is shared; new sync anchors hold; system fonts |
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
-| 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video, nothing big) into trash/ |
+| 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-25 | Once a title is placed, the rest of its raw/ folder goes to the trash whole, big non-video files (archives) included |
 | 2026-11-24 | After phase 10: home shows a row per genre instead of the genre grid; Movies and Series leave the navigation (Browse filters by type); a People page browses actors, directors, writers and producers by photo with a letter bar |
 | 2026-11-24 | After phase 10: identify searches more loosely when the name finds nothing (either kind, words dropped from the end); a series chosen for a file with no episode number asks for the episode |
 | 2026-11-24 | After phase 10: `redo` puts a wrongly matched video back into `raw/` and erases every other trace of it (folder, jobs, its `state.db` rows); a bare leading number before a year starts a movie's title, not an episode. `encode.sh` goes video by video (its stopgap, then its encode). The queues page shows the subtitle searches too. Sideways rows: arrows and mouse drag, no scrollbar |

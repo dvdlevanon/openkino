@@ -121,6 +121,11 @@
 - Checked in a scratch root shaped like the NAS raw/ (stand-in videos, the real .nfo files, sparse
   copies of other files) against live TMDB: the ten match by their IMDb ids; (500) Days of Summer's
   leftovers go to trash/; 12 Angry Men's 1.5 GB tar.gz is named.
+- Then, at David's word ("if raw processed successfully we can safely move its content to trash"):
+  a big non-video file no longer keeps a raw/ folder. After `place`, the release folder goes to
+  the trash whole (archives too) once no other video or download is in it; the sweep does the
+  same for leftovers, 12 Angry Men's tar.gz included. Only videos and files still downloading keep
+  a folder. e2e `TestScanSweepsLeftovers` and `TestPlaceCleansRaw` (a 600 MB archive).
 
 ### After phase 10: "put it aside" at the identify question (2026-11-24)
 

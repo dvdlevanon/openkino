@@ -39,6 +39,11 @@ func TestPlaceCleansRaw(t *testing.T) {
 	e.writeRaw("Heat (1995)/Subtitles/Heat English.srt", string(srt))
 	e.writeRaw("Heat (1995)/screenshot_1.jpg", "not really a jpeg")
 	e.writeRaw("Heat (1995)/Torrent Downloaded From Somewhere.txt", "hello")
+	// A big archive is the release's clutter too, once the video is placed.
+	e.writeRaw("Heat (1995)/heat.tar.gz", "")
+	if err := os.Truncate(e.Path("raw", "Heat (1995)", "heat.tar.gz"), 600<<20); err != nil { // sparse
+		t.Fatal(err)
+	}
 	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
 	e.writeRaw("Breaking Bad/Season 01/Breaking.Bad.S01E05.720p.BluRay.x264-DEMAND.mkv.part", "half a download")
 	e.writeRaw("Breaking Bad/info.txt", "hello")
@@ -62,7 +67,7 @@ func TestPlaceCleansRaw(t *testing.T) {
 	if e.Exists("raw", "Heat (1995)") {
 		t.Error("Heat's folder is still in raw/")
 	}
-	for _, f := range []string{"screenshot_1.jpg", "Torrent Downloaded From Somewhere.txt", "Sample/heat-sample.mkv"} {
+	for _, f := range []string{"screenshot_1.jpg", "Torrent Downloaded From Somewhere.txt", "heat.tar.gz", "Sample/heat-sample.mkv"} {
 		if got, _ := filepath.Glob(e.Path("trash", "*", "raw", "Heat (1995)", f)); len(got) != 1 {
 			t.Errorf("%s is not in the trash", f)
 		}

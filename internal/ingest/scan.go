@@ -59,10 +59,8 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 
 // sweepRaw tidies what placing a title leaves behind when a run stops
 // between placing it and cleaning its raw/ folder (Ctrl-C): a folder in
-// raw/ that no job comes from, with no video in it, nothing still
-// downloading and no big file, goes to trash/. One with a big file that is
-// not a video (an archive, say) stays, and is named so a person can see
-// to it.
+// raw/ that no job comes from, with no video in it and nothing still
+// downloading, goes to trash/, whatever else it holds.
 func (e *Env) sweepRaw() Results {
 	entries, err := os.ReadDir(e.L.Raw())
 	if err != nil {
@@ -101,40 +99,8 @@ func (e *Env) sweepRaw() Results {
 			out = append(out, o)
 			continue
 		}
-		if big := bigNonVideos(dir); len(big) > 0 {
-			o.Status, o.Message = StatusSkipped, "no video openkino knows, but big files: "+strings.Join(big, ", ")+"; move or delete them by hand"
-			out = append(out, o)
-		}
 	}
 	return out
-}
-
-// bigNonVideos are the files of sampleMax or more in dir that are not
-// videos, as "name (1.6 GB)"; none when it holds a video.
-func bigNonVideos(dir string) []string {
-	var big []string
-	video := false
-	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil //nolint:nilerr // an unreadable entry is not a big file; go on
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if hasExt(p, videoExts) || hasExt(p, downloading) {
-			video = true
-			return filepath.SkipAll
-		}
-		if fi, err := d.Info(); err == nil && fi.Size() >= sampleMax {
-			rel, _ := filepath.Rel(dir, p)
-			big = append(big, fmt.Sprintf("%s (%s)", rel, sizeText(fi.Size())))
-		}
-		return nil
-	})
-	if video {
-		return nil
-	}
-	return big
 }
 
 func (e *Env) scanTree(ctx context.Context, root string) Results {

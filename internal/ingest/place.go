@@ -260,9 +260,9 @@ func (e *Env) cleanRaw(j *job.Job) error {
 var downloading = []string{".part", ".partial", ".crdownload", ".!qb", ".!ut", ".tmp", ".download"}
 
 // pending reports whether dir still holds something ingest may want,
-// besides the files in skip: a video that is not a sample, a file still
-// downloading, or any file of sampleMax or more (a video under a name scan
-// does not know).
+// besides the files in skip: a video that is not a sample, or a file still
+// downloading. Anything else (archives, images, notes) is the release's
+// clutter: once its video is placed, it goes to the trash with the folder.
 func pending(dir string, skip map[string]bool) (bool, error) {
 	busy := false
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -278,7 +278,7 @@ func pending(dir string, skip map[string]bool) (bool, error) {
 		}
 		name := d.Name()
 		sample := reSample.MatchString(strings.TrimSuffix(name, filepath.Ext(name))) && fi.Size() < sampleMax
-		if (hasExt(p, videoExts) && !sample) || hasExt(p, downloading) || fi.Size() >= sampleMax {
+		if (hasExt(p, videoExts) && !sample) || hasExt(p, downloading) {
 			busy = true
 			return filepath.SkipAll
 		}
