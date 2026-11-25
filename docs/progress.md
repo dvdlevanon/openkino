@@ -108,6 +108,26 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: browse by conditions, AND or OR (2026-11-25)
+
+- Asked: see the filters in force, AND or OR between them (no nesting), each easy to switch off
+  and on, 90s AND action AND an actor; actors and crew picked from photos with an A–Z bar, as on
+  People; companies from their logos.
+- `GET /api/titles`: `f=field:value` conditions (genre, decade, year, person, company) and
+  `match=all|any`; the older single parameters are conditions (home's genre links keep working).
+  Type, watched and subtitle language stay outside the AND/OR and always narrow: "movies OR
+  action" would mean little. New `GET /api/companies` for the picker.
+- UI: `lib/browse.js` reads and writes the URL (`f=` on, `off=` off, `match=any`); a bar of
+  conditions with a check to switch each, ✕, the AND/OR between them (a click flips all) and a
+  two-way switch, and the live count. `Picker.svelte` (photos or logos, type to narrow, A–Z jumps
+  inside its own scroll box). Real logos are dark on clear (looked at 24 of the NAS's 585): they
+  sit on light tiles; a company with none shows its name there.
+- App no longer remounts Browse when only its query changes, so picking several people keeps the
+  picker's typing and scroll; the results load in place.
+- Tests: `TestConditions` (unit), `browse.test.js`, e2e `TestAPIBrowse` (AND, OR, narrowing, bad
+  conditions, companies), `TestUIBrowse` (updated), `TestUIBrowseConditions` (crime AND 1990s AND
+  Pacino; + Cranston: nothing, OR: both; off and on, kept on reload; a company; the phone).
+
 ### After phase 10: UI size (2026-11-25)
 
 - Asked: "add to the same drawer something that switch between 3 sizes of fonts and icons and

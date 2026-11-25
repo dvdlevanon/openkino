@@ -289,16 +289,23 @@ func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
 		}
 		return n, nil
 	}
-	year, err1 := intParam("year")
-	decade, err2 := intParam("decade")
-	page, err3 := intParam("page")
-	size, err4 := intParam("page_size")
-	if err := errors.Join(err1, err2, err3, err4); err != nil {
+	page, err1 := intParam("page")
+	size, err2 := intParam("page_size")
+	conds, err3 := conditions(q)
+	if err := errors.Join(err1, err2, err3); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	genre, person, company, kind, status, sublang, sortBy := q.Get("genre"), q.Get("person"), q.Get("company"),
-		q.Get("kind"), q.Get("status"), q.Get("sublang"), q.Get("sort")
+	var anyOf bool
+	switch q.Get("match") {
+	case "", "all":
+	case "any":
+		anyOf = true
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf("match: %q must be all or any", q.Get("match")))
+		return
+	}
+	kind, status, sublang, sortBy := q.Get("kind"), q.Get("status"), q.Get("sublang"), q.Get("sort")
 	switch status {
 	case "", "watched", "unwatched", "in-progress":
 	default:
@@ -307,13 +314,8 @@ func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
 	}
 	var list []*catalog.Title
 	for _, t := range lib.order {
-		if kind != "" && t.Kind != kind ||
-			year != 0 && t.Year != year ||
-			decade != 0 && t.Year/10*10 != decade ||
-			genre != "" && !slices.ContainsFunc(t.Genres, func(g catalog.Genre) bool { return g.ID == genre }) ||
-			person != "" && !slices.ContainsFunc(t.Credits, func(c catalog.Credit) bool { return c.PersonID == person }) ||
-			company != "" && !slices.ContainsFunc(t.Companies, func(c catalog.Company) bool { return c.ID == company }) ||
-			sublang != "" && !hasSubtitles(t, sublang) {
+		// Type, subtitles and watched narrow whatever the conditions find.
+		if kind != "" && t.Kind != kind || sublang != "" && !hasSubtitles(t, sublang) || !matchAll(conds, anyOf, t) {
 			continue
 		}
 		switch status {

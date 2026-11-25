@@ -74,6 +74,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/videos/{videoId}", s.withProfile(s.getVideo))
 	mux.HandleFunc("GET /api/people", s.withProfile(s.getPeople))
 	mux.HandleFunc("GET /api/people/{id}", s.withProfile(s.getPerson))
+	mux.HandleFunc("GET /api/companies", s.getCompanies)
 	mux.HandleFunc("GET /api/companies/{id}", s.withProfile(s.getCompany))
 	mux.HandleFunc("GET /api/search", s.getSearch)
 	mux.HandleFunc("GET /api/history", s.withProfile(s.getHistory))

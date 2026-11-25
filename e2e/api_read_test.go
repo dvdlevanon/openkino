@@ -141,6 +141,15 @@ func TestAPIBrowse(t *testing.T) {
 		{"status=unwatched", []string{"tt0903747", "tt0113277"}},
 		{"status=watched", nil},
 		{"page_size=1&page=2", []string{"tt0113277"}},
+		// Conditions, all of them (AND) or any (OR); type, subtitles and
+		// watched narrow either.
+		{"f=genre:crime&f=decade:1990", []string{"tt0113277"}},
+		{"f=genre:crime&f=decade:1990&match=all", []string{"tt0113277"}},
+		{"f=genre:action&f=person:nm0186505", nil},
+		{"f=genre:action&f=person:nm0186505&match=any", []string{"tt0903747", "tt0113277"}},
+		{"f=company:tmdb-508&f=decade:2000&match=any", []string{"tt0903747", "tt0113277"}},
+		{"f=company:tmdb-508&f=decade:2000&match=any&kind=series", []string{"tt0903747"}},
+		{"f=year:1995&f=year:2008&match=any&sort=-year", []string{"tt0903747", "tt0113277"}},
 	}
 	for _, tt := range tests {
 		var page pageJSON
@@ -157,11 +166,32 @@ func TestAPIBrowse(t *testing.T) {
 	if p := page.Items[0].Poster; p["original"] != "/img/title/tt0903747/poster.jpg" || p["400"] != "/img/title/tt0903747/poster-400.jpg" {
 		t.Errorf("poster %v", p)
 	}
-	for _, q := range []string{"sort=rating", "year=last", "status=maybe"} {
+	for _, q := range []string{"sort=rating", "year=last", "status=maybe", "f=rating:9", "f=genre", "match=some"} {
 		var err apiError
 		if code := s.do(http.MethodGet, "/api/titles?"+q, guest, nil, &err); code != 400 || err.Error == "" {
 			t.Errorf("?%s: %d %q", q, code, err.Error)
 		}
+	}
+	// Browse's company picker: every company of the library, by name,
+	// with how many titles.
+	type company struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Titles int    `json:"titles"`
+	}
+	var cs struct {
+		Companies []company `json:"companies"`
+	}
+	s.get("/api/companies", guest, 200, &cs)
+	if len(cs.Companies) == 0 || !slices.IsSortedFunc(cs.Companies, func(a, b company) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	}) {
+		t.Errorf("companies: %+v", cs.Companies)
+	}
+	if i := slices.IndexFunc(cs.Companies, func(c company) bool {
+		return c.ID == "tmdb-508"
+	}); i < 0 || cs.Companies[i].Titles != 1 || cs.Companies[i].Name != "Regency Enterprises" {
+		t.Errorf("Regency: %+v", cs.Companies)
 	}
 	// The profile is required, and must exist.
 	var err apiError

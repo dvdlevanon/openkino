@@ -1,30 +1,35 @@
 <script>
+  // Browse: conditions (genres, decades, years, people, companies), each
+  // on or off, joined all with AND or all with OR; type, status and
+  // subtitles narrow whatever they find. Everything lives in the URL, so a
+  // view can be bookmarked and Back works. The page is not remounted when
+  // the URL changes (App), so the pickers keep their place.
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
+  import Picker from '../components/Picker.svelte';
   import { api } from '../lib/api.js';
-  import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { languageName } from '../lib/catalog.js';
   import { meta, src, initials } from '../lib/format.js';
+  import { read, write, apiParams, flip, switched, has, key } from '../lib/browse.js';
   import { t } from '../lib/i18n.js';
   import { genreName as wordGenre, kindName } from '../lib/words.js';
 
-  // Every filter lives in the URL, so a view can be bookmarked and Back works.
-  const q = router.query;
-  const f = {
+  const q = $derived(router.query);
+  const st = $derived(read(q));
+  const f = $derived({
     kind: q.get('kind') || '',
-    genre: q.get('genre') || '',
-    decade: q.get('decade') || '',
-    year: q.get('year') || '',
     status: q.get('status') || '',
     sublang: q.get('sublang') || '',
-    person: q.get('person') || '',
-    company: q.get('company') || '',
     sort: q.get('sort') || 'title',
     page: Number(q.get('page')) || 1,
-  };
-  let by = $state(q.get('by') || (f.person ? 'person' : f.company ? 'company' : f.decade || f.year ? 'year' : 'genre'));
+  });
 
+  function go(next) {
+    const s = next.toString();
+    navigate('/browse' + (s ? '?' + s : ''), { replace: true });
+  }
+  // set changes plain parameters (type, status, subtitles, sort, page).
   function set(changes) {
     const next = router.query;
     for (const [k, v] of Object.entries(changes)) {
@@ -32,103 +37,196 @@
       else next.set(k, String(v));
     }
     if (!('page' in changes)) next.delete('page');
-    const s = next.toString();
-    navigate('/browse' + (s ? '?' + s : ''), { replace: true });
+    go(next);
+  }
+  // setConds saves the conditions and the match; back to the first page.
+  function setConds(conds, match = st.match) {
+    const next = write(router.query, conds, match);
+    next.delete('page');
+    go(next);
   }
 
+  // The titles, again whenever the query changes; the old page stays
+  // until the new one is in.
+  const query = $derived.by(() => {
+    const p = apiParams(st.conds, st.match);
+    for (const k of ['kind', 'status', 'sublang', 'sort']) if (f[k]) p.set(k, f[k]);
+    if (f.page > 1) p.set('page', f.page);
+    return p.toString();
+  });
   let page = $state(null);
+  let loading = $state(true);
   let error = $state('');
-  const params = new URLSearchParams();
-  for (const k of ['kind', 'genre', 'decade', 'year', 'status', 'sublang', 'person', 'company', 'sort', 'page']) {
-    if (f[k] && !(k === 'page' && f[k] === 1)) params.set(k, f[k]);
-  }
-  api.get('/api/titles?' + params.toString()).then((p) => (page = p)).catch((e) => (error = e.message));
+  $effect(() => {
+    const want = query;
+    loading = true;
+    api.get('/api/titles?' + want)
+      .then((p) => { if (want === query) { page = p; error = ''; loading = false; } })
+      .catch((e) => { if (want === query) { error = e.message; loading = false; } });
+  });
 
   let genres = $state([]);
   api.get('/api/genres').then((g) => (genres = g)).catch(() => {});
   let langs = $state([]);
   api.get('/api/languages').then((l) => (langs = l.subtitles)).catch(() => {});
-  let personName = $state('');
-  let companyName = $state('');
-  if (f.person) api.get('/api/people/' + encodeURIComponent(f.person)).then((p) => (personName = p.name)).catch(() => (personName = f.person));
-  if (f.company) api.get('/api/companies/' + encodeURIComponent(f.company)).then((c) => (companyName = c.name)).catch(() => (companyName = f.company));
+
+  // Names and pictures of the people and companies in the conditions:
+  // from the pickers, else asked once.
+  let names = $state({});
+  function remember(field, x) {
+    names[field + ':' + x.id] = { name: x.name, image: x.image };
+  }
+  $effect(() => {
+    for (const c of st.conds) {
+      const k = key(c);
+      if ((c.field !== 'person' && c.field !== 'company') || names[k]) continue;
+      names[k] = { name: '…' };
+      const url = c.field === 'person' ? '/api/people/' : '/api/companies/';
+      api.get(url + encodeURIComponent(c.value))
+        .then((x) => (names[k] = { name: x.name, image: c.field === 'person' ? x.photo : x.logo }))
+        .catch(() => (names[k] = { name: c.value }));
+    }
+  });
+
+  function label(c) {
+    switch (c.field) {
+      case 'genre': return wordGenre(c.value, genres.find((g) => g.id === c.value)?.name || c.value);
+      case 'decade': return t('browse.decade', { d: c.value });
+      case 'year': return c.value;
+      default: return names[key(c)]?.name || '…';
+    }
+  }
 
   // Decades from this one back to the 1920s.
   const thisYear = new Date().getFullYear();
   const decades = [];
   for (let d = Math.floor(thisYear / 10) * 10; d >= 1920; d -= 10) decades.push(d);
 
-  // Find a person or a company to browse by.
-  let find = $state('');
-  let found = $state(null);
-  let timer;
-  function search() {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      if (!find.trim()) return (found = null);
-      try {
-        found = await api.get('/api/search?q=' + encodeURIComponent(find.trim()));
-      } catch {
-        found = null;
-      }
-    }, 200);
+  // What to add a condition from. Genres are open on a bare Browse; with
+  // conditions already (a link, a bookmark) it starts closed, so the
+  // results come first. A click on the open tab closes it.
+  const tabs = [['genre', 'browse.by-genre'], ['year', 'browse.by-year'], ['person', 'browse.by-person'], ['company', 'browse.by-company']];
+  let by = $state(read(router.query).conds.length ? '' : 'genre');
+
+  const roles = ['actor', 'director', 'writer', 'producer'];
+  let role = $state('actor');
+  let people = $state({});
+  let companies = $state(null);
+  $effect(() => {
+    if (by !== 'person' || people[role]) return;
+    const r = role;
+    api.get('/api/people?role=' + r)
+      .then((x) => (people[r] = x.people.map((p) => ({ id: p.id, name: p.name, image: p.photo, titles: p.titles }))))
+      .catch(() => {});
+  });
+  $effect(() => {
+    if (by !== 'company' || companies) return;
+    api.get('/api/companies')
+      .then((x) => (companies = x.companies.map((c) => ({ id: c.id, name: c.name, image: c.logo, titles: c.titles }))))
+      .catch(() => {});
+  });
+  function pick(field, x) {
+    remember(field, x);
+    setConds(flip(st.conds, field, x.id));
   }
 
-  const genreName = $derived(f.genre ? wordGenre(f.genre, genres.find((g) => g.id === f.genre)?.name || f.genre) : '');
+  const on = $derived(st.conds.filter((c) => c.on));
+  const joiner = $derived(st.match === 'any' ? t('browse.or') : t('browse.and'));
   const heading = $derived(
     [
       f.kind === 'movie' ? t('nav.movies') : f.kind === 'series' ? t('nav.series') : '',
-      f.genre && genreName,
-      f.year || (f.decade && t('browse.decade', { d: f.decade })),
-      f.person && (personName ? t('browse.with', { name: personName }) : ''),
-      f.company && (companyName ? t('browse.from', { name: companyName }) : ''),
+      on.map(label).join(` ${joiner} `),
     ].filter(Boolean).join(' · ') || t('browse.everything'),
   );
   const pages = $derived(page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1);
+  const fieldName = { genre: 'browse.by-genre', decade: 'browse.decade-field', year: 'browse.by-year', person: 'browse.person-field', company: 'browse.by-company' };
 </script>
 
 <div class="page">
-  <div class="by" role="group" aria-label={t('browse.by')}>
-    <span class="muted">{t('browse.by')}</span>
-    {#each [['genre', t('browse.by-genre')], ['year', t('browse.by-year')], ['person', t('browse.by-person')], ['company', t('browse.by-company')]] as [k, label]}
-      <button class="pill" aria-pressed={by === k} onclick={() => (by = k)}>{label}</button>
+  <!-- The conditions in force: each on or off, removable, joined by AND or OR. -->
+  {#if st.conds.length}
+    <section class="active" aria-label={t('browse.active')}>
+      {#if st.conds.length > 1}
+        <div class="match" role="radiogroup" aria-label={t('browse.match')}>
+          <button role="radio" aria-checked={st.match === 'all'} data-match="all" onclick={() => setConds(st.conds, 'all')}>
+            {t('browse.match-all')}
+          </button>
+          <button role="radio" aria-checked={st.match === 'any'} data-match="any" onclick={() => setConds(st.conds, 'any')}>
+            {t('browse.match-any')}
+          </button>
+        </div>
+      {/if}
+      <div class="conds">
+        {#each st.conds as c, i (key(c))}
+          {#if i > 0}
+            <button class="join" onclick={() => setConds(st.conds, st.match === 'any' ? 'all' : 'any')}
+              title={t('browse.join-flip')} aria-label={t('browse.join-flip')}>{joiner}</button>
+          {/if}
+          <span class="cond" class:off={!c.on} data-cond={key(c)}>
+            <button class="toggle" role="switch" aria-checked={c.on} onclick={() => setConds(switched(st.conds, i))}
+              title={c.on ? t('browse.turn-off') : t('browse.turn-on')}>
+              <span class="check" aria-hidden="true">{c.on ? '✓' : ''}</span>
+              {#if c.field === 'person' || c.field === 'company'}
+                {@const x = names[key(c)]}
+                {#if x?.image}<img class:logo={c.field === 'company'} src={src(x.image, 200)} alt="" />{:else}<span class="ini">{initials(label(c))}</span>{/if}
+              {/if}
+              <span class="what"><span class="field">{t(fieldName[c.field])}</span><bdi>{label(c)}</bdi></span>
+            </button>
+            <button class="x" onclick={() => setConds(st.conds.filter((_, j) => j !== i))}
+              aria-label={t('browse.remove-filter', { name: label(c) })} title={t('browse.remove-filter', { name: label(c) })}>✕</button>
+          </span>
+        {/each}
+        <button class="clear" onclick={() => navigate('/browse', { replace: true })}>{t('browse.clear')}</button>
+        {#if page}<span class="total" aria-live="polite">{t('browse.count', { n: page.total })}</span>{/if}
+      </div>
+    </section>
+  {/if}
+
+  <!-- Where conditions come from. -->
+  <div class="by" role="tablist" aria-label={t('browse.add')}>
+    <span class="muted">{t('browse.add')}</span>
+    {#each tabs as [k, label] (k)}
+      <button class="pill" role="tab" aria-selected={by === k} onclick={() => (by = by === k ? '' : k)}>{t(label)}</button>
     {/each}
   </div>
-  <div class="sub">
+  <div class="sub" class:closed={!by}>
     {#if by === 'genre'}
-      <button class="chip" aria-pressed={!f.genre} onclick={() => set({ genre: '' })}>{t('browse.all-genres')}</button>
       {#each genres as g (g.id)}
-        <button class="chip" aria-pressed={f.genre === g.id} onclick={() => set({ genre: g.id })}>{wordGenre(g.id, g.name)} <span class="muted">{g.count}</span></button>
+        <button class="chip" aria-pressed={has(st.conds, 'genre', g.id)} onclick={() => setConds(flip(st.conds, 'genre', g.id))}>
+          {wordGenre(g.id, g.name)} <span class="muted">{g.count}</span>
+        </button>
       {/each}
     {:else if by === 'year'}
-      <button class="chip" aria-pressed={!f.decade && !f.year} onclick={() => set({ decade: '', year: '' })}>{t('browse.any-year')}</button>
-      {#each decades as d}
-        <button class="chip" aria-pressed={f.decade === String(d)} onclick={() => set({ decade: d, year: '' })}>{t('browse.decade', { d })}</button>
+      {#each decades as d (d)}
+        <button class="chip" aria-pressed={has(st.conds, 'decade', d)} onclick={() => setConds(flip(st.conds, 'decade', d))}>{t('browse.decade', { d })}</button>
       {/each}
       <label class="year">{t('browse.by-year')}
-        <input type="number" min="1900" max={thisYear + 1} value={f.year} placeholder={t('browse.year-example')}
-          onchange={(e) => set({ year: e.currentTarget.value, decade: '' })} />
+        <input type="number" min="1900" max={thisYear + 1} placeholder={t('browse.year-example')}
+          onchange={(e) => {
+            const y = e.currentTarget.value;
+            e.currentTarget.value = '';
+            if (y && !has(st.conds, 'year', y)) setConds(flip(st.conds, 'year', y));
+          }} />
       </label>
-    {:else}
-      <label class="find">
-        <span class="visually-hidden">{by === 'person' ? t('browse.find-person') : t('browse.find-company')}</span>
-        <input type="search" bind:value={find} oninput={search} placeholder={by === 'person' ? t('browse.find-person-hint') : t('browse.find-company')} />
-      </label>
-      {#if found}
-        {#each by === 'person' ? found.people : found.companies as x (x.id)}
-          <button class="chip" onclick={() => set(by === 'person' ? { person: x.id, by: 'person' } : { company: x.id, by: 'company' })}>
-            {#if x.photo || x.logo}<img src={src(x.photo || x.logo, 200)} alt="" />{:else}<span class="ini">{initials(x.name)}</span>{/if}
-            {x.name}
-          </button>
-        {:else}
-          <span class="muted">{t('browse.no-match')}</span>
+    {:else if by === 'person'}
+      <div class="roles">
+        {#each roles as r (r)}
+          <button class="chip" aria-pressed={role === r} onclick={() => (role = r)}>{t('people.role.' + r)}</button>
         {/each}
-      {/if}
+      </div>
+      {#key role}
+        <Picker items={people[role] || null} picked={(id) => has(st.conds, 'person', id)} onpick={(x) => pick('person', x)}
+          placeholder={t('browse.find-person-hint')} />
+      {/key}
+    {:else if by === 'company'}
+      <Picker items={companies} logos picked={(id) => has(st.conds, 'company', id)} onpick={(x) => pick('company', x)}
+        placeholder={t('browse.find-company')} />
     {/if}
   </div>
 
   <div class="layout">
     <aside aria-label={t('browse.filters')}>
+      <p class="muted note">{t('browse.narrow')}</p>
       <fieldset>
         <legend>{t('browse.type')}</legend>
         {#each [['', t('browse.movies-and-series')], ['movie', t('nav.movies')], ['series', t('nav.series')]] as [v, label]}
@@ -152,7 +250,7 @@
       {/if}
     </aside>
 
-    <section class="results">
+    <section class="results" aria-busy={loading}>
       <div class="head">
         <h1>{heading}</h1>
         {#if page}<span class="muted">{t('browse.count', { n: page.total })}</span>{/if}
@@ -166,17 +264,10 @@
           </select>
         </label>
       </div>
-      {#if f.person || f.company || f.genre || f.decade || f.year || f.kind || f.status || f.sublang}
-        <div class="active">
-          {#if f.person}<button class="chip on" onclick={() => set({ person: '' })} aria-label={t('browse.remove-filter', { name: personName })}>{personName || '…'} ✕</button>{/if}
-          {#if f.company}<button class="chip on" onclick={() => set({ company: '' })} aria-label={t('browse.remove-filter', { name: companyName })}>{companyName || '…'} ✕</button>{/if}
-          <button class="chip" onclick={() => navigate('/browse', { replace: true })}>{t('browse.clear')}</button>
-        </div>
-      {/if}
       {#if error}
         <p class="error" role="alert">{error}</p>
       {:else if !page}
-        <p class="muted" aria-busy="true">{t('loading')}</p>
+        <p class="muted">{t('loading')}</p>
       {:else if !page.items.length}
         <p class="muted">{t('browse.nothing')}</p>
       {:else}
@@ -198,41 +289,85 @@
 </div>
 
 <style>
-  .by, .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .active {
+    display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; padding: 14px 16px;
+    border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+  }
+  .match { display: inline-flex; align-self: flex-start; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+  .match button {
+    min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+    font-size: 13px; font-weight: 600;
+  }
+  .match button[aria-checked='true'] { background: var(--accent); color: var(--on-accent); }
+  .conds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cond {
+    display: inline-flex; align-items: stretch; border-radius: 10px; border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface)); overflow: hidden;
+  }
+  .cond.off { border-color: var(--border); background: var(--surface); opacity: 0.65; }
+  .cond.off .what bdi { text-decoration: line-through; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0;
+    background: transparent; color: var(--text); font-size: 14px; text-align: start;
+  }
+  .check {
+    width: 20px; height: 20px; flex: 0 0 auto; border-radius: 5px; border: 2px solid var(--accent);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700;
+    background: var(--accent); color: var(--on-accent);
+  }
+  .off .check { background: transparent; border-color: var(--muted); }
+  .toggle img, .toggle .ini {
+    width: 30px; height: 30px; border-radius: 6px; object-fit: cover; background: var(--surface-2);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: 0 0 auto;
+  }
+  .toggle img.logo { width: 48px; object-fit: contain; background: #ececef; padding: 3px; }
+  .what { display: flex; flex-direction: column; line-height: 1.15; }
+  .field { font-size: 11px; color: var(--muted); }
+  .x {
+    min-width: 40px; border: 0; border-inline-start: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 14px;
+  }
+  .x:hover { color: var(--bad); background: var(--surface-2); }
+  .join {
+    min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--accent); background: transparent;
+    color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .join:hover { background: var(--surface-2); }
+  .clear { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-size: 14px; text-decoration: underline; }
+  .clear:hover { color: var(--text); }
+  .total { margin-inline-start: auto; font-size: 14px; font-weight: 700; color: var(--accent); }
+  .sub.closed { display: none; }
+  .by, .sub, .roles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .by > span { margin-inline-end: 8px; font-size: 14px; }
+  .by .pill[aria-selected='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .sub { margin-top: 16px; min-height: 44px; }
   .chip {
     display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--surface); font-size: 14px;
   }
   .chip:hover { background: var(--surface-2); }
-  .chip[aria-pressed='true'], .chip.on { border-color: var(--accent); }
-  .chip img, .chip .ini {
-    width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--surface-2);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
-  }
+  .chip[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
   .year { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; font-size: 14px; color: var(--muted); }
-  .year input, .find input {
-    min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  .year input {
+    min-height: 44px; width: 110px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
   }
-  .year input { width: 110px; }
-  .find input { width: 320px; max-width: 100%; }
   .layout { display: flex; flex-wrap: wrap; gap: 40px; margin-top: 28px; }
   aside { flex: 1 1 200px; display: flex; flex-direction: column; gap: 24px; font-size: 14px; }
+  .note { margin: 0; font-size: 12px; }
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   legend { font-weight: 600; margin-bottom: 8px; }
   fieldset label { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
   fieldset input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
   .results { flex: 999 1 640px; min-width: 0; }
+  .results[aria-busy='true'] :global(.grid) { opacity: 0.6; }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 16px; }
   h1 { font-size: 28px; }
   .grow { flex: 1; }
   .sort { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
   .sort select { color: var(--text); }
-  .active { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
   .pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 32px; }
   @media (max-width: 720px) {
     .layout { gap: 20px; }
     aside { flex-direction: row; flex-wrap: wrap; gap: 16px 28px; }
+    .note { flex-basis: 100%; }
   }
 </style>

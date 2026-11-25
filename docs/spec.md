@@ -278,7 +278,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/profiles` | Profiles for the picker |
 | `PUT /api/profiles/{id}/subtitle-style` | Save size, colour, outline, font |
 | `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres |
-| `GET /api/titles?genre=&year=&decade=&person=&company=&kind=&status=&sublang=&sort=&page=` | Browse list |
+| `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
+| `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
 | `GET /api/titles/{id}` | Movie or series detail: credits, companies, audio, subtitles, up next |
 | `GET /api/titles/{id}/seasons/{n}` | Episodes with progress |
 | `GET /api/people/{id}` | Bio and their titles in the library, by role |
@@ -318,7 +319,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
 | People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
-| Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
+| Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first |
 | Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |

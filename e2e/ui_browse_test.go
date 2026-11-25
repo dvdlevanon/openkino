@@ -83,27 +83,31 @@ func TestUIBrowse(t *testing.T) {
 	b.wait(`location.search === "?kind=movie"`)
 	cards(1)
 	b.clickText("Action")
-	b.wait(`location.search === "?kind=movie&genre=action"`)
+	b.wait(`location.search === "?kind=movie&f=genre%3Aaction"`)
 	b.see("Movies · Action")
 	cards(1)
 	b.clickText("Clear all")
 	b.wait(`location.search === ""`)
 	cards(2)
 
-	// By decade.
-	b.clickText("Year")
+	// By decade; home's older links still work.
+	b.click(`.by [role=tab]:nth-of-type(2)`) // "Year"
 	b.clickText("1990s")
-	b.wait(`location.search === "?decade=1990"`)
+	b.wait(`location.search === "?f=decade%3A1990"`)
 	b.see("1990s")
 	cards(1)
+	b.open("/browse?genre=action") // from home: the results first, the genres closed
+	cards(1)
+	b.see("Heat")
+	b.wait(`!document.querySelector('.by [aria-selected=true]')`)
 
-	// By person, found by name.
+	// By person, picked from the photos.
 	b.open("/browse")
 	b.clickText("Actor or crew")
-	b.typeInto(`.find input`, "De Niro")
-	b.clickText("Robert De Niro")
-	b.wait(`location.search.includes("person=nm0000134")`)
-	b.see("with Robert De Niro")
+	b.typeInto(`.picker input`, "De Niro")
+	b.click(`[data-pick="nm0000134"]`)
+	b.wait(`location.search === "?f=person%3Anm0000134"`)
+	b.see("Robert De Niro")
 	cards(1)
 	b.click(`button[aria-label="Remove filter: Robert De Niro"]`)
 	cards(2)
@@ -189,4 +193,86 @@ func TestUIPeople(t *testing.T) {
 	b.see("Michael Mann")
 	b.wait(`document.querySelectorAll('.person').length === 1`)
 	b.noHorizontalScroll()
+}
+
+// TestUIBrowseConditions: conditions from every tab, joined by AND or OR
+// with one click, each turned off and on, removed; the pickers keep their
+// place while picking; a new load keeps it all.
+func TestUIBrowseConditions(t *testing.T) {
+	s := libraryEnv(t).serve()
+	b := s.browser(desktop)
+	b.as("Guest")
+	b.open("/browse")
+	cards := func(n int) {
+		b.t.Helper()
+		b.wait(`document.querySelector('.results')?.getAttribute('aria-busy') === 'false' && document.querySelectorAll('.results .card').length === ` + itoa(n))
+	}
+	cards(2)
+
+	// Crime AND the 1990s AND Al Pacino: Heat.
+	b.clickText("Crime")
+	b.click(`.by [role=tab]:nth-of-type(2)`)
+	b.clickText("1990s")
+	b.clickText("Actor or crew")
+	b.wait(`!!document.querySelector('[data-pick="nm0000199"]')`)
+	b.eval(`(document.querySelector('.picker .box').scrollTop = 0, true)`)
+	b.click(`[data-pick="nm0000199"]`)
+	b.wait(`location.search === "?f=genre%3Acrime&f=decade%3A1990&f=person%3Anm0000199"`)
+	cards(1)
+	b.see("Crime and 1990s and Al Pacino")
+	b.wait(`document.querySelector('.active .total')?.textContent === "1 title"`)
+	// The picker stayed (not drawn again): Pacino is ticked in place.
+	b.wait(`document.querySelector('[data-pick="nm0000199"]').getAttribute('aria-pressed') === 'true'`)
+	b.shot("and")
+
+	// Bryan Cranston too: nobody is in both with AND; OR finds both.
+	b.typeInto(`.picker input`, "Cranston")
+	b.click(`[data-pick="nm0186505"]`)
+	cards(0)
+	b.see("Nothing matches these filters.")
+	b.click(`.join`) // the AND between two conditions flips them all to OR
+	b.wait(`location.search.endsWith("&match=any")`)
+	cards(2)
+	b.see("Crime or 1990s or Al Pacino or Bryan Cranston")
+	b.wait(`[...document.querySelectorAll('.join')].every(j => j.textContent.trim() === "or")`)
+	b.shot("or")
+	b.click(`[data-match="all"]`)
+	cards(0)
+
+	// Cranston off (kept, crossed out): Heat again; on: nothing.
+	b.click(`[data-cond="person:nm0186505"] .toggle`)
+	b.wait(`location.search.includes("off=person%3Anm0186505")`)
+	b.wait(`document.querySelector('[data-cond="person:nm0186505"]').classList.contains('off')`)
+	cards(1)
+	b.open(evalAs[string](b, `location.pathname + location.search`)) // a new load keeps it
+	cards(1)
+	b.wait(`document.querySelector('[data-cond="person:nm0186505"] .toggle').getAttribute('aria-checked') === 'false'`)
+	b.see("Bryan Cranston")
+	b.click(`[data-cond="person:nm0186505"] .toggle`)
+	cards(0)
+	b.click(`button[aria-label="Remove filter: Bryan Cranston"]`)
+	cards(1)
+
+	// A company, picked from the logos; with the series type nothing is left.
+	b.clickText("Company")
+	b.wait(`!!document.querySelector('[data-pick="tmdb-508"]')`)
+	b.click(`[data-pick="tmdb-508"]`)
+	b.wait(`location.search.includes("f=company%3Atmdb-508")`)
+	cards(1)
+	b.click(`label:has(input[name=kind]):nth-of-type(3)`) // "Series"
+	cards(0)
+	b.shot("company")
+	b.clickText("Clear all")
+	cards(2)
+
+	// The phone: the same conditions, nothing sideways.
+	pb := s.browser(phone)
+	pb.as("Guest")
+	pb.open("/browse?f=genre%3Acrime&f=person%3Anm0000134&off=decade%3A2000&match=any")
+	pb.wait(`document.querySelectorAll('.cond').length === 3 && document.querySelector('.results')?.getAttribute('aria-busy') === 'false'`)
+	pb.noHorizontalScroll()
+	pb.click(`.by [role=tab]:nth-of-type(3)`) // "Actor or crew"
+	pb.wait(`!!document.querySelector('[data-pick="nm0000134"][aria-pressed=true]')`)
+	pb.noHorizontalScroll()
+	pb.shot("phone")
 }
