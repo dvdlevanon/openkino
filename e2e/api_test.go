@@ -57,10 +57,11 @@ func (e *env) serve() *server {
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	s := &server{t: e.t, cmd: cmd, done: make(chan struct{})}
+	cmd.Stdout = lockedWriter{s} // the log, beside stderr
 	if err := cmd.Start(); err != nil {
 		e.t.Fatal(err)
 	}
-	s := &server{t: e.t, cmd: cmd, done: make(chan struct{})}
 	addr := make(chan string, 1)
 	go func() {
 		defer close(s.done)
@@ -86,6 +87,16 @@ func (e *env) serve() *server {
 	return s
 }
 
+// lockedWriter adds the server's stdout (its log) to what log returns.
+type lockedWriter struct{ s *server }
+
+func (w lockedWriter) Write(b []byte) (int, error) {
+	w.s.mu.Lock()
+	defer w.s.mu.Unlock()
+	return w.s.stderr.Write(b)
+}
+
+// log is what the server wrote: its log (stdout) and stderr.
 func (s *server) log() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"sort"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/ids"
 	"github.com/dvdlevanon/openkino/internal/ingest"
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 )
@@ -229,6 +231,7 @@ func (l *library) title(ctx context.Context, id string) (*catalog.Title, bool) {
 // when build swaps in a new file.
 type catalogHolder struct {
 	path string
+	log  *slog.Logger // nil: none
 
 	mu    sync.Mutex
 	lib   *library
@@ -272,7 +275,12 @@ func (h *catalogHolder) get(ctx context.Context) (*library, error) {
 	if h.lib != nil && st == h.stamp {
 		return h.lib, nil
 	}
-	store, err := catalogsqlite.Open(ctx, h.path, catalogsqlite.Options{ReadOnly: true})
+	start := time.Now()
+	var dbLog *slog.Logger
+	if h.log != nil {
+		dbLog = logx.Component(h.log, "db")
+	}
+	store, err := catalogsqlite.Open(ctx, h.path, catalogsqlite.Options{ReadOnly: true, Log: dbLog})
 	if err != nil {
 		return nil, fmt.Errorf("catalog: %w", err)
 	}
@@ -280,6 +288,14 @@ func (h *catalogHolder) get(ctx context.Context) (*library, error) {
 	if err != nil {
 		store.Close()
 		return nil, fmt.Errorf("catalog: %w", err)
+	}
+	if h.log != nil {
+		what := "catalog loaded"
+		if h.lib != nil {
+			what = "catalog reloaded: catalog.db changed"
+		}
+		logx.Component(h.log, "catalog").Info(what, "titles", len(lib.titles), "videos", len(lib.videos),
+			"people", len(lib.people), "companies", len(lib.companies), "took", time.Since(start))
 	}
 	h.closeLocked()
 	h.lib, h.stamp = lib, st

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
@@ -38,7 +39,8 @@ func (e *Env) Build(ctx context.Context) (BuildReport, error) {
 			return rep, err
 		}
 	}
-	st, err := catalogsqlite.Open(ctx, tmp, catalogsqlite.Options{})
+	start := time.Now()
+	st, err := catalogsqlite.Open(ctx, tmp, catalogsqlite.Options{Log: e.DBLog()})
 	if err != nil {
 		return rep, err
 	}
@@ -59,7 +61,12 @@ func (e *Env) Build(ctx context.Context) (BuildReport, error) {
 			return rep, err
 		}
 	}
-	return rep, os.Rename(tmp, live)
+	if err := os.Rename(tmp, live); err != nil {
+		return rep, err
+	}
+	logx.Component(e.Log, "catalog").Info("catalog built", "movies", rep.Movies, "series", rep.Series, "episodes", rep.Episodes,
+		"people", rep.People, "companies", rep.Companies, "problems", len(rep.Problems), "took", time.Since(start))
+	return rep, nil
 }
 
 type builder struct {

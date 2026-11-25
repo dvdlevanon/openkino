@@ -14,13 +14,16 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/config"
 	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/layout"
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
@@ -42,8 +45,15 @@ type Server struct {
 
 // New makes a server for a root.
 func New(l layout.Layout, cfg *config.Config, st state.Store, env *ingest.Env, log *slog.Logger) *Server {
-	return &Server{L: l, Cfg: cfg, State: st, Ingest: env, Log: log, catalog: &catalogHolder{path: l.CatalogDB()}, Now: time.Now}
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &Server{L: l, Cfg: cfg, State: st, Ingest: env, Log: log, catalog: &catalogHolder{path: l.CatalogDB(), log: log}, Now: time.Now}
 }
+
+// events is the log of what the family does that changes something
+// (profiles, subtitles); the request lines say the rest.
+func (s *Server) events() *slog.Logger { return logx.Component(s.Log, "event") }
 
 // Close releases the catalog.
 func (s *Server) Close() { s.catalog.close() }
@@ -93,24 +103,73 @@ func (s *Server) Handler() http.Handler {
 	return s.logRequests(s.recover(s.lanOnly(mux)))
 }
 
-// logRequests logs each request at info level (shown with --verbose).
+// SlowRequest is how long a request may take before its line is a
+// warning (video streams excepted: they last as long as the watching).
+const SlowRequest = time.Second
+
+// logRequests logs every request once it is answered: method and URL as
+// asked (path and query), status, time, bytes sent, who asked, and the
+// profile. The API and media at info, images and web UI files at debug
+// (a page loads dozens); client errors and slow requests at warn, server
+// errors at error.
 func (s *Server) logRequests(next http.Handler) http.Handler {
+	log := logx.Component(s.Log, "http")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		s.Log.Info("request", "method", r.Method, "path", r.URL.Path, "status", rec.status, "took", time.Since(start).Round(time.Millisecond))
+		took := time.Since(start)
+		path := r.URL.Path
+		stream := strings.HasPrefix(path, "/media/") && strings.HasSuffix(path, "/video")
+		level := slog.LevelInfo
+		switch {
+		case rec.status >= 500:
+			level = slog.LevelError
+		case rec.status >= 400, took >= SlowRequest && !stream:
+			level = slog.LevelWarn
+		case !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/media/"):
+			level = slog.LevelDebug
+		}
+		if !log.Enabled(r.Context(), level) {
+			return
+		}
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		args := []any{"status", rec.status, "took", took, "size", logx.Size(rec.bytes), "from", host}
+		if p := r.Header.Get("X-Profile"); p != "" {
+			args = append(args, "profile", p)
+		}
+		if rg := r.Header.Get("Range"); rg != "" {
+			args = append(args, "range", rg)
+		}
+		if rec.err != "" {
+			args = append(args, "err", rec.err)
+		}
+		if took >= SlowRequest && !stream {
+			args = append(args, "slow", true)
+		}
+		log.Log(r.Context(), level, r.Method+" "+r.URL.RequestURI(), args...)
 	})
 }
 
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	bytes  int64
+	err    string // the error answered, if any
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	n, err := r.ResponseWriter.Write(b)
+	r.bytes += int64(n)
+	return n, err
 }
 
 // Unwrap lets http.ResponseController reach the real writer.
@@ -163,7 +222,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler { //nolint:errorlint // re-panic the sentinel as net/http expects
 					panic(v)
 				}
-				s.Log.Error("panic", "path", r.URL.Path, "panic", v)
+				logx.Component(s.Log, "http").Error("panic", "url", r.URL.RequestURI(), "panic", v, "stack", string(debug.Stack()))
 				writeError(w, http.StatusInternalServerError, errors.New("internal error"))
 			}
 		}()
@@ -249,6 +308,9 @@ type errorBody struct {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
+	if rec, ok := w.(*statusRecorder); ok {
+		rec.err = err.Error() // for the request's log line
+	}
 	writeJSON(w, status, errorBody{Error: err.Error()})
 }
 

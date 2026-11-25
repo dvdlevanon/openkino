@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/provider"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
@@ -76,6 +77,7 @@ func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err)
 		return
 	}
+	s.events().Info("profile created", "id", p.ID, "name", p.Name)
 	writeJSON(w, http.StatusCreated, profileOfState(p))
 }
 
@@ -404,6 +406,7 @@ func (s *Server) postExport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	s.events().Info("subtitles exported", "video", ref.video.ID, "file", in.File, "msg", msg)
 	writeJSON(w, http.StatusOK, messageView{Status: "done", Message: msg})
 }
 
@@ -432,8 +435,10 @@ func (s *Server) postRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), liveSearch)
 	defer cancel()
+	start := time.Now()
 	msg, err := s.Ingest.FindMore(ctx, ref.video.ID, in.Language)
 	if err == nil {
+		s.events().Info("find more: searched", "video", ref.video.ID, "lang", in.Language, "took", time.Since(start), "msg", msg)
 		if err := s.refreshSubtitles(r.Context(), ref); err != nil {
 			writeError(w, http.StatusInternalServerError, err)
 			return
@@ -454,6 +459,7 @@ func (s *Server) postRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, qerr)
 		return
 	}
+	s.events().Warn("find more: no live search, queued for subs.sh", "video", ref.video.ID, "lang", in.Language, "why", err)
 	writeJSON(w, http.StatusAccepted, requestView{ID: req.ID, Language: req.Language, Status: req.Status,
 		Message: "queued for subs.sh: " + err.Error(), At: req.RequestedAt})
 }
@@ -482,7 +488,7 @@ func (s *Server) refreshSubtitles(ctx context.Context, ref videoRef) error {
 	}
 	// In place: this server (and maybe a browser's requests right now) is
 	// reading the file, so its journal mode must not change.
-	st, err := catalogsqlite.Open(ctx, s.L.CatalogDB(), catalogsqlite.Options{InPlace: true})
+	st, err := catalogsqlite.Open(ctx, s.L.CatalogDB(), catalogsqlite.Options{InPlace: true, Log: logx.Component(s.Log, "db")})
 	if err != nil {
 		return err
 	}
@@ -491,5 +497,8 @@ func (s *Server) refreshSubtitles(ctx context.Context, ref videoRef) error {
 		err = cerr
 	}
 	s.catalog.invalidate()
+	if err == nil {
+		logx.Component(s.Log, "catalog").Info("video's subtitles updated in catalog.db", "video", ref.video.ID, "subtitles", len(subs))
+	}
 	return err
 }

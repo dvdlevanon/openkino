@@ -8,6 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -31,6 +32,8 @@ type Options struct {
 	// (the server updating one video's subtitles): the journal mode stays
 	// as it is, and Seal must not be called.
 	InPlace bool
+	// Log, if set, hears slow queries and schema migrations.
+	Log *slog.Logger
 }
 
 // Store is the SQLite catalog.Store.
@@ -51,7 +54,7 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly, KeepJournalMode: opts.InPlace})
+	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly, KeepJournalMode: opts.InPlace, Log: opts.Log})
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +71,15 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 			d.Close()
 			return nil, fmt.Errorf("%s: %w", path, ErrStale)
 		}
-	} else if _, _, err := sqlitedb.Migrate(ctx, d, ms); err != nil {
-		d.Close()
-		return nil, fmt.Errorf("%s: %w", path, err)
+	} else {
+		from, to, err := sqlitedb.Migrate(ctx, d, ms)
+		if err != nil {
+			d.Close()
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		if opts.Log != nil && from != to && from != 0 {
+			opts.Log.Info("catalog schema migrated", "from", from, "to", to)
+		}
 	}
 	return &Store{db: d, q: db.New(d)}, nil
 }

@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/layout"
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/provider/all"
 )
 
@@ -44,11 +47,34 @@ func newStepFlags(stdio *IO, name, usage string) stepFlags {
 }
 
 // OpenEnv finds the root, loads and checks the config and makes the
-// ingest Env, as every command does. For commands from higher layers.
-func OpenEnv(stdio *IO, verbose bool) (*ingest.Env, error) { return openEnv(stdio, verbose) }
+// ingest Env, logging to log. For commands from higher layers.
+func OpenEnv(stdio *IO, log *slog.Logger) (*ingest.Env, error) { return openEnvWith(stdio, log) }
 
-// openEnv finds the root, loads the config and makes the ingest Env.
+// Logger is the log a command writes: openkino's columns (logx), to out,
+// at def, or one level more with verbose; OPENKINO_LOG (debug, info,
+// warn, error) sets the level for any command.
+func Logger(stdio *IO, out io.Writer, def slog.Level, verbose bool) *slog.Logger {
+	level := def
+	if verbose {
+		level -= 4 // warn → info → debug
+	}
+	getenv := stdio.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	level = logx.ParseLevel(getenv("OPENKINO_LOG"), level)
+	return logx.New(out, level)
+}
+
+// openEnv makes the Env of an admin command: warnings to stderr (stdout
+// is the command's output, which scripts read), info with --verbose.
 func openEnv(stdio *IO, verbose bool) (*ingest.Env, error) {
+	return openEnvWith(stdio, Logger(stdio, stdio.Stderr, slog.LevelWarn, verbose))
+}
+
+// openEnvWith finds the root, loads the config and makes the ingest Env.
+func openEnvWith(stdio *IO, log *slog.Logger) (*ingest.Env, error) {
+	start := time.Now()
 	root, cfg, err := loadRoot(stdio)
 	if err != nil {
 		return nil, err
@@ -57,11 +83,7 @@ func openEnv(stdio *IO, verbose bool) (*ingest.Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	level := slog.LevelWarn
-	if verbose {
-		level = slog.LevelInfo
-	}
-	log := slog.New(slog.NewTextHandler(stdio.Stderr, &slog.HandlerOptions{Level: level}))
+	logx.Component(log, "config").Info("config loaded", "root", root, "took", time.Since(start))
 	env, err := ingest.NewEnv(l, cfg, all.Registry(), log)
 	if err != nil {
 		return nil, err

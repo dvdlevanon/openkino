@@ -152,7 +152,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
 | `gc` | Clean up (see below) |
 | `redo` | Puts a library video (or every video of a title) back into `raw/`, as if it had never been ingested, for `ingest.sh` to take from the start: for a wrong match. Takes an id or a UI address. The video goes to `raw/<release>/<release>.<ext>` (the name it came with); everything else is erased: its library folder (and a series left without episodes), its jobs, and what `state.db` keeps about it (progress, choices, sync, subtitle searches, lookups, encode order); the catalog is rebuilt. `--dry-run` |
-| `serve` | Run the server |
+| `serve` | Run the server. It logs to stdout (redirect it for a file): each step from the start until ready (config, state.db, listening, catalog loaded, the LAN addresses, "ready" with the time it took), then every request (method and URL as asked, status, time, bytes, who asked, the profile, the error answered; the API and media at info, images and web UI files at debug, shown with `--verbose`), catalog reloads, and what changes something (profiles, subtitle exports, "find more", the encode order) |
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
 | `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
@@ -359,7 +359,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 | SQL | sqlc: typed Go generated from plain SQL; no ORM | Output is plain `database/sql`, no lock-in |
 | Migrations | Embedded in the binary (goose or a small runner) | Schema upgrades itself on start |
 | HTTP | Standard library `net/http` with method + path patterns | No framework needed |
-| Logging | `log/slog` | Standard library |
+| Logging | `log/slog` with our own handler (`internal/logx`): one line per record in columns (time, level colored on a terminal, component, message, then `key=value`). `serve` logs to stdout at info; admin commands to stderr at warn (stdout is their output, which scripts read), info with `--verbose`; `OPENKINO_LOG=debug\|info\|warn\|error` sets the level of any command. Always logged at their level: outside calls (URL with keys and tokens taken out, status, time, size; failures and calls of 5 s or more at warn), statements and commits of 100 ms or more and transactions that waited for a lock (warn), requests of 1 s or more except video streams (warn), each job step with its time | Standard library |
 | Config | YAML, one small file | Readable, few keys |
 | Web UI | Svelte 5 + Vite, client-only single-page app, embedded with `go:embed` | Small, fast bundles for weak TV browsers; Node only on the dev machine |
 | Video | `ffmpeg` with SVT-AV1 | Best available AV1 encoder |

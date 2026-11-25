@@ -155,7 +155,7 @@ v.addEventListener("error", () => { r.textContent = "error " + (v.error && v.err
 		t.Fatalf("the browser did not seek: %q\n%s", m, s.log())
 	}
 	// The browser fetched the video with range requests.
-	if !regexp.MustCompile(`path=/media/tt0113277/video status=206`).MatchString(s.log()) {
+	if !regexp.MustCompile(`GET /media/tt0113277/video status=206 .* range="bytes=`).MatchString(s.log()) {
 		t.Errorf("no range request in the server log:\n%s", s.log())
 	}
 }

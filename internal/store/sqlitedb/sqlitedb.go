@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -31,6 +33,11 @@ type Options struct {
 	// BusyTimeout is how long a statement waits for another writer's lock.
 	// Zero means 5 seconds. The CLI and the server can both write state.db.
 	BusyTimeout time.Duration
+	// Log, if set, hears slow statements and commits (SlowQuery or
+	// longer), and transactions that waited long for a lock.
+	Log *slog.Logger
+	// Slow is the threshold for Log; zero means SlowQuery.
+	Slow time.Duration
 }
 
 // Open opens (creating it unless read-only) the SQLite database at path with
@@ -52,8 +59,17 @@ func Open(ctx context.Context, path string, opts Options) (*sql.DB, error) {
 		q.Add("_pragma", "synchronous(NORMAL)")
 	}
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + q.Encode()
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
+	var (
+		db  *sql.DB
+		err error
+	)
+	if opts.Log != nil {
+		slow := opts.Slow
+		if slow == 0 {
+			slow = SlowQuery
+		}
+		db = sql.OpenDB(&timedConnector{dsn: dsn, name: filepath.Base(path), log: opts.Log, slow: slow})
+	} else if db, err = sql.Open("sqlite", dsn); err != nil {
 		return nil, err
 	}
 	// Switching a new database to WAL can fail with SQLITE_BUSY without

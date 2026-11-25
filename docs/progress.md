@@ -146,6 +146,7 @@
   - "BS1 Before Sunrise": searches now also drop words from the start.
   - A misspelt word ("Dangerous Liasons") or another spelling of a letter ("Stoerste" for "største") made TMDB find nothing: its search does not forgive them. With a year, each word of five letters or more is now also searched alone; the year narrows it and the matcher judges the pool against the full name. Checked on live TMDB: both found by themselves (tt0094947, tt11390442).
   - ingest.sh asks last: `identify --no-ask` matches everything it can by itself first (a job that needs a person waits), then `identify` asks about the waiting ones, numbered "question n of X" (X: the jobs that run takes).
+  - Logging: one format everywhere (`internal/logx`: time, colored level, component, message, key=value). `serve` logs to stdout its start step by step until ready, every request (URL as asked, status, time, size, who, profile, error), catalog loads, and events; slow queries (sqlitedb times statements, rows and commits in the driver), outside calls (keys redacted) and slow requests; admin commands log to stderr (warn; --verbose or OPENKINO_LOG for more). `logs/` stays unused: redirect stdout for a file.
   - "Argo (Iranian Hostage Drama) … (2022)": the folder year is the media server's; the strict
     search found junk and stopped there. Searches now pool until a match is clear.
   - The duplicate question showed only "this file" when the other copy was a job: Breaker Morant's

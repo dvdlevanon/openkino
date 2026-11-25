@@ -75,5 +75,6 @@ func (s *Server) putEncodeQueue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err)
 		return
 	}
+	s.events().Info("encode order changed", "first", in.VideoIDs)
 	s.getEncodeQueue(w, r)
 }

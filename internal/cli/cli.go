@@ -33,6 +33,8 @@ type IO struct {
 	Stderr io.Writer
 	// Getwd returns the current directory; replaceable in tests.
 	Getwd func() (string, error)
+	// Getenv reads the environment; nil means os.Getenv.
+	Getenv func(string) string
 	// Interactive means a person can answer questions on Stdin.
 	Interactive bool
 }

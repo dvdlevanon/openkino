@@ -17,6 +17,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/config"
 	"github.com/dvdlevanon/openkino/internal/layout"
+	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/provider"
 	"github.com/dvdlevanon/openkino/internal/store/blob/local"
 	"github.com/dvdlevanon/openkino/internal/store/state"
@@ -77,11 +78,14 @@ func NewEnv(l layout.Layout, cfg *config.Config, reg *provider.Registry, log *sl
 	}
 	return &Env{
 		L: l, Cfg: cfg, Registry: reg, Log: log,
-		HTTP: &http.Client{Timeout: 60 * time.Second},
+		HTTP: &http.Client{Timeout: 60 * time.Second, Transport: logx.Transport(nil, logx.Component(log, "outbound"))},
 		Now:  func() time.Time { return time.Now().UTC().Truncate(time.Second) },
 		blob: blob, providers: map[string]*provider.Set{},
 	}, nil
 }
+
+// DBLog is the logger for the databases (slow queries, migrations).
+func (e *Env) DBLog() *slog.Logger { return logx.Component(e.Log, "db") }
 
 // Close closes what the Env opened.
 func (e *Env) Close() error {
@@ -104,10 +108,12 @@ func (e *Env) State(ctx context.Context) (state.Store, error) {
 
 func (e *Env) stateLocked(ctx context.Context) (*statesqlite.Store, error) {
 	if e.state == nil {
-		st, err := statesqlite.Open(ctx, e.L.StateDB(), statesqlite.Options{})
+		start := time.Now()
+		st, err := statesqlite.Open(ctx, e.L.StateDB(), statesqlite.Options{Log: e.DBLog()})
 		if err != nil {
 			return nil, err
 		}
+		e.DBLog().Info("state.db open", "path", e.L.StateDB(), "took", time.Since(start))
 		e.state = st
 	}
 	return e.state, nil
@@ -131,8 +137,8 @@ func (e *Env) Providers(ctx context.Context, capability string) (*provider.Set, 
 	}
 	set, err := e.Registry.Build(map[string][]string{capability: e.Cfg.Providers[capability]},
 		func(name string) provider.Deps {
-			return provider.Deps{Settings: e.Cfg.ProviderSettingsFor(name), HTTP: e.HTTP, Usage: usage, Logger: e.Log}
-		}, e.Log)
+			return provider.Deps{Settings: e.Cfg.ProviderSettingsFor(name), HTTP: e.HTTP, Usage: usage, Logger: logx.Component(e.Log, "provider")}
+		}, logx.Component(e.Log, "provider"))
 	if err != nil {
 		// Not set up (no key, no account): the same as none configured.
 		return nil, fmt.Errorf("%s providers: %w: %w", capability, err, provider.ErrNoProviders)

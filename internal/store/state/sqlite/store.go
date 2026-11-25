@@ -8,6 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/store/sqlitedb"
@@ -22,6 +23,8 @@ var migrationFiles embed.FS
 type Options struct {
 	// Now returns the current time; nil means time.Now. Tests set it.
 	Now func() time.Time
+	// Log, if set, hears slow queries and schema migrations.
+	Log *slog.Logger
 }
 
 // Store is the SQLite state.Store.
@@ -39,13 +42,17 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{})
+	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{Log: opts.Log})
 	if err != nil {
 		return nil, err
 	}
-	if _, _, err := sqlitedb.Migrate(ctx, d, ms); err != nil {
+	from, to, err := sqlitedb.Migrate(ctx, d, ms)
+	if err != nil {
 		d.Close()
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if opts.Log != nil && from != to {
+		opts.Log.Info("state.db schema migrated", "from", from, "to", to)
 	}
 	now := opts.Now
 	if now == nil {

@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/job"
+	"github.com/dvdlevanon/openkino/internal/logx"
 )
 
 // JobDir is work/<id>.
@@ -110,10 +113,12 @@ func (e *Env) RunStep(ctx context.Context, step string, args []string, opts RunO
 			out = append(out, Outcome{Item: j.ID, Step: step, Status: StatusSkipped, Message: Stopped})
 			break
 		}
+		start := time.Now()
 		o := e.runOne(ctx, step, j.Dir(), explicit, opts, fn)
 		if o.Status == StatusSkipped && !explicit && o.Message == "" {
 			continue // not ready for this step: say nothing
 		}
+		e.logStep(ctx, o, time.Since(start))
 		out = append(out, o)
 	}
 	return out
@@ -262,4 +267,14 @@ func (e *Env) ToIdentify(args []string) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// logStep logs a job step's outcome: done at info, anything else at warn,
+// with the time it took.
+func (e *Env) logStep(ctx context.Context, o Outcome, took time.Duration) {
+	level := slog.LevelInfo
+	if o.Status == StatusFailed || o.Status == StatusNeedsHuman {
+		level = slog.LevelWarn
+	}
+	logx.Component(e.Log, "ingest").Log(ctx, level, o.Step+" "+o.Status, "job", o.Item, "took", took, "msg", o.Message)
 }
