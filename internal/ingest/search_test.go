@@ -43,6 +43,9 @@ func TestSearchLoosely(t *testing.T) {
 	junk := movieCand(1, "Argos: How Do They Really Do It?", 2022)
 	argo := movieCand(68734, "Argo", 2012)
 	sunrise := movieCand(76, "Before Sunrise", 1995)
+	liaisons := movieCand(859, "Dangerous Liaisons", 1988)
+	betrayed := movieCand(598439, "Betrayed", 2020)
+	betrayed.OriginalTitle = "Den største forbrytelsen"
 	tests := []struct {
 		name   string
 		p      nameparse.Result
@@ -65,6 +68,28 @@ func TestSearchLoosely(t *testing.T) {
 			found:  map[string][]provider.Candidate{"Before Sunrise|1995|": {sunrise}},
 			want:   []int64{76},
 			lastAt: "Before Sunrise|1995|",
+		},
+		{
+			// A misspelt word: the other word, with the year, finds it.
+			name:   "misspelt word",
+			p:      nameparse.Result{Kind: meta.KindMovie, Title: "Dangerous Liazons", Year: 1988},
+			found:  map[string][]provider.Candidate{"Dangerous|1988|": {liaisons, movieCand(2620, "Armed and Dangerous", 1986)}},
+			want:   []int64{859, 2620},
+			lastAt: "Dangerous|1988|",
+		},
+		{
+			// Another spelling of a letter, in a title in its own language.
+			name:   "transliterated word",
+			p:      nameparse.Result{Kind: meta.KindMovie, Title: "Den Stoerste Forbrytelsen", Year: 2020},
+			found:  map[string][]provider.Candidate{"Forbrytelsen|2020|": {betrayed}},
+			want:   []int64{598439},
+			lastAt: "Forbrytelsen|2020|",
+		},
+		{
+			// Without a year a single word finds too much: not looked up.
+			name:  "no year, no single words",
+			p:     nameparse.Result{Kind: meta.KindMovie, Title: "Dangerous Liazons"},
+			found: map[string][]provider.Candidate{"Dangerous||": {liaisons}},
 		},
 		{
 			// A clear match stops the search.

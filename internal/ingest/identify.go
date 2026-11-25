@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/dvdlevanon/openkino/internal/brain/match"
 	"github.com/dvdlevanon/openkino/internal/brain/nameparse"
@@ -236,13 +237,17 @@ func betterThan(ranked []match.Scored, c provider.Candidate) bool {
 
 var reDigitLetter = regexp.MustCompile(`(\d)(\pL)`)
 
+// minWord is the shortest word search looks up on its own.
+const minWord = 5
+
 // search finds candidates for a parsed name, more loosely until one is
 // clear: the name as parsed; without its year (sometimes an upload's or a
 // media server's guess); as a movie or a series, when the name said movie
 // only because it has no episode marker (a miniseries in one file); with
 // digits and letters apart ("48hrs"); its title with words dropped from
 // the end, down to two ("37 Days to war" finds "37 Days"); then from the
-// start ("BS1 Before Sunrise" finds "Before Sunrise"). What each query
+// start ("BS1 Before Sunrise" finds "Before Sunrise"); then, with a year,
+// each word on its own (a misspelt word hides the title). What each query
 // finds is pooled, so junk a strict query finds does not stop the looser
 // ones. The matcher still judges the pool, so a loose find is asked
 // about, not taken.
@@ -271,6 +276,17 @@ func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Resul
 	for w := words; len(w) > 2; {
 		w = w[1:]
 		add(strings.Join(w, " "), loose)
+	}
+	// Each word on its own, with the year only: a misspelt word finds
+	// nothing, and TMDB does not forgive it ("Dangerous Liazons", or
+	// "Stoerste" for "største"); the other word, narrowed by the year,
+	// finds it. Short words ("the", "den") find too much.
+	if p.Year != 0 && len(words) > 1 {
+		for _, w := range words {
+			if utf8.RuneCountInString(w) >= minWord {
+				queries = append(queries, provider.Query{Title: w, Year: p.Year, Kind: loose})
+			}
+		}
 	}
 	q := match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind}
 	var pool []provider.Candidate
