@@ -546,6 +546,24 @@ func TestTheme(t *testing.T) {
 	}
 }
 
+func TestUISize(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil || p.UISize != "" {
+		t.Fatalf("new profile: %q %v", p.UISize, err)
+	}
+	if err := s.SetUISize(ctx, p.ID, "large"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.UISize != "large" || got.Theme != "" {
+		t.Errorf("after setting: %+v", got)
+	}
+	if err := s.SetUISize(ctx, 999, "large"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+}
+
 func TestForgetVideo(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()

@@ -132,6 +132,15 @@ func (s *Server) putTheme(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "theme", "the themes", Themes, s.State.SetTheme)
 }
 
+// UISizes are how big the web UI can be drawn (web/src/lib/themes.js).
+var UISizes = []string{"small", "normal", "large"}
+
+// putUISize sets how big a profile's web UI is: one of UISizes, or "" for
+// normal.
+func (s *Server) putUISize(w http.ResponseWriter, r *http.Request) {
+	s.putChoice(w, r, "size", "the sizes", UISizes, s.State.SetUISize)
+}
+
 // putChoice saves a profile's choice, the body's field, among allowed
 // (named by what) with set, and returns the profile. "" is the default.
 func (s *Server) putChoice(w http.ResponseWriter, r *http.Request, field, what string, allowed []string,

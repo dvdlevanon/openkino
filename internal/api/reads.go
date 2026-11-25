@@ -34,6 +34,9 @@ type profileView struct {
 	// Theme is the profile's colour theme in the web UI; "" means the
 	// theme of its colour.
 	Theme string `json:"theme"`
+	// UISize is how big the web UI is drawn: small, normal or large; ""
+	// means normal.
+	UISize string `json:"ui_size"`
 }
 
 type styleView struct {
@@ -44,7 +47,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 

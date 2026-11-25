@@ -1,8 +1,10 @@
 // A profile's subtitle style as CSS. Pure, tested with `node --test`.
 
-// The base size is 5% of the player's height; size_percent scales it.
+// The base size is 5% of the player's height; size_percent scales it. The
+// page's zoom (the profile's UI size) is taken out: subtitles have their
+// own size.
 export function fontSize(style) {
-  return `calc(5vh * ${(style.size_percent || 100) / 100})`;
+  return `calc(5vh * ${(style.size_percent || 100) / 100} / var(--zoom, 1))`;
 }
 
 // shadow draws an outline of px pixels around the text, in eight

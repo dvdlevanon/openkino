@@ -138,3 +138,73 @@ func (b *browser) shot(name string) {
 		b.t.Fatal(err)
 	}
 }
+
+// TestUISize: the drawer's three sizes zoom the whole page, are saved in
+// the profile, keep rows dragging under the mouse, the player filling the
+// screen and the phone's top bar tappable without sideways scroll.
+func TestUISize(t *testing.T) {
+	s := libraryEnv(t).serve()
+	noa := s.newProfile("Noa")
+	path := "/api/profiles/" + strconv.FormatInt(noa, 10) + "/ui-size"
+	for _, bad := range []map[string]string{{"size": "huge"}, {"theme": "night"}} {
+		if code := s.do(http.MethodPut, path, noa, bad, nil); code != http.StatusBadRequest {
+			t.Errorf("%v: %d", bad, code)
+		}
+	}
+	b := s.browser(desktop)
+	b.as("Noa")
+	b.see("Recently added")
+	b.wait(`document.documentElement.dataset.size === "normal"`)
+	logo := func() float64 {
+		return evalAs[float64](b, `document.querySelector(".logo").getBoundingClientRect().height`)
+	}
+	normal := logo()
+	b.shot("normal")
+
+	b.click(`.themes .toggle`)
+	b.wait(`document.querySelector('[data-size-pick="normal"]').getAttribute("aria-checked") === "true"`)
+	b.click(`[data-size-pick="large"]`)
+	b.wait(`document.documentElement.dataset.size === "large"`)
+	if r := logo() / normal; r < 1.24 || r > 1.26 {
+		t.Errorf("large: the logo is %.2f times normal, want 1.25", r)
+	}
+	b.shot("large-drawer")
+	b.click(`[data-size-pick="small"]`)
+	b.wait(`document.documentElement.dataset.size === "small"`)
+	if r := logo() / normal; r < 0.89 || r > 0.91 {
+		t.Errorf("small: the logo is %.2f times normal, want 0.9", r)
+	}
+	b.click(`[data-size-pick="large"]`)
+	b.wait(`document.documentElement.dataset.size === "large"`)
+	b.run("close", chromedp.KeyEvent("\x1b"))
+	b.noHorizontalScroll()
+
+	// A dragged row follows the mouse at this size too.
+	b.eval(`(() => { const sc = [...document.querySelectorAll(".scroller")].find(s => s.querySelector(".track").children.length > 1); sc.id = "wide"; sc.style.width = "200px"; sc.scrollIntoView({ block: "center" }); return true })()`)
+	b.eval(`(document.querySelector("#wide .track").scrollLeft = 150, true)`)
+	card := `document.querySelector("#wide .track").lastElementChild.getBoundingClientRect().x`
+	x0 := evalAs[float64](b, card)
+	b.drag("#wide .track", 60)
+	if moved := evalAs[float64](b, card) - x0; moved < 59 || moved > 61 {
+		t.Errorf("the mouse moved 60px, the card %.1fpx", moved)
+	}
+
+	// A new load keeps it; the player still fills the screen.
+	b.open("/watch/tt0113277")
+	b.wait(`document.documentElement.dataset.size === "large" && !!document.querySelector(".player")`)
+	b.eval(`(() => { const r = document.querySelector(".player").getBoundingClientRect(); return Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 })()`)
+	b.shot("large-player")
+
+	// The phone: the same profile, large, still fits.
+	pb := s.browser(phone)
+	pb.as("Noa")
+	pb.see("Recently added")
+	pb.wait(`document.documentElement.dataset.size === "large"`)
+	pb.noHorizontalScroll()
+	pb.wait(`[...document.querySelectorAll("header a, header button, .tabbar a")].filter(e => e.offsetParent !== null)
+		.every(e => e.getBoundingClientRect().width >= 44 && e.getBoundingClientRect().height >= 44)`)
+	pb.click(`.themes .toggle`)
+	pb.wait(`!!document.querySelector('[data-size-pick="large"]')`)
+	pb.noHorizontalScroll()
+	pb.shot("phone-large-drawer")
+}

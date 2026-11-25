@@ -12,7 +12,7 @@ import (
 const createProfile = `-- name: CreateProfile :one
 INSERT INTO profiles (name, color, icon, keep_history, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5)
-RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme
+RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size
 `
 
 type CreateProfileParams struct {
@@ -46,12 +46,13 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.MetadataLang,
 		&i.UiLang,
 		&i.Theme,
+		&i.UiSize,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme FROM profiles WHERE id = ?1
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -71,12 +72,13 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.MetadataLang,
 		&i.UiLang,
 		&i.Theme,
+		&i.UiSize,
 	)
 	return i, err
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme FROM profiles ORDER BY keep_history DESC, name
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size FROM profiles ORDER BY keep_history DESC, name
 `
 
 func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
@@ -102,6 +104,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.MetadataLang,
 			&i.UiLang,
 			&i.Theme,
+			&i.UiSize,
 		); err != nil {
 			return nil, err
 		}
@@ -161,6 +164,23 @@ type SetProfileUILangParams struct {
 
 func (q *Queries) SetProfileUILang(ctx context.Context, arg SetProfileUILangParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setProfileUILang, arg.UiLang, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setProfileUISize = `-- name: SetProfileUISize :execrows
+UPDATE profiles SET ui_size = ?1 WHERE id = ?2
+`
+
+type SetProfileUISizeParams struct {
+	UiSize string
+	ID     int64
+}
+
+func (q *Queries) SetProfileUISize(ctx context.Context, arg SetProfileUISizeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProfileUISize, arg.UiSize, arg.ID)
 	if err != nil {
 		return 0, err
 	}

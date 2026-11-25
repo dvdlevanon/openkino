@@ -28,7 +28,10 @@ type Profile struct {
 	UILang string
 	// Theme is the profile's colour theme in the web UI; "" means the
 	// theme of its colour.
-	Theme     string
+	Theme string
+	// UISize is how big the web UI is drawn: "small", "normal" or
+	// "large"; "" means normal.
+	UISize    string
 	Style     SubtitleStyle
 	CreatedAt time.Time
 }
@@ -133,6 +136,8 @@ type Profiles interface {
 	SetUILang(ctx context.Context, id int64, language string) error
 	// SetTheme sets the profile's colour theme; "" is its colour's.
 	SetTheme(ctx context.Context, id int64, theme string) error
+	// SetUISize sets how big the profile's web UI is; "" is normal.
+	SetUISize(ctx context.Context, id int64, size string) error
 }
 
 // Watching records progress and history.

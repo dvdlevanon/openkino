@@ -81,7 +81,16 @@
   :root { --gutter: 16px; }
 }
 * { box-sizing: border-box; }
-html { background: var(--bg); }
+/* The profile's size: the whole page is zoomed, text, icons and layout
+   alike. Lengths in vh and vw grow with it; divide them by --zoom. */
+:root { --zoom: 1; }
+:root[data-size='small'] { --zoom: 0.9; }
+:root[data-size='large'] { --zoom: 1.25; }
+/* Narrow phones: the top bar's six icons must still fit. */
+@media (max-width: 480px) {
+  :root[data-size='large'] { --zoom: 1.1; }
+}
+html { background: var(--bg); zoom: var(--zoom); }
 html, body { margin: 0; color: var(--text); font-family: var(--font); }
 body { min-height: 100vh; -webkit-text-size-adjust: 100%; }
 /* The background, fixed while the page scrolls; the player covers it. */

@@ -1,21 +1,23 @@
 <script>
-  // The top bar's theme drawer: a card per theme, each a small preview of
-  // its background and accent; a pick applies at once and is saved in the
-  // active profile.
+  // The top bar's look drawer: the UI's size (small, normal, large), then a
+  // card per theme, each a small preview of its background and accent. A
+  // pick applies at once and is saved in the active profile.
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
-  import { themes, themeOf } from '../lib/themes.js';
+  import { themes, themeOf, sizes, sizeOf } from '../lib/themes.js';
   import { t } from '../lib/i18n.js';
 
   let open = $state(false);
   let box = $state();
   let error = $state('');
   const current = $derived(themeOf(session.profile));
+  const size = $derived(sizeOf(session.profile));
 
-  async function pick(id) {
+  // save puts body to the profile's what (theme, ui-size).
+  async function save(what, body) {
     error = '';
     try {
-      const p = await api.put(`/api/profiles/${session.profile.id}/theme`, { theme: id });
+      const p = await api.put(`/api/profiles/${session.profile.id}/${what}`, body);
       if (session.profile?.id === p.id) choose(p);
     } catch (e) {
       error = e.message;
@@ -33,7 +35,7 @@
 
 <div class="themes" bind:this={box}>
   <button class="toggle" class:on={open} onclick={() => (open = !open)} aria-expanded={open} aria-haspopup="true"
-    title={t('themes.label')} aria-label={t('themes.label')}>
+    title={t('themes.menu')} aria-label={t('themes.menu')}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
       <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"></path>
       <circle cx="7.5" cy="11" r="1.2" fill="currentColor"></circle><circle cx="10.5" cy="7" r="1.2" fill="currentColor"></circle>
@@ -41,11 +43,19 @@
     </svg>
   </button>
   {#if open}
-    <div class="drawer" role="menu" aria-label={t('themes.label')}>
+    <div class="drawer" role="menu" aria-label={t('themes.menu')}>
+      <p class="head">{t('sizes.label')}</p>
+      <div class="sizes">
+        {#each sizes as sz}
+          <button role="menuitemradio" aria-checked={size === sz.id} class="size" data-size-pick={sz.id} onclick={() => save('ui-size', { size: sz.id })}>
+            <span class="aa {sz.id}" aria-hidden="true">A</span>{t('sizes.' + sz.id)}
+          </button>
+        {/each}
+      </div>
       <p class="head">{t('themes.label')}</p>
       <div class="grid">
         {#each themes as th}
-          <button role="menuitemradio" aria-checked={current === th.id} class="card" data-theme-pick={th.id} onclick={() => pick(th.id)}>
+          <button role="menuitemradio" aria-checked={current === th.id} class="card" data-theme-pick={th.id} onclick={() => save('theme', { theme: th.id })}>
             <span class="preview" data-theme={th.id}>
               <span class="dot"></span><span class="line"></span><span class="line short"></span>
             </span>
@@ -66,11 +76,22 @@
   }
   .toggle:hover, .toggle.on { color: var(--accent); background: var(--surface); }
   .drawer {
-    position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; width: min(440px, calc(100vw - 32px));
+    position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; width: min(440px, calc(100vw / var(--zoom, 1) - 32px));
     padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   }
   .head { margin: 2px 4px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .size {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 8px;
+    border-radius: 10px; border: 2px solid var(--border); background: transparent; color: var(--text); font-size: 13px; font-weight: 600;
+  }
+  .size:hover { background: var(--surface-2); }
+  .size[aria-checked='true'] { border-color: var(--accent); color: var(--accent); }
+  .aa { font-weight: 700; line-height: 1; }
+  .aa.small { font-size: 13px; }
+  .aa.normal { font-size: 17px; }
+  .aa.large { font-size: 22px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .card {
     display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 2px solid transparent;

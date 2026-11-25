@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { fontSize, shadow } from './substyle.js';
 
 test('fontSize', () => {
-  assert.equal(fontSize({ size_percent: 100 }), 'calc(5vh * 1)');
-  assert.equal(fontSize({ size_percent: 150 }), 'calc(5vh * 1.5)');
-  assert.equal(fontSize({}), 'calc(5vh * 1)');
+  assert.equal(fontSize({ size_percent: 100 }), 'calc(5vh * 1 / var(--zoom, 1))');
+  assert.equal(fontSize({ size_percent: 150 }), 'calc(5vh * 1.5 / var(--zoom, 1))');
+  assert.equal(fontSize({}), 'calc(5vh * 1 / var(--zoom, 1))');
 });
 
 test('shadow', () => {

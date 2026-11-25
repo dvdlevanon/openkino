@@ -19,7 +19,7 @@
   import { session, refresh } from './lib/profile.svelte.js';
   import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
   import { setLocale } from './lib/i18n.js';
-  import { themeOf } from './lib/themes.js';
+  import { themeOf, sizeOf } from './lib/themes.js';
 
   const routes = [
     ['/', Home],
@@ -51,9 +51,11 @@
   // Everything below is keyed on it, so it is drawn again when it changes.
   const ui = $derived(setLocale(currentUI()));
 
-  // The profile's colour theme, on the root so the whole page takes it.
+  // The profile's colour theme and size, on the root so the whole page
+  // takes them.
   $effect(() => {
     document.documentElement.dataset.theme = themeOf(session.profile);
+    document.documentElement.dataset.size = sizeOf(session.profile);
   });
 </script>
 

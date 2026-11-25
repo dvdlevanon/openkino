@@ -1,6 +1,7 @@
 // The colour themes: accent, surfaces and background, one per profile
 // colour (the colours ProfileEditor offers). app.css draws each under
-// :root[data-theme=…]; the server keeps the same ids (api.Themes).
+// :root[data-theme=…]; the server keeps the same ids (api.Themes). Then
+// the UI sizes.
 
 export const themes = [
   { id: 'cinema', color: '#F2B33D' },
@@ -23,4 +24,20 @@ export function themeOf(profile) {
   if (ids.has(profile?.theme)) return profile.theme;
   const c = (profile?.color || '').toUpperCase();
   return themes.find((t) => t.color === c)?.id ?? defaultTheme;
+}
+
+// The sizes the whole UI can be drawn at (text, icons, spacing, posters):
+// app.css zooms the page by --zoom under :root[data-size=…]. The server
+// keeps the same ids (api.UISizes).
+export const sizes = [
+  { id: 'small' },
+  { id: 'normal' },
+  { id: 'large' },
+];
+
+const sizeIds = new Set(sizes.map((s) => s.id));
+
+// sizeOf is the size a profile sees: its own choice, else normal.
+export function sizeOf(profile) {
+  return sizeIds.has(profile?.ui_size) ? profile.ui_size : 'normal';
 }

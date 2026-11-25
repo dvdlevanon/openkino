@@ -94,7 +94,7 @@
 
 <style>
   .who {
-    min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: calc(100vh / var(--zoom, 1)); display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 32px; padding: 48px 16px; text-align: center;
   }
   h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 600; }

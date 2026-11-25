@@ -37,6 +37,7 @@ type Profile struct {
 	MetadataLang string
 	UiLang       string
 	Theme        string
+	UiSize       string
 }
 
 type Progress struct {

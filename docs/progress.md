@@ -108,6 +108,21 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: UI size (2026-11-25)
+
+- Asked: "add to the same drawer something that switch between 3 sizes of fonts and icons and
+  everything". Small, Normal, Large at the top of the theme drawer (now "Look: size and theme").
+- CSS `zoom` on the root (`--zoom` 0.9 / 1 / 1.25; 1.1 for Large under 480px): one place, and
+  everything in px scales with it. state.db migration 0009 `profiles.ui_size`,
+  `PUT /api/profiles/{id}/ui-size`; `api.UISizes` checked against `themes.js`.
+- Measured in Chrome before fixing: under zoom, `vh`/`vw` grow too (a 50vh box was 62.5% of the
+  window at Large), and a dragged row ran 25% ahead of the mouse (75px for 60). Subtitles divide
+  their 5vh by `--zoom` (they have their own size), as do the profile picker's full height and the
+  drawer's width; the row drag divides by `currentCSSZoom`.
+- e2e `TestUISize`: the logo is 1.25 and 0.9 times normal, a dragged card moves 60px for 60px,
+  the player fills the window, a new load and another browser keep the size, the phone has no
+  sideways scroll and 44px targets at Large. Screenshots looked at.
+
 ### After phase 10: colour themes (2026-11-25)
 
 - Asked: a colour palette (custom colour, two colours or presets?), a background that is natural

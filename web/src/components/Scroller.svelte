@@ -38,7 +38,9 @@
   }
   function move(e) {
     if (!drag) return;
-    const dx = e.clientX - drag.x;
+    // The mouse moves in screen pixels, the track scrolls in its own: they
+    // differ by the page's zoom (the profile's UI size).
+    const dx = (e.clientX - drag.x) / (track.currentCSSZoom || 1);
     if (!drag.moved && Math.abs(dx) < 6) return;
     if (!drag.moved) {
       drag.moved = dragging = true;
