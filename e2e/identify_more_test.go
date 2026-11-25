@@ -100,7 +100,9 @@ func TestCtrlCAtAQuestion(t *testing.T) {
 	if cmd.ProcessState.ExitCode() != 130 || strings.Contains(out.String(), "== process") {
 		t.Errorf("exit %d (%v); went on after Ctrl-C:\n%s", cmd.ProcessState.ExitCode(), err, out.String())
 	}
-	if r := e.Run("jobs"); strings.Contains(r.Stdout, "last error") {
+	// The job still waits with its question (ingest.sh asks after a first
+	// pass that asks nothing); the Ctrl-C itself is not recorded.
+	if r := e.Run("jobs"); !strings.Contains(r.Stdout, "no clear match") || strings.Contains(r.Stdout, "cancel") || strings.Contains(r.Stdout, "stopped") {
 		t.Errorf("Ctrl-C was recorded against the job:\n%s", r.Stdout)
 	}
 }

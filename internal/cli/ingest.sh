@@ -3,8 +3,9 @@
 #
 # Two phases, so every question comes first and the long work runs
 # unattended (overnight), one job at a time:
-#   1. plan:    scan raw/, identify every job; unclear matches and
-#               duplicates are asked right away, one after another.
+#   1. plan:    scan raw/, identify every job it can by itself; then
+#               the unclear matches and duplicates are asked, one after
+#               another, numbered ("question 3 of 9").
 #   2. process: per job, probe, encode, metadata, people, pictures,
 #               subtitles, place.
 # Then the catalog and a summary. The slow work is left to other scripts:
@@ -30,7 +31,10 @@ say() { printf '\n== %s\n' "$*"; }
 say "plan: scan raw/"
 "$ok" scan || exit 1
 
-say "plan: identify (questions now, so the rest runs on its own)"
+say "plan: identify what it can by itself"
+"$ok" identify --no-ask # exit 2: some wait for a person, asked next
+
+say "plan: questions (now, so the rest runs on its own)"
 "$ok" identify # exit 2: some jobs still wait for a person; the rest go on
 
 say "process"

@@ -113,3 +113,37 @@ func TestDuplicateShowsBoth(t *testing.T) {
 		t.Error("skipping removed a file")
 	}
 }
+
+// TestQuestionsLast: ingest.sh first identifies all it can by itself, then
+// asks the rest one after another, numbered.
+func TestQuestionsLast(t *testing.T) {
+	e := newEnv(t)
+	e.installBinary()
+	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv") // two films called Heat
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat (1995) [imdbid-tt0113277]/[1986] Heat.mkv")
+	r := e.script("1\n1\n")
+	plan, asked, ok := strings.Cut(r.Stdout, "== plan: questions")
+	if !ok {
+		t.Fatalf("no questions phase:\n%s\n%s", r.Stdout, r.Stderr)
+	}
+	if !strings.Contains(plan, "Breaking Bad S01E04") || strings.Count(plan, "needs-human") < 2 {
+		t.Errorf("the first pass did not identify what it could alone and leave the rest:\n%s", plan)
+	}
+	if strings.Contains(asked, "Breaking Bad S01E04") {
+		t.Errorf("the questions pass took a clear job again:\n%s", asked)
+	}
+	for _, q := range []string{"── question 1 of 2 ──", "── question 2 of 2 ──"} {
+		if !strings.Contains(r.Stderr, q) {
+			t.Errorf("no %q in:\n%s", q, r.Stderr)
+		}
+	}
+	if strings.Contains(r.Stderr, "of 3") {
+		t.Errorf("counted a clear job:\n%s", r.Stderr)
+	}
+	for _, id := range []string{"heat-1995-tt0113277", "heat-1986-"} {
+		if got, _ := filepath.Glob(e.Path("library", "movies", id+"*")); len(got) != 1 {
+			t.Errorf("%s is not in the library:\n%s\n%s", id, r.Stdout, r.Stderr)
+		}
+	}
+}

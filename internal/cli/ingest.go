@@ -182,8 +182,7 @@ func runStep(ctx context.Context, stdio *IO, step, name string, args []string, w
 func ingestCommands() []command {
 	return []command{
 		{name: "scan", summary: "find videos in raw/ and create a job for each new one", run: runScan},
-		stepCommand(job.StepIdentify, "work out what each job's video is (asks when unsure)", true,
-			func(e *ingest.Env) ingest.StepFunc { return e.Identify }),
+		{name: job.StepIdentify, summary: "work out what each job's video is (asks when unsure; --no-ask leaves those waiting)", run: runIdentify},
 		{name: "probe", summary: "check a job's source (or any video file) against the media spec", run: runProbe},
 		{name: job.StepEncode, summary: "a job: extract subtitles, remux; a library video id: its AV1 encode", run: runEncode},
 		stepCommand(job.StepMeta, "fetch metadata, credits and pictures into meta.json", false,
@@ -198,6 +197,64 @@ func ingestCommands() []command {
 		{name: "build", summary: "rebuild catalog.db from library/", run: runBuild},
 		{name: "check", summary: "report library problems", run: runCheck},
 	}
+}
+
+// runIdentify runs identify. --no-ask asks nothing: an unclear job waits,
+// so ingest.sh can match everything it can first and ask after. Each
+// question is headed with its job's place among those this run takes
+// ("question 3 of 9").
+func runIdentify(ctx context.Context, stdio *IO, args []string) error {
+	f := newStepFlags(stdio, job.StepIdentify, "identify [flags] [job…]")
+	noAsk := f.fs.Bool("no-ask", false, "ask nothing: jobs that need a person wait for a later run")
+	pos, err := parse(f.fs, args)
+	if err != nil {
+		return err
+	}
+	env, err := openEnv(stdio, *f.verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	if !*f.asJSON {
+		on, done := liveProgress(stdio.Stderr, env.Now)
+		env.OnProgress = on
+		defer done()
+	}
+	if *noAsk {
+		env.Ask = nil
+	}
+	fn := env.Identify
+	if env.Ask != nil {
+		total, err := env.ToIdentify(pos)
+		if err != nil {
+			return err
+		}
+		q := &numbered{Asker: env.Ask, total: total}
+		env.Ask = q
+		fn = func(ctx context.Context, j *job.Job) (string, error) {
+			q.n++
+			q.shown = false
+			return env.Identify(ctx, j)
+		}
+	}
+	res := env.RunStep(ctx, job.StepIdentify, pos, ingest.RunOptions{Force: *f.force, Waiting: true}, fn)
+	return report(stdio, *f.asJSON, job.StepIdentify, res)
+}
+
+// numbered heads the first question about each job with the job's place
+// among those the run takes.
+type numbered struct {
+	ingest.Asker
+	n, total int
+	shown    bool // the current job's heading is out
+}
+
+func (q *numbered) Ask(ctx context.Context, lines []string, prompt string) (string, error) {
+	if !q.shown {
+		q.shown = true
+		lines = append([]string{"", fmt.Sprintf("── question %d of %d ──", q.n, q.total)}, strings.TrimPrefix(strings.Join(lines, "\n"), "\n"))
+	}
+	return q.Asker.Ask(ctx, lines, prompt)
 }
 
 func runScan(ctx context.Context, stdio *IO, args []string) error {

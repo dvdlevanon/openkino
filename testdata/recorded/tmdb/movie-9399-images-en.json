@@ -1,0 +1,18 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-25): Heat (1986) with no pictures",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/9399/images",
+    "query": {
+      "include_image_language": "en,null"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 9399,
+      "posters": [],
+      "backdrops": [],
+      "logos": []
+    }
+  }
+}

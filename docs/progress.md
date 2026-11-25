@@ -145,6 +145,7 @@
   - "Beauty and the Beast - Heb": the .nfo title is the folder name; "Heb" is a tag. Cleaned now.
   - "BS1 Before Sunrise": searches now also drop words from the start.
   - A misspelt word ("Dangerous Liasons") or another spelling of a letter ("Stoerste" for "største") made TMDB find nothing: its search does not forgive them. With a year, each word of five letters or more is now also searched alone; the year narrows it and the matcher judges the pool against the full name. Checked on live TMDB: both found by themselves (tt0094947, tt11390442).
+  - ingest.sh asks last: `identify --no-ask` matches everything it can by itself first (a job that needs a person waits), then `identify` asks about the waiting ones, numbered "question n of X" (X: the jobs that run takes).
   - "Argo (Iranian Hostage Drama) … (2022)": the folder year is the media server's; the strict
     search found junk and stopped there. Searches now pool until a match is clear.
   - The duplicate question showed only "this file" when the other copy was a job: Breaker Morant's

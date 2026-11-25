@@ -244,3 +244,22 @@ func (e *Env) rel(p string) string {
 
 // abs is a root-relative path made absolute.
 func (e *Env) abs(rel string) string { return filepath.Join(e.L.Root, filepath.FromSlash(rel)) }
+
+// ToIdentify counts the jobs an identify run on args (none: every job)
+// takes: those named, or those waiting for a person or not identified yet.
+func (e *Env) ToIdentify(args []string) (int, error) {
+	if len(args) > 0 {
+		return len(args), nil
+	}
+	all, err := e.Jobs()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, j := range all {
+		if j.Status == job.StatusNeedsHuman || (j.Status == job.StatusActive && !j.Done(job.StepIdentify)) {
+			n++
+		}
+	}
+	return n, nil
+}
