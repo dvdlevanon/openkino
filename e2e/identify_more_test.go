@@ -140,8 +140,7 @@ func TestMediaServerNFO(t *testing.T) {
 }
 
 // TestPutAside: "f" at the question puts the job in failed/ with its
-// reason; the video stays in raw/, a new scan leaves it alone, and resolve
-// brings it back.
+// reason and takes the video out of raw/ with it; resolve brings both back.
 func TestPutAside(t *testing.T) {
 	e := newEnv(t)
 	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv") // two films called Heat: a question
@@ -154,14 +153,22 @@ func TestPutAside(t *testing.T) {
 	if err != nil || !strings.Contains(string(reason), "put aside to look into later") || !strings.Contains(string(reason), "openkino resolve "+r.Item) {
 		t.Fatalf("failed/%s/reason.txt: %q %v", r.Item, reason, err)
 	}
-	if !e.Exists("raw", "Heat.mkv") {
-		t.Error("the video left raw/")
+	if e.Exists("raw", "Heat.mkv") || !e.Exists("failed", r.Item, "raw", "Heat.mkv") {
+		t.Error("the video did not go to failed/ with the job")
 	}
-	if s := only(t, e.step(0, "scan"), "skipped"); !strings.Contains(s.Message, "failed earlier") {
-		t.Errorf("scan again: %+v", s)
+	if out := e.step(0, "scan"); len(out.Results) != 0 {
+		t.Errorf("scan again: %+v", out.Results)
 	}
 	if res := e.Run("resolve", r.Item, "tt0113277"); res.Code != 0 || !e.Exists("work", r.Item, "job.json") {
 		t.Errorf("resolve: exit %d\n%s%s", res.Code, res.Stdout, res.Stderr)
+	}
+	if !e.Exists("raw", "Heat.mkv") || e.Exists("work", r.Item, "raw") {
+		t.Error("resolve did not put the video back in raw/")
+	}
+	// It goes on from there to the library, raw/ left empty.
+	e.runSteps("place")
+	if !e.Exists("library", "movies", "heat-1995-tt0113277", "meta.json") || e.Exists("raw", "Heat.mkv") {
+		t.Error("the resolved job did not reach the library")
 	}
 }
 

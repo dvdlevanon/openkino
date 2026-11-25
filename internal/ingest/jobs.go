@@ -216,16 +216,21 @@ func missingBefore(j *job.Job, step string) string {
 	return ""
 }
 
-// toFailed moves a job's directory to failed/<id>/ and writes reason.txt.
+// toFailed moves a job's directory to failed/<id>/, writes reason.txt and
+// takes its source out of raw/ into it (see stashSource). A stop between
+// the two leaves the source in raw/; scan's sweep moves it then.
 func (e *Env) toFailed(j *job.Job) error {
-	if filepath.Dir(j.Dir()) == e.L.Failed() {
-		return os.WriteFile(filepath.Join(j.Dir(), "reason.txt"), []byte(j.Reason()), 0o644)
+	dst := j.Dir()
+	if filepath.Dir(dst) != e.L.Failed() {
+		dst = filepath.Join(e.L.Failed(), j.ID)
+		if err := e.blob.Move(e.rel(j.Dir()), e.rel(dst)); err != nil {
+			return err
+		}
 	}
-	dst := filepath.Join(e.L.Failed(), j.ID)
-	if err := e.blob.Move(e.rel(j.Dir()), e.rel(dst)); err != nil {
+	if err := os.WriteFile(filepath.Join(dst, "reason.txt"), []byte(j.Reason()), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dst, "reason.txt"), []byte(j.Reason()), 0o644)
+	return e.stashSource(j, dst)
 }
 
 // rel is a path relative to the root, slash-separated.

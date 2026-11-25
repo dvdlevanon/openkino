@@ -126,6 +126,13 @@
   the trash whole (archives too) once no other video or download is in it; the sweep does the
   same for leftovers, 12 Angry Men's tar.gz included. Only videos and files still downloading keep
   a folder. e2e `TestScanSweepsLeftovers` and `TestPlaceCleansRaw` (a 600 MB archive).
+- And "once ingest.sh finished, we shouldn't have things in raw": a failed job (put aside with
+  `f`, or a fatal step) takes its source with it into `failed/<job>/raw/<path as it was>` (the
+  release folder whole when nothing else in it is to ingest). `resolve` puts it back in raw/ and
+  the job goes on. Scan of raw/ first moves the sources failed jobs left there (a stop in between,
+  or jobs failed before this). Moves merge into a folder already there, so a move cut short is
+  finished next time. e2e `TestPutAside` (to the library after resolve),
+  `TestUnusableSourceGoesToFailed`.
 
 ### After phase 10: "put it aside" at the identify question (2026-11-24)
 

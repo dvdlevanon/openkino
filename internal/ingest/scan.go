@@ -38,7 +38,11 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 	if len(paths) == 0 {
 		paths = []string{e.L.Raw()}
 	}
+	whole := len(paths) == 1 && paths[0] == e.L.Raw()
 	var out Results
+	if whole {
+		out = append(out, e.stashFailed()...)
+	}
 	for _, p := range paths {
 		abs, err := filepath.Abs(p)
 		if err != nil {
@@ -51,8 +55,31 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 		}
 		out = append(out, e.scanTree(ctx, abs)...)
 	}
-	if len(paths) == 1 && paths[0] == e.L.Raw() {
+	if whole {
 		out = append(out, e.sweepRaw()...)
+	}
+	return out
+}
+
+// stashFailed takes the sources of failed jobs still in raw/ into their
+// folders in failed/: a stop between failing a job and moving its source
+// leaves it behind, and jobs failed before that rule left theirs.
+func (e *Env) stashFailed() Results {
+	var out Results
+	failed, _ := subdirs(e.L.Failed())
+	for _, d := range failed {
+		j, err := job.Load(d, job.Options{Now: e.Now})
+		if err != nil {
+			continue
+		}
+		if _, err := os.Lstat(e.abs(j.Source.Path)); err != nil {
+			continue
+		}
+		o := Outcome{Item: j.Source.Path, Step: job.StepScan, Status: StatusDone, Message: "failed earlier: moved out of raw/ to failed/" + j.ID}
+		if err := e.stashSource(j, d); err != nil {
+			o.Status, o.Message = StatusFailed, "moving it to failed/"+j.ID+": "+err.Error()
+		}
+		out = append(out, o)
 	}
 	return out
 }
@@ -62,24 +89,18 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 // raw/ that no job comes from, with no video in it and nothing still
 // downloading, goes to trash/, whatever else it holds.
 func (e *Env) sweepRaw() Results {
+	var out Results
 	entries, err := os.ReadDir(e.L.Raw())
 	if err != nil {
-		return Results{{Item: "raw/", Step: job.StepScan, Status: StatusFailed, Message: err.Error()}}
+		return append(out, Outcome{Item: "raw/", Step: job.StepScan, Status: StatusFailed, Message: err.Error()})
 	}
-	used := map[string]bool{} // raw/ folders jobs come from
+	used := map[string]bool{} // raw/ folders active jobs come from
 	jobs, _ := e.Jobs()
-	failed, _ := subdirs(e.L.Failed())
-	for _, d := range failed {
-		if j, err := job.Load(d, job.Options{Now: e.Now}); err == nil {
-			jobs = append(jobs, j)
-		}
-	}
 	for _, j := range jobs {
 		if parts := strings.SplitN(j.Source.Path, "/", 3); len(parts) == 3 {
 			used[parts[1]] = true
 		}
 	}
-	var out Results
 	for _, ent := range entries {
 		if !ent.IsDir() || strings.HasPrefix(ent.Name(), ".") || used[ent.Name()] {
 			continue

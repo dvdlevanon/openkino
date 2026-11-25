@@ -229,7 +229,7 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 	lines = append(lines,
 		"  tt…) an IMDb id, or its IMDb link",
 		"  n) it is not on IMDb: keep it under its own id ("+hasher.OKID(j.Source.OSHash)+")",
-		"  f) put it aside in failed/ to look into later (it stays in raw/)",
+		"  f) put it aside in failed/ to look into later (its files go with it)",
 		"  s) skip it for now")
 	for range 5 {
 		ans, err := e.Ask.Ask(ctx, lines, "choice: ")

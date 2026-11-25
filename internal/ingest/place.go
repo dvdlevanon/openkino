@@ -218,10 +218,27 @@ func posterFiles(dir string) []string {
 }
 
 // cleanRaw sends what is left of the source in raw/ to the trash: the
-// highest folder above it in raw/ that holds nothing else still to ingest
-// (see pending), as one piece, or else just the job's files. What else is
-// in such a folder is the release's clutter: screenshots, samples, notes.
+// release's folder as one piece (see rawTop), or else just the job's files.
+// What else is in such a folder is the release's clutter: screenshots,
+// samples, notes, archives.
 func (e *Env) cleanRaw(j *job.Job) error {
+	paths, err := e.rawLeft(j)
+	if err != nil {
+		return err
+	}
+	for _, p := range paths {
+		if _, err := e.blob.Trash(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// rawLeft is what of j's source is still in raw/, root-relative: the
+// highest folder above it in raw/ that holds nothing else still to ingest
+// (see pending), as one piece, or else those of the job's files that are
+// still there.
+func (e *Env) rawLeft(j *job.Job) ([]string, error) {
 	own := map[string]bool{}
 	for _, p := range append([]string{j.Source.Path}, j.Source.Extras...) {
 		own[e.abs(p)] = true
@@ -231,10 +248,10 @@ func (e *Env) cleanRaw(j *job.Job) error {
 	for dir := filepath.Dir(e.abs(j.Source.Path)); strings.HasPrefix(dir, raw+string(filepath.Separator)); dir = filepath.Dir(dir) {
 		busy, err := pending(dir, own)
 		if errors.Is(err, os.ErrNotExist) {
-			continue // gone already: a crash after it was trashed
+			continue // gone already: a crash after it was moved
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if busy {
 			break
@@ -242,18 +259,15 @@ func (e *Env) cleanRaw(j *job.Job) error {
 		top = dir
 	}
 	if top != "" {
-		_, err := e.blob.Trash(e.rel(top))
-		return err
+		return []string{e.rel(top)}, nil
 	}
+	var out []string
 	for _, p := range append([]string{j.Source.Path}, j.Source.Extras...) {
-		if _, err := os.Lstat(e.abs(p)); errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if _, err := e.blob.Trash(p); err != nil {
-			return err
+		if _, err := os.Lstat(e.abs(p)); err == nil {
+			out = append(out, p)
 		}
 	}
-	return nil
+	return out, nil
 }
 
 // downloading are the names of files still being downloaded.

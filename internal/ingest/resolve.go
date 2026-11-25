@@ -22,7 +22,8 @@ const NotOnIMDb = "none"
 
 // Resolve fixes a job's match by hand: imdbID is the movie's or the
 // series' IMDb id (the season and episode still come from the name), or
-// NotOnIMDb. A job in failed/ comes back to work/. Identify then runs
+// NotOnIMDb. A job in failed/ comes back to work/, its source back to
+// raw/. Identify then runs
 // again on it, keeping the person's match and asking about duplicates, so
 // the job continues.
 func (e *Env) Resolve(ctx context.Context, arg, imdbID string) Results {
@@ -40,6 +41,9 @@ func (e *Env) Resolve(ctx context.Context, arg, imdbID string) Results {
 		return fail(fmt.Errorf("%q is not an IMDb title id (tt…) or %q", imdbID, NotOnIMDb))
 	}
 	if filepath.Dir(j.Dir()) == e.L.Failed() {
+		if err := e.unstashSource(j.Dir()); err != nil {
+			return fail(err)
+		}
 		dst := e.JobDir(j.ID)
 		if err := e.blob.Move(e.rel(j.Dir()), e.rel(dst)); err != nil {
 			return fail(err)

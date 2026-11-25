@@ -404,12 +404,27 @@ func TestUnusableSourceGoesToFailed(t *testing.T) {
 	if err != nil || !strings.Contains(string(reason), "probe: the file is cut short") {
 		t.Errorf("reason.txt: %s %v", reason, err)
 	}
-	// The source stays in raw/, and scanning again does not bring the job back.
-	if !e.Exists("raw", "Heat (1995)", "Heat.1995.1080p.mkv") {
-		t.Error("source gone")
+	// The source goes with the job, its folder whole: raw/ is left empty,
+	// and scanning again finds nothing.
+	if e.Exists("raw", "Heat (1995)") || !e.Exists("failed", r.Item, "raw", "Heat (1995)", "Heat.1995.1080p.mkv") {
+		t.Error("the source did not go to failed/ with the job")
 	}
-	if r := only(t, e.step(0, "scan"), "skipped"); !strings.Contains(r.Message, "failed earlier") {
-		t.Errorf("rescan: %+v", r)
+	if out := e.step(0, "scan"); len(out.Results) != 0 {
+		t.Errorf("rescan: %+v", out.Results)
+	}
+	// A source left in raw/ (a stop right after failing, or a job failed
+	// by an older openkino) is moved by the next scan, not scanned again.
+	if err := os.MkdirAll(e.Path("raw", "Heat (1995)"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(e.Path("failed", r.Item, "raw", "Heat (1995)", "Heat.1995.1080p.mkv"), e.Path("raw", "Heat (1995)", "Heat.1995.1080p.mkv")); err != nil {
+		t.Fatal(err)
+	}
+	if s := only(t, e.step(0, "scan"), "done"); !strings.Contains(s.Message, "moved out of raw/ to failed/"+r.Item) {
+		t.Errorf("rescan with the source back: %+v", s)
+	}
+	if e.Exists("raw", "Heat (1995)") || !e.Exists("failed", r.Item, "raw", "Heat (1995)", "Heat.1995.1080p.mkv") {
+		t.Error("the sweep did not move the source to failed/")
 	}
 	if c := e.Run("check"); c.Code != 1 || !strings.Contains(c.Stdout, "failed: see reason.txt") {
 		t.Errorf("check: %s", c.Stdout)
