@@ -50,6 +50,12 @@ func TestMatch(t *testing.T) {
 		{"punctuation and ampersand", Query{"Fast and Furious 6", 2013, ""}, []provider.Candidate{movie(82992, "Fast & Furious 6", 2013, 50)}, 82992, 0.99, 1, "the title matches"},
 		{"apostrophes", Query{"Oceans Eleven", 2001, ""}, []provider.Candidate{movie(161, "Ocean's Eleven", 2001, 50)}, 161, 0.99, 1, "the title matches"},
 		{"none", Query{"Heat", 1995, ""}, nil, 0, 0, 0, "no candidates"},
+		// Only one has the title and the year exactly: clear, though the
+		// runner-up is close.
+		{"exact beats close", Query{"Beauty and the Beast", 1991, meta.KindMovie},
+			[]provider.Candidate{movie(10020, "Beauty and the Beast", 1991, 80), movie(5, "Beauty and the Beasts", 1991, 1)}, 10020, 0.99, 1, "the title matches, so does the year"},
+		{"two exact stay ambiguous", Query{"After Hours", 1985, meta.KindMovie},
+			[]provider.Candidate{movie(10843, "After Hours", 1985, 20), movie(7, "After Hours", 1985, 1)}, 10843, 0, 0.5, "fit about equally"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

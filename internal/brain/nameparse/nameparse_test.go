@@ -55,6 +55,8 @@ func TestMovies(t *testing.T) {
 		{"(1970) Beneath The Planet Of The Apes 1080p (moviesbyrizzo upl) (2022)/(1970) Beneath The Planet Of The Apes 1080p (moviesbyrizzo upl).mp4",
 			want{kind: m, title: "Beneath The Planet Of The Apes", year: 1970, minConf: 0.8}},
 		{"(500) Days of Summer (2009)/500 Days of Summer (2009)  [1080p x265 10bit FS69 Joy].mp4", want{kind: m, title: "500 Days of Summer", year: 2009, minConf: 0.8}},
+		// A year in square brackets before the title too.
+		{"[1985] After Hours.avi", want{kind: m, title: "After Hours", year: 1985, minConf: 0.8}},
 		{"[YTS.MX] Parasite (2019) [1080p] [BluRay] [5.1]/Parasite.2019.1080p.BluRay.x264.AAC5.1-[YTS.MX].mp4", want{kind: m, title: "Parasite", year: 2019, minConf: 0.8}},
 		{"Star.Wars.Episode.IV.A.New.Hope.1977.1080p.mkv", want{kind: m, title: "Star Wars Episode IV A New Hope", year: 1977, minConf: 0.8}},
 		{"Mission.Impossible.Dead.Reckoning.Part.One.2023.mkv", want{kind: m, title: "Mission Impossible Dead Reckoning Part One", year: 2023, minConf: 0.8}},
@@ -167,6 +169,9 @@ func TestNFO(t *testing.T) {
 			NFO: "<movie><title>37 Days to war (BBC) (2014) (someone upl)</title><year>2014</year></movie>"}, want{kind: m, title: "37 Days to war", year: 2014, minConf: 0.8}},
 		// A title as a person wrote it is kept, words like "Web" too.
 		{Input{Path: "cw.mkv", NFO: "<movie><title>Charlotte's Web</title><year>1973</year></movie>"}, want{kind: m, title: "Charlotte's Web", year: 1973, minConf: 0.8}},
+		// A media server's .nfo with the folder's name as its title: cleaned too ("- Heb").
+		{Input{Path: "Beauty and the Beast - Heb (1991)/היפה והחיה 1991.avi", NFO: "<movie><title>Beauty and the Beast - Heb</title><year>1991</year></movie>"},
+			want{kind: m, title: "Beauty and the Beast", year: 1991, minConf: 0.8}},
 	}
 	for _, tt := range tests {
 		check(t, tt.in, Rules{}.Parse(tt.in), tt.want)

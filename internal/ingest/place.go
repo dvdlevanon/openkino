@@ -274,8 +274,9 @@ func (e *Env) rawLeft(j *job.Job) ([]string, error) {
 var downloading = []string{".part", ".partial", ".crdownload", ".!qb", ".!ut", ".tmp", ".download"}
 
 // pending reports whether dir still holds something ingest may want,
-// besides the files in skip: a video that is not a sample, or a file still
-// downloading. Anything else (archives, images, notes) is the release's
+// besides the files in skip: a video that is a title (see notTitle: not
+// a sample, an extra or a temporary file), or a file still downloading.
+// Anything else (archives, images, notes) is the release's
 // clutter: once its video is placed, it goes to the trash with the folder.
 func pending(dir string, skip map[string]bool) (bool, error) {
 	busy := false
@@ -290,9 +291,11 @@ func pending(dir string, skip map[string]bool) (bool, error) {
 		if err != nil {
 			return err
 		}
-		name := d.Name()
-		sample := reSample.MatchString(strings.TrimSuffix(name, filepath.Ext(name))) && fi.Size() < sampleMax
-		if (hasExt(p, videoExts) && !sample) || hasExt(p, downloading) {
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		if (hasExt(p, videoExts) && notTitle(rel, false, fi.Size()) == "") || hasExt(p, downloading) {
 			busy = true
 			return filepath.SkipAll
 		}

@@ -30,8 +30,9 @@ const (
 	ByHuman = "human"
 )
 
-// ErrDropped means a person chose to keep the library's copy: the source
-// went to the trash and the job is over.
+// ErrDropped means the job is over without a title: a person chose to
+// keep the library's copy (the source went to the trash), or the file is
+// not a title of its own.
 var ErrDropped = errors.New("dropped")
 
 // VideoID is the id of the video a match is: the movie's, or the episode's.
@@ -49,6 +50,12 @@ func VideoID(m *job.Match) string {
 // (resolve) is kept. Then, if the title is already in the library, it asks
 // which copy to keep.
 func (e *Env) Identify(ctx context.Context, j *job.Job) (string, error) {
+	// A job an older scan made for what is not a title (an extra in
+	// Featurettes/, a temporary file) ends here; the file goes with the
+	// rest of its release.
+	if why := notTitle(strings.TrimPrefix(j.Source.Path, "raw/"), true, j.Source.SizeBytes); why != "" {
+		return "", fmt.Errorf("not a title of its own: %s; it goes to the trash with its release: %w", why, ErrDropped)
+	}
 	if j.Match == nil || j.Match.By != ByHuman {
 		m, err := e.match(ctx, j)
 		if err != nil {
@@ -108,7 +115,14 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 		}
 		c, err := md.Lookup(ctx, hint, kind)
 		if err == nil {
-			return e.accept(ctx, md, c, p, ByHint, p.Reason, 1)
+			doubt, byLength, err := e.hintDoubt(ctx, md, j, c)
+			if err != nil {
+				return nil, err
+			}
+			if doubt == "" {
+				return e.accept(ctx, md, c, p, ByHint, p.Reason, 1)
+			}
+			return e.askDoubt(ctx, md, j, c, p, doubt, byLength)
 		}
 		if !errors.Is(err, provider.ErrNotFound) {
 			return nil, err
@@ -132,16 +146,106 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 	return e.askMatch(ctx, md, j, p, d)
 }
 
+// Below clipMinutes a file's length says nothing about which title it is.
+const clipMinutes = 10
+
+// hintDoubt says why the title a movie's id leads to may not be the file,
+// "" when nothing speaks against it. Media servers put ids in folder names
+// and .nfo files from their own guess, and guess wrong: "After Hours
+// (2024) [imdbid-…]" around "[1985] After Hours.avi", a 44-minute
+// documentary's id around the 152-minute film. Doubts: the file's own
+// name has a year more than one off the title's; the file's length is far
+// from the title's runtime (more than 25 minutes and 30%; extended cuts
+// stay within that). byLength tells which.
+func (e *Env) hintDoubt(ctx context.Context, md provider.MetadataProvider, j *job.Job, c provider.Candidate) (doubt string, byLength bool, err error) {
+	if c.Kind != meta.KindMovie {
+		return "", false, nil
+	}
+	label := fmt.Sprintf("%s (%s)", c.Title, yearOr(c.Year))
+	fp := nameparse.Rules{}.Parse(nameparse.Input{Path: filepath.Base(j.Source.Path)})
+	if fp.Year != 0 && c.Year != 0 && (fp.Year-c.Year > 1 || c.Year-fp.Year > 1) {
+		return fmt.Sprintf("the id in the folder or .nfo is %s, but the file name says %d", label, fp.Year), false, nil
+	}
+	r, err := e.Prober.Probe(ctx, e.abs(j.Source.Path))
+	if err != nil {
+		return "", false, nil //nolint:nilerr // an unreadable file is probe's to report; the length just cannot be checked
+	}
+	file := int((r.DurationMS + 30000) / 60000)
+	if file < clipMinutes {
+		return "", false, nil
+	}
+	t, err := md.Title(ctx, c.IDs, c.Kind, nil)
+	if errors.Is(err, provider.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if t.RuntimeMin <= 0 {
+		return "", false, nil
+	}
+	diff := file - t.RuntimeMin
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > 25 && diff*100 > 30*max(file, t.RuntimeMin) {
+		return fmt.Sprintf("the id in the folder or .nfo is %s, %d min long, but the file is %d min", label, t.RuntimeMin, file), true, nil
+	}
+	return "", false, nil
+}
+
+// askDoubt asks about a movie whose id is in doubt: the id's title, and
+// what the file's own name finds. A year alone is no reason to ask when
+// nothing the file's name finds fits it better than the id's title (the
+// year in a file name is often wrong); a length that does not fit is (half
+// a film, a documentary's id).
+func (e *Env) askDoubt(ctx context.Context, md provider.MetadataProvider, j *job.Job, c provider.Candidate, p nameparse.Result, doubt string, byLength bool) (*job.Match, error) {
+	fp := nameparse.Rules{}.Parse(nameparse.Input{Path: filepath.Base(j.Source.Path)})
+	pool := []provider.Candidate{c}
+	if fp.Title != "" {
+		found, err := search(ctx, md, fp)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range found {
+			if f.IDs.TMDB != c.IDs.TMDB || f.Kind != c.Kind {
+				pool = append(pool, f)
+			}
+		}
+	}
+	d := match.Rules{}.Match(match.Query{Title: fp.Title, Year: fp.Year, Kind: fp.Kind}, pool)
+	if !byLength && !betterThan(d.Ranked, c) {
+		return e.accept(ctx, md, c, p, ByHint, p.Reason+"; "+doubt+", and nothing fits that better", 1)
+	}
+	d.Reason = doubt
+	return e.askMatch(ctx, md, j, fp, d)
+}
+
+// betterThan reports whether a candidate other than c scores above it.
+func betterThan(ranked []match.Scored, c provider.Candidate) bool {
+	best, own := 0.0, 0.0
+	for _, r := range ranked {
+		if r.Candidate.IDs.TMDB == c.IDs.TMDB && r.Candidate.Kind == c.Kind {
+			own = max(own, r.Score)
+		} else {
+			best = max(best, r.Score)
+		}
+	}
+	return best > own
+}
+
 var reDigitLetter = regexp.MustCompile(`(\d)(\pL)`)
 
-// search finds candidates for a parsed name, more loosely until some come:
-// the name as parsed; without its year (sometimes an upload's year); as a
-// movie or a series, when the name said movie only because it has no
-// episode marker (a miniseries in one file); with digits and letters
-// apart ("48hrs"); then its title with words
-// dropped from the end, down to two ("37 Days to war" finds "37 Days").
-// The matcher still judges what comes, so a loose find is asked about,
-// not taken.
+// search finds candidates for a parsed name, more loosely until one is
+// clear: the name as parsed; without its year (sometimes an upload's or a
+// media server's guess); as a movie or a series, when the name said movie
+// only because it has no episode marker (a miniseries in one file); with
+// digits and letters apart ("48hrs"); its title with words dropped from
+// the end, down to two ("37 Days to war" finds "37 Days"); then from the
+// start ("BS1 Before Sunrise" finds "Before Sunrise"). What each query
+// finds is pooled, so junk a strict query finds does not stop the looser
+// ones. The matcher still judges the pool, so a loose find is asked
+// about, not taken.
 func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Result) ([]provider.Candidate, error) {
 	var queries []provider.Query
 	add := func(title, kind string) {
@@ -159,20 +263,39 @@ func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Resul
 	if split := reDigitLetter.ReplaceAllString(p.Title, "$1 $2"); split != p.Title {
 		add(split, loose) // "48hrs" is "48 Hrs."
 	}
-	for w := strings.Fields(p.Title); len(w) > 2; {
+	words := strings.Fields(p.Title)
+	for w := words; len(w) > 2; {
 		w = w[:len(w)-1]
 		add(strings.Join(w, " "), loose)
 	}
-	for _, q := range queries {
-		cands, err := md.Search(ctx, q)
+	for w := words; len(w) > 2; {
+		w = w[1:]
+		add(strings.Join(w, " "), loose)
+	}
+	q := match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind}
+	var pool []provider.Candidate
+	seen := map[string]bool{}
+	for _, sq := range queries {
+		cands, err := md.Search(ctx, sq)
 		if err != nil && !errors.Is(err, provider.ErrNotFound) {
 			return nil, err
 		}
-		if len(cands) > 0 {
-			return cands, nil
+		added := false
+		for _, c := range cands {
+			key := fmt.Sprintf("%s %s %d %s %d", c.Provider, c.Kind, c.IDs.TMDB, c.IDs.IMDb, c.Year)
+			if c.IDs.TMDB == 0 && c.IDs.IMDb == "" {
+				key += " " + c.Title
+			}
+			if !seen[key] {
+				seen[key], added = true, true
+				pool = append(pool, c)
+			}
+		}
+		if d := (match.Rules{}).Match(q, pool); added && d.Best != nil && d.Confidence >= match.AutoAccept {
+			break
 		}
 	}
-	return nil, nil
+	return pool, nil
 }
 
 func hintText(x meta.IDs) string {
@@ -223,8 +346,17 @@ func (e *Env) askMatch(ctx context.Context, md provider.MetadataProvider, j *job
 	}
 	lines = append(lines, "  "+d.Reason)
 	shown := d.Ranked[:min(len(d.Ranked), 8)]
+	same := map[string]int{} // candidates that read alike get a line of their story
+	label := func(c provider.Candidate) string { return fmt.Sprintf("%s (%s), %s", c.Title, yearOr(c.Year), c.Kind) }
+	for _, r := range shown {
+		same[label(r.Candidate)]++
+	}
 	for i, r := range shown {
-		lines = append(lines, fmt.Sprintf("  %d) %s (%s), %s; score %.2f", i+1, r.Candidate.Title, yearOr(r.Candidate.Year), r.Candidate.Kind, r.Score))
+		line := fmt.Sprintf("  %d) %s; score %.2f", i+1, label(r.Candidate), r.Score)
+		if same[label(r.Candidate)] > 1 {
+			line += ": " + orNone(clip(r.Candidate.Overview, 70))
+		}
+		lines = append(lines, line)
 	}
 	lines = append(lines,
 		"  tt…) an IMDb id, or its IMDb link",
@@ -395,9 +527,10 @@ func (e *Env) checkDuplicate(ctx context.Context, j *job.Job) error {
 	}
 	where := ""
 	var existing string
+	var other *job.Job
 	if dir, ok := e.LibraryDir(m); ok {
 		where, existing = "in the library at "+e.rel(dir), dir
-	} else if other := e.otherJob(j); other != nil {
+	} else if other = e.otherJob(j); other != nil {
 		where = "also job " + other.ID + " (" + other.Source.Path + ")"
 	} else {
 		return nil
@@ -406,12 +539,14 @@ func (e *Env) checkDuplicate(ctx context.Context, j *job.Job) error {
 		return fmt.Errorf("%s is %s: run identify on a terminal to choose: %w", VideoID(m), where, ErrNeedsHuman)
 	}
 	lines := []string{"", fmt.Sprintf("%s (%s) is %s.", m.Title, VideoID(m), where)}
-	if existing != "" {
+	// Both copies side by side, so the choice can be made on what they are.
+	switch {
+	case existing != "":
 		lines = append(lines, "  in the library: "+describeMeta(existing))
+	case other != nil:
+		lines = append(lines, "  the other file: "+e.describeFile(ctx, other.Source.Path, other.Source.SizeBytes))
 	}
-	if r, err := e.Prober.Probe(ctx, e.abs(j.Source.Path)); err == nil {
-		lines = append(lines, "  this file:      "+describeProbe(r, j.Source.SizeBytes))
-	}
+	lines = append(lines, "  this file:      "+e.describeFile(ctx, j.Source.Path, j.Source.SizeBytes))
 	lines = append(lines,
 		"  k) keep the one already there (this file goes to the trash)",
 		"  r) replace it with this file",
@@ -479,8 +614,18 @@ func describeMeta(dir string) string {
 			subs = append(subs, s.Language)
 		}
 	}
-	return fmt.Sprintf("%dx%d %s %s, %s, audio: %s, subtitles: %s", p.Video.Width, p.Video.Height, p.Video.Codec, p.Video.HDR,
-		diskspace.Human(uint64(p.SizeBytes)), strings.Join(audio, ", "), orNone(strings.Join(subs, ", ")))
+	return fmt.Sprintf("%dx%d %s %s, %s, %s, audio: %s, subtitles: %s", p.Video.Width, p.Video.Height, p.Video.Codec, p.Video.HDR,
+		minutes(p.DurationMS), diskspace.Human(uint64(p.SizeBytes)), strings.Join(audio, ", "), orNone(strings.Join(subs, ", ")))
+}
+
+// describeFile describes a source file for a person choosing between
+// copies: what probe says, else its name and size.
+func (e *Env) describeFile(ctx context.Context, rel string, size int64) string {
+	r, err := e.Prober.Probe(ctx, e.abs(rel))
+	if err != nil {
+		return fmt.Sprintf("%s, %s (could not read it: %v)", filepath.Base(rel), diskspace.Human(uint64(size)), err)
+	}
+	return describeProbe(r, size) + ", " + filepath.Base(rel)
 }
 
 func describeProbe(r *probe.Result, size int64) string {
@@ -494,9 +639,25 @@ func describeProbe(r *probe.Result, size int64) string {
 			subs = append(subs, orUnknown(s.Language))
 		}
 	}
-	return fmt.Sprintf("%dx%d %s %s, %s, audio: %s, subtitles inside: %s", r.Video.Width, r.Video.Height, r.Video.Codec, r.Video.HDR,
-		diskspace.Human(uint64(size)), strings.Join(audio, ", "), orNone(strings.Join(subs, ", ")))
+	return fmt.Sprintf("%dx%d %s %s, %s, %s, audio: %s, subtitles inside: %s", r.Video.Width, r.Video.Height, r.Video.Codec, r.Video.HDR,
+		minutes(r.DurationMS), diskspace.Human(uint64(size)), strings.Join(audio, ", "), orNone(strings.Join(subs, ", ")))
 }
+
+// clip shortens s to about n characters, at a word.
+func clip(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= n {
+		return string(r)
+	}
+	cut := string(r[:n])
+	if i := strings.LastIndexByte(cut, ' '); i > n/2 {
+		cut = cut[:i]
+	}
+	return cut + "…"
+}
+
+// minutes is a duration as "122 min".
+func minutes(ms int64) string { return fmt.Sprintf("%d min", (ms+30000)/60000) }
 
 func orUnknown(s string) string {
 	if s == "" {

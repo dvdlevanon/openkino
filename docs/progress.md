@@ -133,6 +133,30 @@
   or jobs failed before this). Moves merge into a folder already there, so a move cut short is
   finished next time. e2e `TestPutAside` (to the library after resolve),
   `TestUnusableSourceGoesToFailed`.
+- "so many questions, i don't think they all make sense": the NAS run asked 25 questions in the
+  first 270 jobs of raw/. Reproduced on a copy of the whole raw/ (names, .nfo and subtitle files
+  as they are, stand-in videos with each video's real length) against live TMDB, old binary vs
+  new. Why each was asked, and what changed:
+  - 21 were extras (Featurettes/, Behind the scenes clips of Almost Famous, Chicago, Crazy Stupid
+    Love, Coming Home): scan made jobs of them, the folder's id matched them to the film, and each
+    then asked "also job …". Now extras folders and `….tmp.mp4` (Avatar's interrupted conversion
+    left by an older tool) are not titles: not scanned, trashed with the release; a job an older
+    scan made for one ends at identify.
+  - "Beauty and the Beast - Heb": the .nfo title is the folder name; "Heb" is a tag. Cleaned now.
+  - "BS1 Before Sunrise": searches now also drop words from the start.
+  - "Argo (Iranian Hostage Drama) … (2022)": the folder year is the media server's; the strict
+    search found junk and stopped there. Searches now pool until a match is clear.
+  - The duplicate question showed only "this file" when the other copy was a job: Breaker Morant's
+    1080p copy went to the trash and the 720p one was kept. It now shows both (and the length).
+  - Not asked before, but wrong: three Jellyfin ids were someone else's (After Hours 2024 for
+    "[1985] After Hours", a 27-min BTTF II special, a 45-min Dark Knight documentary). A movie's id is
+    now checked against the file's length and its own year. Cause Célèbre (file says 1989, the TV
+    film is 1987) stays automatic: nothing fits 1989 better.
+  - Result: 9 questions left, each needed: those 3 ids, Beanpole "pt1" (71 of 134 min), two real
+    duplicates (Hebrew and English Beauty and the Beast, two Before Sunsets), and three names TMDB
+    cannot find (Dangerous "Liasons", "Stoerste" for største, Die Hard 4 "(20070)").
+  - Tests: TestHintDoubts, TestNotTitles, TestDuplicateShowsBoth, TestSearchLoosely, TestNotTitle,
+    match "exact beats close", nameparse "[1985] After Hours" and "- Heb"; all fail without the change.
 
 ### After phase 10: "put it aside" at the identify question (2026-11-24)
 

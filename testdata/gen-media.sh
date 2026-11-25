@@ -102,6 +102,12 @@ truncated_mkv() {
 	head -c "$(($(stat -c %s "$full") / 2))" "$full" >"$out/truncated.mkv"
 }
 
+# An hour of a tiny still picture: a length to check against a title's
+# runtime, in a few kilobytes.
+hour_mkv() {
+	ff -f lavfi -i color=c=black:s=16x16:r=1 -t 3600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$out/hour.mkv"
+}
+
 # Not a video at all.
 not_video() {
 	printf 'this is not a video\n' >"$out/not_video.mkv"
@@ -118,6 +124,7 @@ main() {
 	hevc_hdr10_mkv
 	hevc_hlg_mkv
 	truncated_mkv
+	hour_mkv
 	not_video
 }
 

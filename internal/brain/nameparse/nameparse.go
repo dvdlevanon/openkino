@@ -87,7 +87,8 @@ var (
 	// A year as a word: a bare number followed by one ("28 Weeks Later
 	// 2007 1080p") starts a movie's title, not an episode.
 	reWordYear = regexp.MustCompile(`(?:^|[ ._\-(\[])(?:19|20)\d{2}(?:$|[ ._\-)\]])`)
-	reLeadYear = regexp.MustCompile(`^\(((?:19|20)\d{2})\)[ ._-]+`)
+	reLeadYear = regexp.MustCompile(`^[(\[]((?:19|20)\d{2})[)\]][ ._-]*`)
+	reEndYear  = regexp.MustCompile(`\s*\((?:19|20)\d{2}\)\s*$`)
 	reBrackets = regexp.MustCompile(`\[[^\]]*\]|\{[^}]*\}`)
 	reParens   = regexp.MustCompile(`\([^)]*\)`)
 	reGroup    = regexp.MustCompile(`-([A-Za-z0-9]+)$`)
@@ -152,7 +153,7 @@ func (Rules) Parse(in Input) Result {
 			r.Kind = ""
 			r.Confidence, r.Reason = 0, "an episode, but no series name in the file or its folders"
 		}
-		return withHints(r, in.NFO)
+		return withHints(r, in.NFO, lastDir(dirs))
 	}
 
 	// A movie: the file name, unless the folder says more.
@@ -177,20 +178,29 @@ func (Rules) Parse(in Input) Result {
 	default:
 		r.Confidence, r.Reason = 0.5, "a title but no year"
 	}
-	return withHints(r, in.NFO)
+	return withHints(r, in.NFO, lastDir(dirs))
 }
 
-// withHints applies the .nfo and lets hard hints decide.
-func withHints(r Result, nfo string) Result {
+func lastDir(dirs []string) string {
+	if len(dirs) == 0 {
+		return ""
+	}
+	return dirs[len(dirs)-1]
+}
+
+// withHints applies the .nfo and lets hard hints decide. folder is the
+// name of the file's folder.
+func withHints(r Result, nfo, folder string) Result {
 	if nfo != "" {
-		// The .nfo's title and year win. A title that is the file name, or
-		// has brackets, is cleaned like a file name: media servers write
-		// the file name there when they know nothing better ("37 Days to
-		// war (BBC) (2014) (someone upl)"). Others are kept as written.
+		// The .nfo's title and year win. A title that is the file name or
+		// the folder's, or has brackets, is cleaned like a file name:
+		// media servers write those there when they know nothing better
+		// ("37 Days to war (BBC) (2014) (someone upl)", "Beauty and the
+		// Beast - Heb"). Others are kept as written.
 		fromNFO := false
 		if m := reNFOTitle.FindStringSubmatch(nfo); m != nil && strings.TrimSpace(m[1]) != "" {
 			t, y := html.UnescapeString(strings.TrimSpace(m[1])), 0
-			if t == r.Release || strings.ContainsAny(t, "([{") {
+			if t == r.Release || (folder != "" && t == strings.TrimSpace(reEndYear.ReplaceAllString(folder, ""))) || strings.ContainsAny(t, "([{") {
 				t, y = titleYear(t)
 			}
 			if t != "" {
@@ -324,12 +334,14 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 
 // titleYear reads "Title (Year)" or a release name "Title.Year.1080p…".
 func titleYear(s string) (string, int) {
-	s = stripBrackets(s)
-	// "(1970) Title …": a year in parentheses before the title is a
-	// deliberate one; it wins over any later year (often an upload's).
-	if m := reLeadYear.FindStringSubmatch(s); m != nil {
-		return cutAtTag(words(reParens.ReplaceAllString(s[len(m[0]):], " "))), atoi(m[1])
+	// "(1970) Title …" or "[1985] Title": a year in brackets before the
+	// title is a deliberate one; it wins over any later year (often an
+	// upload's).
+	if m := reLeadYear.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
+		rest := stripBrackets(strings.TrimSpace(s)[len(m[0]):])
+		return cutAtTag(words(reParens.ReplaceAllString(rest, " "))), atoi(m[1])
 	}
+	s = stripBrackets(s)
 	year := 0
 	// The last plausible year that stands alone and is not the very first
 	// word ("1917", "2001 A Space Odyssey").

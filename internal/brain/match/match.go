@@ -83,7 +83,10 @@ func (Rules) Match(q Query, candidates []provider.Candidate) Decision {
 	})
 	best := ranked[0]
 	d := Decision{Best: &ranked[0].Candidate, Confidence: best.Score, Reason: best.Why, Ranked: ranked}
-	if len(ranked) > 1 && ranked[1].Score >= best.Score-closeScore && best.Score > 0 {
+	// Close runners-up make it ambiguous, unless only the best has both
+	// the title and the year exactly.
+	exact := best.Score >= 0.999 && len(ranked) > 1 && ranked[1].Score < 0.999
+	if len(ranked) > 1 && ranked[1].Score >= best.Score-closeScore && best.Score > 0 && !exact {
 		second := ranked[1]
 		why := "the year does not tell them apart"
 		if q.Year == 0 {

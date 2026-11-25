@@ -1,0 +1,39 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-25): the 1986 Heat, for the answer to a doubted id",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/9399",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 9399,
+      "imdb_id": "tt0091183",
+      "title": "Heat",
+      "original_title": "Heat",
+      "original_language": "en",
+      "release_date": "1986-03-14",
+      "runtime": 101,
+      "status": "Released",
+      "overview": "A Las Vegas bodyguard with a gambling problem.",
+      "genres": [
+        {
+          "id": 28,
+          "name": "Action"
+        }
+      ],
+      "credits": {
+        "cast": [],
+        "crew": []
+      },
+      "external_ids": {
+        "imdb_id": "tt0091183"
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

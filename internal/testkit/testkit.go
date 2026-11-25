@@ -31,6 +31,7 @@ const (
 	HEVCHDR10         = "hevc_hdr10.mkv"          // HDR10 signalling and mastering metadata
 	HEVCHLG           = "hevc_hlg.mkv"            // HLG signalling
 	Truncated         = "truncated.mkv"           // cut in half
+	Hour              = "hour.mkv"                // an hour long, no audio: a length to check
 	NotVideo          = "not_video.mkv"           // text with a video extension
 )
 

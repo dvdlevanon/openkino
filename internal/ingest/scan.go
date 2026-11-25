@@ -124,6 +124,42 @@ func (e *Env) sweepRaw() Results {
 	return out
 }
 
+// extrasDirs are the folders a release keeps its extras in, as Jellyfin,
+// Plex and Kodi name them: featurettes, interviews, deleted scenes…
+// Their videos are not titles of their own.
+var extrasDirs = map[string]bool{
+	"featurettes": true, "extras": true, "behind the scenes": true, "deleted scenes": true,
+	"interviews": true, "scenes": true, "shorts": true, "trailers": true, "clips": true,
+	"other": true, "bonus": true, "bonus features": true, "special features": true,
+}
+
+// notTitle says why a video file is not a title to ingest, "" if it is
+// one: a sample; an extra, in a folder like Featurettes/ (below the top
+// folder, when inRelease: raw/Featurettes/ itself may be anything); or a
+// temporary file ("….tmp.mp4", what an interrupted conversion leaves).
+// rel is the file's path below the folder looked at.
+func notTitle(rel string, inRelease bool, size int64) string {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	name := parts[len(parts)-1]
+	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	dirs := parts[:len(parts)-1]
+	if inRelease && len(dirs) > 0 {
+		dirs = dirs[1:]
+	}
+	for _, d := range dirs {
+		if extrasDirs[strings.ToLower(strings.TrimSpace(d))] {
+			return "an extra (" + d + "/)"
+		}
+	}
+	switch {
+	case reSample.MatchString(stem) && size < sampleMax:
+		return "a sample"
+	case strings.HasSuffix(strings.ToLower(stem), ".tmp"):
+		return "a temporary file"
+	}
+	return ""
+}
+
 func (e *Env) scanTree(ctx context.Context, root string) Results {
 	// Videos by folder, so loose files can be matched to them.
 	dirs := map[string][]string{}
@@ -154,7 +190,7 @@ func (e *Env) scanTree(ctx context.Context, root string) Results {
 			if err != nil {
 				return err
 			}
-			if reSample.MatchString(strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))) && fi.Size() < sampleMax {
+			if rel, err := filepath.Rel(e.L.Raw(), p); err == nil && notTitle(rel, true, fi.Size()) != "" {
 				return nil
 			}
 			dirs[dir] = append(dirs[dir], p)

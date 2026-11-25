@@ -1,0 +1,18 @@
+{
+  "note": "hand-written (2026-11-25): no series called Heat, for the loose search of an ambiguous movie name",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/tv",
+    "query": {
+      "query": "Heat"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 0,
+      "total_results": 0,
+      "results": []
+    }
+  }
+}
