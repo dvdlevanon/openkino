@@ -522,6 +522,30 @@ func TestUILang(t *testing.T) {
 	}
 }
 
+func TestTheme(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil || p.Theme != "" {
+		t.Fatalf("new profile: %q %v", p.Theme, err)
+	}
+	if err := s.SetTheme(ctx, p.ID, "candy"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.Theme != "candy" || got.UILang != "" || got.Color != "#7FB7E8" {
+		t.Errorf("after setting: %+v", got)
+	}
+	if err := s.SetTheme(ctx, p.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.Theme != "" {
+		t.Errorf("back to the colour's: %+v", got)
+	}
+	if err := s.SetTheme(ctx, 999, "candy"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+}
+
 func TestForgetVideo(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()

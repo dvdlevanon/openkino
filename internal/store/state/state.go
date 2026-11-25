@@ -25,7 +25,10 @@ type Profile struct {
 	MetadataLang string
 	// UILang is the language of the profile's interface; "" means the
 	// config's default.
-	UILang    string
+	UILang string
+	// Theme is the profile's colour theme in the web UI; "" means the
+	// theme of its colour.
+	Theme     string
 	Style     SubtitleStyle
 	CreatedAt time.Time
 }
@@ -128,6 +131,8 @@ type Profiles interface {
 	SetMetadataLang(ctx context.Context, id int64, language string) error
 	// SetUILang sets the profile's interface language; "" is the default.
 	SetUILang(ctx context.Context, id int64, language string) error
+	// SetTheme sets the profile's colour theme; "" is its colour's.
+	SetTheme(ctx context.Context, id int64, theme string) error
 }
 
 // Watching records progress and history.

@@ -137,6 +137,18 @@ func (s *Store) SetUILang(ctx context.Context, id int64, language string) error 
 	return nil
 }
 
+// SetTheme sets a profile's colour theme; "" is the theme of its colour.
+func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
+	n, err := s.q.SetProfileTheme(ctx, db.SetProfileThemeParams{ID: id, Theme: theme})
+	if err != nil {
+		return fmt.Errorf("profile %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("profile %d: %w", id, state.ErrNotFound)
+	}
+	return nil
+}
+
 // SetSubtitleStyle saves a profile's subtitle style.
 func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.SubtitleStyle) error {
 	n, err := s.q.SetSubtitleStyle(ctx, db.SetSubtitleStyleParams{
@@ -153,7 +165,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},

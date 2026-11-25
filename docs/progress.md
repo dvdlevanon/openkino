@@ -108,6 +108,28 @@
 - e2e `TestAudioStopgap` (ingest.sh leaves the audio; `audio` fixes it), `TestAudioStopgapEncodeSh`,
   `TestSubtitleQuotaQueuesRequests` (list, hint, subs.sh), `TestInit` (subs.sh written).
 
+### After phase 10: colour themes (2026-11-25)
+
+- Asked: a colour palette (custom colour, two colours or presets?), a background that is natural
+  and fun and matches, chosen from a drawer in the top bar, stored in the profile. Agreed: presets
+  only, one per profile colour, a new profile in its colour's theme, glows plus a faint motif.
+- state.db migration 0008: `profiles.theme` (`''`: its colour's). `PUT /api/profiles/{id}/theme`
+  (`putChoice`, shared with the two language endpoints, which now also refuse unknown fields by
+  name). `api.Themes` and `web/src/lib/themes.js` are one list; `web/messages_test.go` checks they
+  agree and that app.css draws each. ProfileEditor's colours come from the theme list.
+- app.css: tokens per `[data-theme]` (root and the drawer's previews); the background is
+  `body::before` (two radial glows) and `body::after` (the accent through an SVG mask, faded
+  downward). The home hero's shade and the scroller arrows take the theme's background.
+- Existing profiles take their colour's theme on the next load; the guest (grey) gets Plain.
+- The palette icon made the phone top bar too wide with the language menu (it shows with two
+  metadata languages, as on the NAS): `TestUIPhone` caught icons squeezed to 43px. Below 480px the
+  wordmark is hidden (the tab bar's Home goes home) and the icons never shrink; `TestUITheme` runs
+  with the language menu and checks every top-bar icon is 44px on a phone.
+- Tests: store `TestTheme`, `themes.test.js`, e2e `TestAPITheme` and `TestUITheme` (default from the
+  colour, the drawer, accent and background change, a new load keeps it, another browser sees it,
+  the phone drawer without sideways scroll). `OPENKINO_SHOTS=<dir>` saves the test's screenshots;
+  all eight were looked at.
+
 ### After phase 10: ids from Jellyfin folders; raw/ leftovers after Ctrl-C (2026-11-25)
 
 - Regression from "an IMDb id knows its kind" (95eb32a): with an IMDb id in the name and a TMDB id

@@ -89,7 +89,7 @@
   .item[aria-checked='true'] .dot { border-color: var(--accent); background: var(--accent); }
   .error { margin: 6px 8px; font-size: 13px; }
   @media (max-width: 720px) {
-    .langs { margin-inline-end: 0; }
+    .langs { margin-inline-end: 0; flex-shrink: 0; }
     .lang { padding: 0 8px; }
   }
 </style>

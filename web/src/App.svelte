@@ -19,6 +19,7 @@
   import { session, refresh } from './lib/profile.svelte.js';
   import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
   import { setLocale } from './lib/i18n.js';
+  import { themeOf } from './lib/themes.js';
 
   const routes = [
     ['/', Home],
@@ -49,6 +50,11 @@
   // The interface's language: the profile's, else the config's default.
   // Everything below is keyed on it, so it is drawn again when it changes.
   const ui = $derived(setLocale(currentUI()));
+
+  // The profile's colour theme, on the root so the whole page takes it.
+  $effect(() => {
+    document.documentElement.dataset.theme = themeOf(session.profile);
+  });
 </script>
 
 <svelte:document onclick={interceptLinks} />

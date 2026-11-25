@@ -3,11 +3,12 @@
   import { langs, loadLangs } from '../lib/langs.svelte.js';
   import { languageName } from '../lib/catalog.js';
   import { t } from '../lib/i18n.js';
+  import { themes } from '../lib/themes.js';
   // Name, colour, icon and languages of a profile, new or existing.
   loadLangs();
   let { profile = null, onsave, oncancel } = $props();
 
-  const colors = ['#F2B33D', '#7FB7E8', '#9ED3A4', '#E89A7F', '#C7B8F0', '#E8D27F', '#F28DB2', '#808080'];
+  const colors = themes.map((th) => th.color); // each colour has its theme
   const icons = ['🦁', '🐯', '🐻', '🐼', '🐨', '🐸', '🐵', '🦊', '🐱', '🐶', '🐰', '🦄', '🐙', '🐢', '🦉', '🐧',
     '🦖', '🐬', '🚀', '⚽', '🎸', '🎨', '🌈', '⭐', '🌻', '🍕', '🍦', '👑', '🤖', '👻', '🧙', '🦸'];
 

@@ -1,6 +1,7 @@
 <script>
   import Avatar from './Avatar.svelte';
   import LangMenu from './LangMenu.svelte';
+  import ThemeMenu from './ThemeMenu.svelte';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
   import { session } from '../lib/profile.svelte.js';
@@ -46,6 +47,7 @@
     <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
   </form>
   <LangMenu />
+  <ThemeMenu />
   <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
   </a>
@@ -90,5 +92,10 @@
     .grow { flex: 1 1 0; }
     .find { display: inline-flex; }
     .logo { font-size: 20px; }
+    .queue, .find, .me { flex-shrink: 0; }
+  }
+  /* Narrow phones: six icons fill the bar; the tab bar's Home is the way home. */
+  @media (max-width: 480px) {
+    .logo { display: none; }
   }
 </style>

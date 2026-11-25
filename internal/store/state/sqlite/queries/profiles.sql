@@ -23,3 +23,6 @@ UPDATE profiles SET metadata_lang = sqlc.arg(metadata_lang) WHERE id = sqlc.arg(
 
 -- name: SetProfileUILang :execrows
 UPDATE profiles SET ui_lang = sqlc.arg(ui_lang) WHERE id = sqlc.arg(id);
+
+-- name: SetProfileTheme :execrows
+UPDATE profiles SET theme = sqlc.arg(theme) WHERE id = sqlc.arg(id);

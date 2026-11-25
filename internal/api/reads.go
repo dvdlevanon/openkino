@@ -31,6 +31,9 @@ type profileView struct {
 	// UILang is the language of the profile's interface; "" means the
 	// default (languages.default_ui).
 	UILang string `json:"ui_lang"`
+	// Theme is the profile's colour theme in the web UI; "" means the
+	// theme of its colour.
+	Theme string `json:"theme"`
 }
 
 type styleView struct {
@@ -41,7 +44,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 

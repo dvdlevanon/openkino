@@ -113,36 +113,51 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
 // putMetadataLang sets the language a profile sees metadata in: one of
 // languages.metadata, or "" for the default.
 func (s *Server) putMetadataLang(w http.ResponseWriter, r *http.Request) {
-	s.putLang(w, r, "languages.metadata", s.Cfg.MetadataLangs, s.State.SetMetadataLang)
+	s.putChoice(w, r, "language", "languages.metadata", s.Cfg.MetadataLangs, s.State.SetMetadataLang)
 }
 
 // putUILang sets the language of a profile's interface: one of
 // languages.ui, or "" for the default.
 func (s *Server) putUILang(w http.ResponseWriter, r *http.Request) {
-	s.putLang(w, r, "languages.ui", s.Cfg.UILangs, s.State.SetUILang)
+	s.putChoice(w, r, "language", "languages.ui", s.Cfg.UILangs, s.State.SetUILang)
 }
 
-// putLang saves a profile's choice among allowed (key names them in
-// openkino.yaml) with set, and returns the profile.
-func (s *Server) putLang(w http.ResponseWriter, r *http.Request, key string, allowed []string,
+// Themes are the web UI's colour themes, one per profile colour; the UI
+// draws them (web/src/lib/themes.js).
+var Themes = []string{"cinema", "night", "forest", "sunset", "dusk", "sunny", "candy", "plain"}
+
+// putTheme sets a profile's colour theme: one of Themes, or "" for the
+// theme of its colour.
+func (s *Server) putTheme(w http.ResponseWriter, r *http.Request) {
+	s.putChoice(w, r, "theme", "the themes", Themes, s.State.SetTheme)
+}
+
+// putChoice saves a profile's choice, the body's field, among allowed
+// (named by what) with set, and returns the profile. "" is the default.
+func (s *Server) putChoice(w http.ResponseWriter, r *http.Request, field, what string, allowed []string,
 	set func(context.Context, int64, string) error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
 		return
 	}
-	var in struct {
-		Language string `json:"language"`
-	}
+	var in map[string]string
 	if err := readJSON(r, &in); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if in.Language != "" && !slices.Contains(allowed, in.Language) {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not one of %s %v", in.Language, key, allowed))
+	for k := range in {
+		if k != field {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("bad request body: unknown field %q", k))
+			return
+		}
+	}
+	v := in[field]
+	if v != "" && !slices.Contains(allowed, v) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("%q is not one of %s %v", v, what, allowed))
 		return
 	}
-	err = set(r.Context(), id, in.Language)
+	err = set(r.Context(), id, v)
 	switch {
 	case errors.Is(err, state.ErrNotFound):
 		writeError(w, http.StatusNotFound, err)

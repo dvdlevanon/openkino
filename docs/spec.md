@@ -252,7 +252,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 
 | Table | Holds |
 | --- | --- |
-| `profiles` | Name, colour, icon, keep-history flag, subtitle style (size, colour, outline, font), metadata language (`''`: the config's default) |
+| `profiles` | Name, colour, icon, keep-history flag, subtitle style (size, colour, outline, font), metadata language (`''`: the config's default), colour theme (`''`: its colour's) |
 | `progress` | Profile, video id, position, duration, watched flag, updated time |
 | `subtitle_choice` | Video id (or series id as default) → chosen subtitle file |
 | `subtitle_sync` | Video id + subtitle file → sync map (anchors, each holding or sliding) |
@@ -301,6 +301,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/audio/{videoId}` | Choose an audio track |
 | `GET /api/languages` | The configured subtitle languages (for the browse filter) and metadata languages, with their defaults |
 | `PUT /api/profiles/{id}/metadata-language` | The language a profile sees titles, overviews, bios and posters in (`""`: the default) |
+| `PUT /api/profiles/{id}/theme` | A profile's colour theme: one of the themes (`cinema`, `night`, `forest`, `sunset`, `dusk`, `sunny`, `candy`, `plain`), or `""` for its colour's; anything else is a 400 |
 | `GET /api/encode-queue` | Titles waiting for their encode, in queue order, with source size, duration and an estimate |
 | `PUT /api/encode-queue` | Save a new order (the full list of video ids) |
 
@@ -319,7 +320,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Browse | By genre, year/decade, actor, director, producer, company; filters: type, watched, genre, has subtitles in a language; sort |
 | Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
-| Phone | Same screens in a single column with a bottom tab bar |
+| Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
 | Navigation | Home, Browse (movies and series, filtered by type there), People, History; no separate Movies and Series entries |
 
 **Behaviour**
@@ -328,6 +329,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 - Right-to-left subtitle languages (e.g. Hebrew, Arabic) render right-to-left; so do titles, overviews and bios in them. The UI itself is English.
 - **Metadata language per profile.** Each profile sees titles, overviews, episode names, bios and posters in its language: its own choice (profile settings, or the header's switch, which moves to the next language), else `languages.default_metadata`; a field missing in that language falls back to the next language in `languages.metadata`, a poster first to one without text. The server picks per request, so a change needs no rebuild. Genres, people's names and slugs stay as they are. Search finds a title by its name in any language.
 - **Interface language per profile.** Buttons, menus and messages come in English or Hebrew (`languages.ui` in `openkino.yaml` lists those offered, `languages.default_ui` the default; openkino ships `en` and `he`). Each profile chooses in profile settings, or in the top bar's language menu (a globe): two short lists, the interface's language and the titles', each language named in itself, applied at once. A right-to-left language lays the whole page out right to left, except the player's controls and timeline, which stay left to right as in every video player. The server's home rows and up-next reasons carry their kind and arguments, worded by the interface; genres are translated by id. The server's own messages (errors, "find more" results) stay in English.
+- **Colour theme per profile.** Eight dark themes, one per profile colour (Cinema amber, the default; Night blue; Forest green; Sunset coral; Dusk lavender; Sunny yellow; Candy pink; Plain grey). Each is designed whole: accent, the text on it, surfaces tinted toward it, and a background of soft glows in its colours at the top of the page with a faint motif (film perforations, stars, leaves, waves, moons, suns, confetti; Plain has none), drawn in CSS, fixed while the page scrolls, never animated; the player stays black. Presets only, no custom colours: each is checked to stay readable. A profile sees its colour's theme until it picks one in the top bar's theme drawer (a palette icon: a preview card per theme, applied at once and saved in the profile, so every device shows it). The profile picker shows the default.
 - No library editing in the UI, except subtitle choice, sync, "find more", marking watched and ordering the encode queue.
 - Progress saves every few seconds and on pause or close; resume is the default action everywhere.
 

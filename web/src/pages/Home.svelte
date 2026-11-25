@@ -124,7 +124,7 @@
   }
   .shade {
     flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 48px;
-    background: linear-gradient(to top, rgba(14, 15, 18, 0.92), rgba(14, 15, 18, 0.35) 60%, rgba(14, 15, 18, 0.1));
+    background: linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 35%, transparent) 60%, color-mix(in srgb, var(--bg) 10%, transparent));
   }
   .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--accent); }
   h1 { font-size: clamp(36px, 5vw, 56px); font-weight: 700; line-height: 1; }

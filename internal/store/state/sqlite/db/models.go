@@ -36,6 +36,7 @@ type Profile struct {
 	Icon         string
 	MetadataLang string
 	UiLang       string
+	Theme        string
 }
 
 type Progress struct {

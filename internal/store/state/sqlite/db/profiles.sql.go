@@ -12,7 +12,7 @@ import (
 const createProfile = `-- name: CreateProfile :one
 INSERT INTO profiles (name, color, icon, keep_history, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5)
-RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang
+RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme
 `
 
 type CreateProfileParams struct {
@@ -45,12 +45,13 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.Icon,
 		&i.MetadataLang,
 		&i.UiLang,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang FROM profiles WHERE id = ?1
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -69,12 +70,13 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.Icon,
 		&i.MetadataLang,
 		&i.UiLang,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang FROM profiles ORDER BY keep_history DESC, name
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme FROM profiles ORDER BY keep_history DESC, name
 `
 
 func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
@@ -99,6 +101,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.Icon,
 			&i.MetadataLang,
 			&i.UiLang,
+			&i.Theme,
 		); err != nil {
 			return nil, err
 		}
@@ -124,6 +127,23 @@ type SetProfileMetadataLangParams struct {
 
 func (q *Queries) SetProfileMetadataLang(ctx context.Context, arg SetProfileMetadataLangParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setProfileMetadataLang, arg.MetadataLang, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setProfileTheme = `-- name: SetProfileTheme :execrows
+UPDATE profiles SET theme = ?1 WHERE id = ?2
+`
+
+type SetProfileThemeParams struct {
+	Theme string
+	ID    int64
+}
+
+func (q *Queries) SetProfileTheme(ctx context.Context, arg SetProfileThemeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProfileTheme, arg.Theme, arg.ID)
 	if err != nil {
 		return 0, err
 	}

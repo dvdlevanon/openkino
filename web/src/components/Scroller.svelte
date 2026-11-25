@@ -106,7 +106,7 @@
   :global([dir='rtl']) .prev { background: linear-gradient(to left, var(--bg) 20%, transparent); }
   :global([dir='rtl']) .next { background: linear-gradient(to right, var(--bg) 20%, transparent); }
   .arrow svg {
-    border-radius: 50%; background: rgba(14, 15, 18, .75); border: 1px solid var(--border);
+    border-radius: 50%; background: color-mix(in srgb, var(--bg) 75%, transparent); border: 1px solid var(--border);
     padding: 8px; width: 44px; height: 44px; box-sizing: border-box;
   }
   .scroller:hover .arrow, .arrow:focus-visible { opacity: 1; }
