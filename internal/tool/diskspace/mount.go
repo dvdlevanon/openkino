@@ -11,7 +11,7 @@ import (
 // it is, and its space.
 type Filesystem struct {
 	Device     string // "8:2": the same for every path on it
-	MountPoint string // "/mnt/nas/jellyfin"
+	MountPoint string // "/mnt/media"
 	Source     string // "/dev/sda2"; "" if unknown
 	Type       string // "btrfs", "ext4"; "" if unknown
 	Space
