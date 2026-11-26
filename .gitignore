@@ -6,3 +6,4 @@
 /testdata/.gen.lock
 /web/dist/*
 !/web/dist/.gitkeep
+/CLAUDE.local.md
