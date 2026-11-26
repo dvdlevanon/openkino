@@ -95,8 +95,10 @@ func (e Encoder) MakeShapedPlan(r *probe.Result, rep probe.Report, s Shape) (Pla
 	for _, a := range audio {
 		args = append(args, "-map", "0:"+strconv.Itoa(a.StreamIndex))
 	}
-	// Stream tags (language, title) are kept; the source's global tags are not.
-	args = append(args, "-map_metadata:g", "-1")
+	// Stream tags (language, title) are kept; the source's global tags are
+	// not. Nor are chapters: in an MP4 they become a text track, a stream
+	// the media spec does not allow; meta.json keeps them instead.
+	args = append(args, "-map_metadata:g", "-1", "-map_chapters", "-1")
 
 	if len(rep.Video) > 0 && !s.CopyVideo {
 		p.Mode = ModeEncode

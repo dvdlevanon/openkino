@@ -145,6 +145,9 @@ func (e *Env) stopgap(ctx context.Context, lv libVideo, work string) (string, er
 	v := lv.video
 	path := filepath.Join(lv.dir, meta.FileName)
 	src := filepath.Join(lv.dir, v.File)
+	if err := e.keepChapters(ctx, v, src); err != nil {
+		return "", err
+	}
 	final := filepath.Join(lv.dir, EncodedName)
 	tmp := filepath.Join(lv.dir, stopgapName)
 	why := strings.Join(stopgapReasons(v, lv.language), "; ")

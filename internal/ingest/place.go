@@ -58,6 +58,17 @@ func (e *Env) Place(ctx context.Context, j *job.Job) (string, error) {
 	case *meta.Episode:
 		x.Video.File, x.Video.Probe, x.AddedAt = name, &p, now
 	}
+	// Chapters come from the source as it came: a remuxed video.mp4 has
+	// none. On a second try the source may be in the folder already.
+	from := e.abs(j.Source.Path)
+	if _, err := os.Stat(from); err != nil {
+		from = video
+	}
+	if v := videoOf(doc); v != nil {
+		if err := e.keepChapters(ctx, v, from); err != nil {
+			return "", err
+		}
+	}
 	if err := meta.Complete(doc); err != nil {
 		return "", fmt.Errorf("meta.json is not complete: %w: %w", err, ErrFatal)
 	}

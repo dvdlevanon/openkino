@@ -5,12 +5,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/dvdlevanon/openkino/internal/meta"
 	statesqlite "github.com/dvdlevanon/openkino/internal/store/state/sqlite"
 	"github.com/dvdlevanon/openkino/internal/testkit"
+	"github.com/dvdlevanon/openkino/internal/tool/probe"
 )
 
 // TestDeferredEncode: ingest.sh puts titles in the library with their
@@ -115,6 +117,49 @@ func TestDeferredEncode(t *testing.T) {
 
 // TestEncodeSwapCutShort: a crash after the encoded file was renamed into
 // place but before meta.json said so: the next encode finishes the swap
+
+// TestChapters: a film whose source has chapters is placed (a remux at
+// ingest) and an episode's is encoded later, and neither fails: the
+// chapters stay out of video.mp4 (an MP4 makes them a text track, which
+// the media spec refuses) and are kept in meta.json instead.
+func TestChapters(t *testing.T) {
+	e := newEnv(t)
+	e.installBinary()
+	e.AddRaw(testkit.Media(t, testkit.AV1OpusChapters), "Heat (1995)/"+heatRelease+".mkv")
+	e.AddRaw(testkit.Media(t, testkit.H264Chapters), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mp4")
+	if r := e.script(""); r.Code != 0 {
+		t.Fatalf("ingest.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	if r := runScript(t, e.Root, "encode.sh", ""); r.Code != 0 || !strings.Contains(r.Stdout, "done: 1 encoded") {
+		t.Fatalf("encode.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
+	}
+	want := []meta.Chapter{{StartMS: 0, EndMS: 1000, Title: "Opening"}, {StartMS: 1000, EndMS: 2000, Title: "The End"}}
+	for _, dir := range []string{
+		e.Path("library", "movies", "heat-1995-tt0113277"),
+		e.Path("library", "series", "breaking-bad-2008-tt0903747", "s01", "e04"),
+	} {
+		doc, err := meta.Load(filepath.Join(dir, "meta.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v *meta.Video
+		switch x := doc.(type) {
+		case *meta.Movie:
+			v = x.Video
+		case *meta.Episode:
+			v = x.Video
+		}
+		if v == nil || v.File != "video.mp4" || !reflect.DeepEqual(v.Chapters, want) {
+			t.Errorf("%s: video %+v", dir, v)
+			continue
+		}
+		r, err := probe.Prober{}.Probe(context.Background(), filepath.Join(dir, "video.mp4"))
+		if err != nil || r.Extra != 0 || !probe.Check(r).Compliant() {
+			t.Errorf("%s/video.mp4: %+v, %v", dir, r, err)
+		}
+	}
+}
+
 // without encoding again.
 func TestEncodeSwapCutShort(t *testing.T) {
 	e := newEnv(t)

@@ -105,6 +105,7 @@ Every title in `library/` is one MP4 with AV1 video, all original audio tracks i
 | Video | AV1, 10-bit 4:2:0, SVT-AV1 via ffmpeg | Source resolution kept, 4K included, never upscaled; HDR stays HDR (HDR10 metadata kept, HLG kept as HLG), SDR stays SDR; CRF and preset in config |
 | Audio | AAC, every source track kept | Channels as in the source (5.1 stays 5.1), no extra stereo track; language and title tags kept |
 | Subtitles | WebVTT, UTF-8, `subs/<lang>.<source-id>.vtt` | Never burned in; text subs extracted from the source |
+| Chapters | Not in the MP4; in `meta.json` (`video.chapters`: start, end, title) | Read from the source before any remux or encode: an MP4 keeps chapters as a text track, a stream the spec does not allow. Kept for a later player feature |
 | Images | Resized copies of every original | JPEG: common, easy to work with, and Go writes it with no extra library |
 
 - **Skip work when possible:** a source that is already AV1 with compliant audio is only remuxed, not re-encoded.
@@ -460,6 +461,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-26 | Chapters are kept in `meta.json`, not in the MP4 (where they are a text track that failed every encode of a source with chapters) |
 | 2026-11-26 | A series chosen for one episode is chosen for the show's other episodes in the same `raw/` folder: asked once per show, not per episode |
 | 2026-11-25 | Identify asks less and catches more: extras and temporary files are not titles; loose searches pool and drop leading words; an exact title and year is clear; a media server's id is checked against the file's length and year; the duplicate question shows both files |
 | 2026-11-25 | A failed job takes its source out of raw/ into failed/<job>/raw/…; resolve puts it back. After ingest.sh, raw/ holds only what is still to ingest |

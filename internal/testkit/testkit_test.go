@@ -39,6 +39,19 @@ func TestMediaFixtures(t *testing.T) {
 		})
 	}
 
+	t.Run("chapters", func(t *testing.T) {
+		for _, n := range []string{AV1OpusChapters, H264Chapters} {
+			out, err := exec.Command("ffprobe", "-v", "error", "-show_chapters", "-of", "compact", Media(t, n)).CombinedOutput()
+			if err != nil || strings.Count(string(out), "chapter|") != 2 || !strings.Contains(string(out), "tag:title=The End") {
+				t.Errorf("%s: %v\n%s", n, err, out)
+			}
+		}
+		out, _ := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "compact", Media(t, H264Chapters)).CombinedOutput()
+		if !strings.Contains(string(out), "codec_type=data") {
+			t.Errorf("%s keeps its chapters without a text track:\n%s", H264Chapters, out)
+		}
+	})
+
 	t.Run("broken files exist", func(t *testing.T) {
 		for _, n := range []string{Truncated, NotVideo} {
 			if err := exec.Command("ffprobe", "-v", "error", "-show_format", Media(t, n)).Run(); n == NotVideo && err == nil {

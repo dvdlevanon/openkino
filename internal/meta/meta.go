@@ -180,6 +180,16 @@ type Video struct {
 	Source    *Source    `json:"source,omitempty"`
 	Probe     *Probe     `json:"probe,omitempty"`
 	Subtitles []Subtitle `json:"subtitles,omitempty"`
+	// Chapters are the source's chapters (named points in the film), kept
+	// here because the library's MP4 carries none.
+	Chapters []Chapter `json:"chapters,omitempty"`
+}
+
+// Chapter is a named stretch of a video.
+type Chapter struct {
+	StartMS int64  `json:"start_ms"`
+	EndMS   int64  `json:"end_ms"`
+	Title   string `json:"title,omitempty"`
 }
 
 // Source is the file the video was made from, as it arrived in raw/.

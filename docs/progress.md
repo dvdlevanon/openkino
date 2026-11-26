@@ -98,6 +98,27 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: chapters in meta.json, not in the MP4 (2026-11-26)
+
+- A real `encode.sh` run encoded Cast Away for 27 minutes, then threw it away: "the encoded file
+  does not meet the media spec or is not as long as the source". Its source has chapters, ffmpeg
+  copies them by default, and an MP4 keeps them as a text track: a data stream, which `probe`
+  counts as extra. Two ingest jobs (AV1 + Opus MKVs with 32 and 10 chapters, no data stream)
+  failed at `place` the same way ("remux: 1 extra stream"): openkino's own remux made the track.
+  Every source with chapters failed, so none had lost them.
+- The encoder passes `-map_chapters -1` (remux, audio-only, full encode, stopgap). Chapters are read
+  from the source (`Prober.Chapters`, `ffprobe -show_chapters`) into `meta.json` as
+  `video.chapters` (`start_ms`, `end_ms`, `title`): by `place` at ingest (from the source in raw/,
+  or the one already in the folder on a second try), and by a library encode and a stopgap before
+  the source is replaced. Unreadable chapters are logged and skipped. Not in `catalog.db` or the
+  API yet: kept for a later player feature.
+- A failed encode now says why: "the encoded file is not kept: it does not meet the media spec:
+  remux: 1 extra stream(s) …" or "it lasts 2:20:01, the source 2:23:46".
+- Tests: fixtures `av1_opus_chapters.mkv`, `h264_chapters.mp4` (two chapters, the MP4's as a text
+  track); `TestChapters` (probe), `TestChaptersStayOut` (encode; fails without the flag with the
+  real message), e2e `TestChapters` (a remux at ingest and an encode later, both with their
+  chapters in meta.json and nothing extra in video.mp4; fails with the old binary like Cast Away).
+
 ### After phase 10: a series is asked once per show (2026-11-26)
 
 - The first series in a real ingest asked 127 questions: every episode of "After Life" was its own

@@ -221,6 +221,28 @@ func TestCoverArtAndImageSubtitles(t *testing.T) {
 	}
 }
 
+// TestChapters reads chapters from both fixtures that have them (an MKV's
+// own, an MP4's text track), and none from one without.
+func TestChapters(t *testing.T) {
+	want := []Chapter{{StartMS: 0, EndMS: 1000, Title: "Opening"}, {StartMS: 1000, EndMS: 2000, Title: "The End"}}
+	for _, f := range []string{testkit.AV1OpusChapters, testkit.H264Chapters} {
+		got, err := Prober{}.Chapters(ctx, testkit.Media(t, f))
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, %v", f, got, err)
+		}
+	}
+	if got, err := (Prober{}).Chapters(ctx, testkit.Media(t, testkit.H264AAC)); err != nil || got != nil {
+		t.Errorf("no chapters: %+v, %v", got, err)
+	}
+	if _, err := parseChapters([]byte(`{"chapters":[{"start_time":"x","end_time":"1"}]}`)); err == nil {
+		t.Error("a bad time was read")
+	}
+	if got, err := parseChapters([]byte(`{"chapters":[{"start_time":"1.5","end_time":"62.0005"}]}`)); err != nil ||
+		!reflect.DeepEqual(got, []Chapter{{StartMS: 1500, EndMS: 62001}}) {
+		t.Errorf("untitled chapter: %+v, %v", got, err)
+	}
+}
+
 func TestTruncatedRule(t *testing.T) {
 	tests := []struct {
 		duration, last int64

@@ -108,6 +108,27 @@ hour_mkv() {
 	ff -f lavfi -i color=c=black:s=16x16:r=1 -t 3600 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$out/hour.mkv"
 }
 
+# Two chapters, for the fixtures below (ffmpeg's metadata format).
+chapters_meta() {
+	printf ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Opening\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=The End\n' >"$out/chapters.txt"
+}
+
+# AV1 + Opus in MKV with chapters: a remux at ingest, which must not turn
+# the chapters into a stream.
+av1_opus_chapters_mkv() {
+	ff "${video_src[@]}" "${tone_a[@]}" -i "$out/chapters.txt" -map 0 -map 1 -map_chapters 2 \
+		-c:v libsvtav1 -preset 12 -crf 50 -pix_fmt yuv420p10le -c:a libopus -b:a 64k \
+		"$out/av1_opus_chapters.mkv"
+}
+
+# H.264 + AAC in MP4 with chapters, which an MP4 keeps as a text track: a
+# full encode later, as for a film placed as it came.
+h264_chapters_mp4() {
+	ff "${video_src[@]}" "${tone_a[@]}" -i "$out/chapters.txt" -map 0 -map 1 -map_chapters 2 \
+		-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -b:a 64k \
+		-metadata:s:a:0 language=eng -movflags +faststart "$out/h264_chapters.mp4"
+}
+
 # Not a video at all.
 not_video() {
 	printf 'this is not a video\n' >"$out/not_video.mkv"
@@ -125,6 +146,10 @@ main() {
 	hevc_hlg_mkv
 	truncated_mkv
 	hour_mkv
+	chapters_meta
+	av1_opus_chapters_mkv
+	h264_chapters_mp4
+	rm "$out/chapters.txt"
 	not_video
 }
 

@@ -125,6 +125,18 @@ func TestAudioOnly(t *testing.T) {
 	}
 }
 
+// TestChaptersStayOut: chapters in the source (an MKV's own, an MP4's text
+// track) do not come out as a text track, the stream that made the media
+// spec refuse the result: by remux and by full encode.
+func TestChaptersStayOut(t *testing.T) {
+	for _, f := range []string{testkit.AV1OpusChapters, testkit.H264Chapters} {
+		_, _, out := encode(t, fast, f) // fails unless compliant
+		if out.Extra != 0 {
+			t.Errorf("%s: %d extra stream(s)", f, out.Extra)
+		}
+	}
+}
+
 func TestSubtitlesStayOut(t *testing.T) {
 	src := testkit.Media(t, testkit.EmbeddedSubs)
 	_, _, out := encode(t, fast, testkit.EmbeddedSubs)
@@ -271,7 +283,7 @@ func TestPlanArgs(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"-map", "0:0", "-map", "0:1", "-map", "0:3", "-map_metadata:g", "-1",
+		"-map", "0:0", "-map", "0:1", "-map", "0:3", "-map_metadata:g", "-1", "-map_chapters", "-1",
 		"-c:v", "libsvtav1", "-crf", "28", "-preset", "5", "-pix_fmt", "yuv420p10le",
 		"-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc",
 		"-svtav1-params", "enable-hdr=1:mastering-display=G(0.1700,0.7970)B(0.1310,0.0460)R(0.7080,0.2920)WP(0.3127,0.3290)L(4000.0000,0.0050):content-light=1213,416",
@@ -306,7 +318,7 @@ func TestShapedPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"-map", "0:0", "-map", "0:2", "-map", "0:1", "-map_metadata:g", "-1",
+		"-map", "0:0", "-map", "0:2", "-map", "0:1", "-map_metadata:g", "-1", "-map_chapters", "-1",
 		"-c:v", "copy",
 		"-c:a:0", "aac", "-b:a:0", "384k", "-disposition:a:0", "default",
 		"-c:a:1", "aac", "-b:a:1", "128k", "-disposition:a:1", "0",

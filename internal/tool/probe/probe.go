@@ -317,6 +317,44 @@ type ffOutput struct {
 	} `json:"format"`
 }
 
+// Chapter is one of a file's chapters.
+type Chapter struct {
+	StartMS, EndMS int64
+	Title          string
+}
+
+// Chapters lists the chapters of the file at path, in order; none is nil.
+func (p Prober) Chapters(ctx context.Context, path string) ([]Chapter, error) {
+	out, err := p.run(ctx, "-show_chapters", path)
+	if err != nil {
+		return nil, fmt.Errorf("chapters of %s: %w", path, err)
+	}
+	return parseChapters(out)
+}
+
+func parseChapters(data []byte) ([]Chapter, error) {
+	var out struct {
+		Chapters []struct {
+			StartTime string            `json:"start_time"`
+			EndTime   string            `json:"end_time"`
+			Tags      map[string]string `json:"tags"`
+		} `json:"chapters"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("unexpected ffprobe output: %w", err)
+	}
+	var cs []Chapter
+	for _, c := range out.Chapters {
+		start, err1 := strconv.ParseFloat(c.StartTime, 64)
+		end, err2 := strconv.ParseFloat(c.EndTime, 64)
+		if err1 != nil || err2 != nil {
+			return nil, fmt.Errorf("unexpected chapter times %q to %q", c.StartTime, c.EndTime)
+		}
+		cs = append(cs, Chapter{StartMS: int64(math.Round(start * 1000)), EndMS: int64(math.Round(end * 1000)), Title: title(c.Tags)})
+	}
+	return cs, nil
+}
+
 // parse turns ffprobe's -show_format -show_streams JSON into a Result.
 func parse(data []byte) (*Result, error) {
 	var out ffOutput

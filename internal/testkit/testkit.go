@@ -33,6 +33,8 @@ const (
 	Truncated         = "truncated.mkv"           // cut in half
 	Hour              = "hour.mkv"                // an hour long, no audio: a length to check
 	NotVideo          = "not_video.mkv"           // text with a video extension
+	AV1OpusChapters   = "av1_opus_chapters.mkv"   // two chapters; a remux at ingest
+	H264Chapters      = "h264_chapters.mp4"       // two chapters as an MP4 text track; a full encode
 )
 
 // RepoRoot returns the repository root (the directory holding go.mod).

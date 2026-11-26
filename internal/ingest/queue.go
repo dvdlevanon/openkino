@@ -266,10 +266,13 @@ func (e *Env) EncodeVideo(ctx context.Context, videoID string) (string, error) {
 	src := filepath.Join(dir, v.File)
 	final := filepath.Join(dir, EncodedName)
 	tmp := filepath.Join(dir, encodingName)
+	if err := e.keepChapters(ctx, v, src); err != nil {
+		return "", err
+	}
 
 	// A swap cut short: video.mp4 is the verified encode, the source still there.
 	if v.File != EncodedName {
-		if r, ok := e.verified(ctx, final, v.Probe); ok {
+		if r, err := e.verified(ctx, final, v.Probe); err == nil {
 			return e.swapIn(dir, path, doc, v, src, final, r, "finished an encode cut short")
 		}
 		if err := removeIfExists(final); err != nil {
@@ -308,10 +311,10 @@ func (e *Env) EncodeVideo(ctx context.Context, videoID string) (string, error) {
 		_ = os.Remove(tmp)
 		return "", err
 	}
-	out, ok := e.verified(ctx, tmp, &meta.Probe{DurationMS: r.DurationMS})
-	if !ok {
+	out, err := e.verified(ctx, tmp, &meta.Probe{DurationMS: r.DurationMS})
+	if err != nil {
 		_ = os.Remove(tmp)
-		return "", fmt.Errorf("%s: the encoded file does not meet the media spec or is not as long as the source; the source is kept", videoID)
+		return "", fmt.Errorf("%s: the encoded file is not kept: %w; the source is kept", videoID, err)
 	}
 	if took := time.Since(started); took > 0 {
 		e.saveSpeed(float64(r.DurationMS) / float64(took.Milliseconds()))
@@ -321,6 +324,27 @@ func (e *Env) EncodeVideo(ctx context.Context, videoID string) (string, error) {
 	}
 	msg := fmt.Sprintf("encoded (%s): %s → %s in %s", rep, sizeText(r.SizeBytes), sizeText(out.SizeBytes), time.Since(started).Round(time.Second))
 	return e.swapIn(dir, path, doc, v, src, final, out, msg)
+}
+
+// keepChapters records the chapters of src (the video as it came) in v,
+// unless v has them already: the MP4 the library gets carries none (see
+// encode). A file whose chapters cannot be read is logged and goes on.
+func (e *Env) keepChapters(ctx context.Context, v *meta.Video, src string) error {
+	if v.Chapters != nil {
+		return nil
+	}
+	cs, err := e.Prober.Chapters(ctx, src)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		e.Log.Warn("chapters not read", "file", e.rel(src), "err", err)
+		return nil
+	}
+	for _, c := range cs {
+		v.Chapters = append(v.Chapters, meta.Chapter{StartMS: c.StartMS, EndMS: c.EndMS, Title: c.Title})
+	}
+	return nil
 }
 
 // swapIn records the new video.mp4 (an encode or a stopgap) in meta.json, then deletes the
@@ -341,20 +365,35 @@ func (e *Env) swapIn(dir, path string, doc meta.Doc, v *meta.Video, src, final s
 }
 
 // verified probes an encoded file: it must meet the media spec and last as
-// long as want (within 2 seconds or 0.5%).
-func (e *Env) verified(ctx context.Context, file string, want *meta.Probe) (*probe.Result, bool) {
-	if _, err := os.Stat(file); err != nil || want == nil {
-		return nil, false
+// long as want (within 2 seconds or 0.5%). The error says what is wrong.
+func (e *Env) verified(ctx context.Context, file string, want *meta.Probe) (*probe.Result, error) {
+	if want == nil {
+		return nil, errors.New("the source's length is not known")
+	}
+	if _, err := os.Stat(file); err != nil {
+		return nil, err
 	}
 	r, err := e.Prober.Probe(ctx, file)
-	if err != nil || !probe.Check(r).Compliant() {
-		return nil, false
+	if err != nil {
+		return nil, err
+	}
+	if rep := probe.Check(r); !rep.Compliant() {
+		return nil, fmt.Errorf("it does not meet the media spec: %s", rep)
 	}
 	diff := r.DurationMS - want.DurationMS
 	if diff < 0 {
 		diff = -diff
 	}
-	return r, diff <= max(2000, want.DurationMS/200)
+	if diff > max(2000, want.DurationMS/200) {
+		return nil, fmt.Errorf("it lasts %s, the source %s", clock(r.DurationMS), clock(want.DurationMS))
+	}
+	return r, nil
+}
+
+// clock is a length as h:mm:ss.
+func clock(ms int64) string {
+	s := (ms + 500) / 1000
+	return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
 }
 
 func videoOf(d meta.Doc) *meta.Video {
