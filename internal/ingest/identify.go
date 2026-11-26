@@ -57,6 +57,7 @@ func (e *Env) Identify(ctx context.Context, j *job.Job) (string, error) {
 	if why := notTitle(strings.TrimPrefix(j.Source.Path, "raw/"), true, j.Source.SizeBytes); why != "" {
 		return "", fmt.Errorf("not a title of its own: %s; it goes to the trash with its release: %w", why, ErrDropped)
 	}
+	shared := 0
 	if j.Match == nil || j.Match.By != ByHuman {
 		m, err := e.match(ctx, j)
 		if err != nil {
@@ -66,6 +67,13 @@ func (e *Env) Identify(ctx context.Context, j *job.Job) (string, error) {
 		j.Match = m
 		if err := j.Save(); err != nil {
 			return "", err
+		}
+		if m.By == ByHuman && m.Kind == meta.KindSeries {
+			// A person just chose the series: the show's other episodes
+			// waiting in raw/ are not asked again.
+			if shared, err = e.shareSeries(j, m); err != nil {
+				return "", err
+			}
 		}
 	}
 	if err := e.checkDuplicate(ctx, j); err != nil {
@@ -79,7 +87,75 @@ func (e *Env) Identify(ctx context.Context, j *job.Job) (string, error) {
 	if m.Replace {
 		what += ", replacing the library's copy"
 	}
-	return fmt.Sprintf("%s (%s, %s)", what, m.By, m.Reason), nil
+	msg := fmt.Sprintf("%s (%s, %s)", what, m.By, m.Reason)
+	if shared > 0 {
+		msg += fmt.Sprintf("; the same series for %d more episode(s) of it in raw/", shared)
+	}
+	return msg, nil
+}
+
+// showKey groups the episodes of one show in raw/: the same title and
+// year in the name, under the same folder of raw/ (a show's folder, its
+// seasons inside). "" when the name has no title or no episode number.
+func showKey(j *job.Job, p nameparse.Result) string {
+	if p.Title == "" || p.Episode < 1 {
+		return ""
+	}
+	top := "" // loose files in raw/ itself
+	if dir, _, ok := strings.Cut(strings.TrimPrefix(j.Source.Path, "raw/"), "/"); ok {
+		top = dir
+	}
+	return fmt.Sprintf("%s\x00%s\x00%d", top, strings.ToLower(p.Title), p.Year)
+}
+
+// shareSeries gives the series a person chose for j to the other waiting
+// jobs of the same show (showKey), each with its own season and episode,
+// as chosen by a person: identify then takes them without asking. A job
+// another process holds is left alone. It returns how many it gave.
+func (e *Env) shareSeries(j *job.Job, m *job.Match) (int, error) {
+	key := showKey(j, e.parse(j))
+	if key == "" {
+		return 0, nil
+	}
+	all, err := e.Jobs()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, o := range all {
+		if o.ID == j.ID || !waitsForMatch(o) {
+			continue
+		}
+		p := e.parse(o)
+		if showKey(o, p) != key {
+			continue
+		}
+		unlock, err := job.Lock(o.Dir())
+		if err != nil {
+			continue
+		}
+		o, err := job.Load(o.Dir(), job.Options{Now: e.Now}) // fresh, now that it is ours
+		if err == nil && waitsForMatch(o) {
+			om := *m
+			om.Season, om.Episode, om.Replace = p.Season, p.Episode, false
+			om.Reason = "a person chose the series for " + j.Source.Path
+			o.Match, o.Status = &om, job.StatusActive
+			if err = o.Save(); err == nil {
+				n++
+			}
+		}
+		_ = unlock()
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// waitsForMatch: a job identify has not done, and no person has matched.
+func waitsForMatch(j *job.Job) bool {
+	return (j.Status == job.StatusActive || j.Status == job.StatusNeedsHuman) &&
+		!j.Done(job.StepIdentify) && (j.Match == nil || j.Match.By != ByHuman)
 }
 
 func (e *Env) parse(j *job.Job) nameparse.Result {

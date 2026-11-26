@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"bufio"
+	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -121,6 +123,56 @@ func TestLooseSearch(t *testing.T) {
 		!strings.Contains(a.Stderr, "37 Days is a series. Which episode is this file?") ||
 		!strings.Contains(a.Stderr, `"nope" is not an episode`) {
 		t.Fatalf("identify: exit %d\n%s\n%s", a.Code, a.Stdout, a.Stderr)
+	}
+}
+
+// TestSeriesAskedOnce: the series a person chooses for one episode goes to
+// the show's other episodes waiting in raw/ (same name, same folder), so
+// it is asked once per show; an episode in another folder is still asked.
+// The count of questions shrinks with it.
+func TestSeriesAskedOnce(t *testing.T) {
+	e := newEnv(t)
+	for i, kind := range []string{testkit.H264AAC, testkit.AV1AAC, testkit.AV1Opus} {
+		e.AddRaw(testkit.Media(t, kind), fmt.Sprintf("After Life/Season 01/After.Life.S01E0%d.WEB.X264-INFLATE.mkv", i+1))
+	}
+	e.AddRaw(testkit.Media(t, testkit.MultiAudio), "Elsewhere/After.Life.S02E01.WEB.X264-INFLATE.mkv")
+	if out := e.step(0, "scan"); len(out.Results) != 4 {
+		t.Fatalf("scan: %+v", out.Results)
+	}
+	e.TMDB.AllowUnmatched() // the loose searches and the series' details: asking is what this tests
+	a := e.Answer("1\n1\n", "identify", "--json")
+	if n := strings.Count(a.Stderr, "Which title is"); n != 2 {
+		t.Fatalf("asked %d times, want 2 (once per folder):\n%s", n, a.Stderr)
+	}
+	for _, q := range []string{"── question 1 of 4 ──", "── question 2 of 2 ──"} {
+		if !strings.Contains(a.Stderr, q) {
+			t.Errorf("no %q in:\n%s", q, a.Stderr)
+		}
+	}
+	if !strings.Contains(a.Stderr, "Which title is raw/Elsewhere/After.Life.S02E01") {
+		t.Errorf("the episode in another folder was not asked:\n%s", a.Stderr)
+	}
+	var out struct {
+		Results []struct{ Status, Message string }
+	}
+	if err := json.Unmarshal([]byte(a.Stdout), &out); err != nil {
+		t.Fatalf("%v: %s", err, a.Stdout)
+	}
+	var done []string
+	for _, r := range out.Results {
+		if r.Status == "done" {
+			done = append(done, r.Message)
+		}
+	}
+	joined := strings.Join(done, "\n")
+	for _, want := range []string{"After Life S01E01", "After Life S01E02", "After Life S01E03", "After Life S02E01",
+		"the same series for 2 more episode(s)", "a person chose the series for raw/After Life/Season 01/After.Life.S01E01"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("no %q in the results:\n%s", want, joined)
+		}
+	}
+	if len(done) != 4 {
+		t.Errorf("%d of 4 identified:\n%s", len(done), a.Stdout)
 	}
 }
 

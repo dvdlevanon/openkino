@@ -98,6 +98,24 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: a series is asked once per show (2026-11-26)
+
+- The first series in a real ingest asked 127 questions: every episode of "After Life" was its own
+  job and asked again ("After Life (2019) and Life After (2009) fit about equally"), though the
+  answer for the first was the answer for all.
+- When a person chooses a series (a number, an IMDb id, or `n`), identify gives it to the other
+  waiting jobs of the same show: same title and year in the name, under the same folder of `raw/`
+  (`showKey`), with an episode number. Each gets its own season and episode, `by: human`, reason
+  "a person chose the series for <file>", and becomes active, so identify takes it without asking
+  (in this run, or in `--no-ask` the next). A job another process holds is left alone. The answer
+  says "the same series for N more episode(s) of it in raw/".
+- The heading counts again at each question: asked so far, plus the jobs that may still ask (not
+  identified, not matched by a person): "question 1 of 4" then "question 2 of 2".
+- A show split across folders (`Show.S01…/`, `Show.S02…/`) is asked once per folder; a file
+  directly in `raw/` groups with the other loose files of the same name.
+- Tests: e2e `TestSeriesAskedOnce` (three episodes in one folder and one elsewhere: two questions,
+  all four identified with their episodes; fails with the old binary: asked 4 times).
+
 ### After phase 10: `build` in one transaction (2026-11-26)
 
 - On a real library on two USB disk drives under btrfs (1,381 movies, 15,972 people, 1,785

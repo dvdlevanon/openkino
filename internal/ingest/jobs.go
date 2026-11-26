@@ -251,10 +251,11 @@ func (e *Env) rel(p string) string {
 func (e *Env) abs(rel string) string { return filepath.Join(e.L.Root, filepath.FromSlash(rel)) }
 
 // ToIdentify counts the jobs an identify run on args (none: every job)
-// takes: those named, or those waiting for a person or not identified yet.
-func (e *Env) ToIdentify(args []string) (int, error) {
+// may still ask about: not identified and not matched by a person, and
+// not in except (the jobs already asked about). Named jobs all count.
+func (e *Env) ToIdentify(args []string, except map[string]bool) (int, error) {
 	if len(args) > 0 {
-		return len(args), nil
+		return max(len(args)-len(except), 0), nil
 	}
 	all, err := e.Jobs()
 	if err != nil {
@@ -262,7 +263,7 @@ func (e *Env) ToIdentify(args []string) (int, error) {
 	}
 	n := 0
 	for _, j := range all {
-		if j.Status == job.StatusNeedsHuman || (j.Status == job.StatusActive && !j.Done(job.StepIdentify)) {
+		if !except[j.ID] && waitsForMatch(j) {
 			n++
 		}
 	}

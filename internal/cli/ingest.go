@@ -223,8 +223,9 @@ func ingestCommands() []command {
 
 // runIdentify runs identify. --no-ask asks nothing: an unclear job waits,
 // so ingest.sh can match everything it can first and ask after. Each
-// question is headed with its job's place among those this run takes
-// ("question 3 of 9").
+// question is headed with its place among those this run may still ask
+// ("question 3 of 9"), counted again at each, since one answer can settle
+// other jobs (a series chosen for one episode, for its others).
 func runIdentify(ctx context.Context, stdio *IO, args []string) error {
 	f := newStepFlags(stdio, job.StepIdentify, "identify [flags] [job…]")
 	noAsk := f.fs.Bool("no-ask", false, "ask nothing: jobs that need a person wait for a later run")
@@ -247,15 +248,12 @@ func runIdentify(ctx context.Context, stdio *IO, args []string) error {
 	}
 	fn := env.Identify
 	if env.Ask != nil {
-		total, err := env.ToIdentify(pos)
-		if err != nil {
-			return err
-		}
-		q := &numbered{Asker: env.Ask, total: total}
+		q := &numbered{Asker: env.Ask, asked: map[string]bool{}, count: func(except map[string]bool) (int, error) {
+			return env.ToIdentify(pos, except)
+		}}
 		env.Ask = q
 		fn = func(ctx context.Context, j *job.Job) (string, error) {
-			q.n++
-			q.shown = false
+			q.job, q.shown = j.ID, false
 			return env.Identify(ctx, j)
 		}
 	}
@@ -263,18 +261,26 @@ func runIdentify(ctx context.Context, stdio *IO, args []string) error {
 	return report(stdio, *f.asJSON, job.StepIdentify, res)
 }
 
-// numbered heads the first question about each job with the job's place
-// among those the run takes.
+// numbered heads the first question about each job with how many jobs
+// were asked about so far, of those plus the ones that may still ask.
 type numbered struct {
 	ingest.Asker
-	n, total int
-	shown    bool // the current job's heading is out
+	job   string          // the job identify runs on now
+	shown bool            // its heading is out
+	asked map[string]bool // jobs asked about in this run
+	count func(except map[string]bool) (int, error)
 }
 
 func (q *numbered) Ask(ctx context.Context, lines []string, prompt string) (string, error) {
 	if !q.shown {
 		q.shown = true
-		lines = append([]string{"", fmt.Sprintf("── question %d of %d ──", q.n, q.total)}, strings.TrimPrefix(strings.Join(lines, "\n"), "\n"))
+		q.asked[q.job] = true
+		left, err := q.count(q.asked)
+		if err != nil {
+			return "", err
+		}
+		heading := fmt.Sprintf("── question %d of %d ──", len(q.asked), len(q.asked)+left)
+		lines = append([]string{"", heading}, strings.TrimPrefix(strings.Join(lines, "\n"), "\n"))
 	}
 	return q.Asker.Ask(ctx, lines, prompt)
 }
