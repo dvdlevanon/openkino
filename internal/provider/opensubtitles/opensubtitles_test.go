@@ -75,6 +75,8 @@ func TestNew(t *testing.T) {
 		{"{accounts: [" + account("u", 5) + ", " + account("u", 5) + "]}", `accounts[1].username: "u" is listed twice`},
 		{"{base_url: 'ftp://x', accounts: [" + account("u", 5) + "]}", `base_url: "ftp://x" is not an http(s) URL`},
 		{"{accounts: [{api_key: k, username: u, password: p, daily_limit: 5, vip: true}]}", `unknown key "vip"`},
+		{"{accounts: [{api_key: k, password: p, daily_limit: 5}]}", "accounts[0].username: missing (or leave out the password too"},
+		{"{accounts: [{api_key: k, daily_limit: 5}, {api_key: k, daily_limit: 9}]}", "accounts[1].api_key: this key is listed twice"},
 	}
 	for _, tt := range tests {
 		_, err := New(provider.Deps{Settings: settings(t, tt.block), Usage: st})
@@ -535,5 +537,35 @@ func TestRegistered(t *testing.T) {
 	got := readAll(t)(set.Subtitles.DownloadSubtitle(ctx, found[0]))
 	if !strings.Contains(string(got), "00:00:") {
 		t.Errorf("downloaded %q", got)
+	}
+}
+
+// TestKeyOnlyAccount: an account with only an API key downloads without
+// logging in (on the key's own quota, as a subscription bought for a key
+// counts), and is counted under a name that never shows the key.
+func TestKeyOnlyAccount(t *testing.T) {
+	q := newQuotaServer(t)
+	st := openState(t)
+	keyOnly := fmt.Sprintf("{api_key: %s, daily_limit: 2}", fakes.OpenSubtitlesAPIKey)
+	c := newClient(t, q.srv, st, keyOnly, account("a", 1))
+	for range 3 {
+		if err := download(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := q.took(), []string{"", "", "a"}; !reflect.DeepEqual(got, want) { // "": no Authorization
+		t.Errorf("downloads by %q, want %q", got, want)
+	}
+	if q.logins[""] != 0 || q.logins["a"] != 1 {
+		t.Errorf("logins %v", q.logins)
+	}
+	id := c.accounts[0].ID()
+	used, _ := st.UsageToday(ctx)
+	if !strings.HasPrefix(id, "key-") || len(id) != len("key-")+6 || strings.Contains(id, fakes.OpenSubtitlesAPIKey) || used[id] != 2 || used["a"] != 1 {
+		t.Errorf("counted as %q: %v", id, used)
+	}
+	err := download(c)
+	if !errors.Is(err, provider.ErrQuota) || !strings.Contains(err.Error(), id+": 2 of 2 downloads used today") || strings.Contains(err.Error(), fakes.OpenSubtitlesAPIKey) {
+		t.Errorf("used up: %v", err)
 	}
 }

@@ -9,7 +9,11 @@
 //	    base_url: https://api.opensubtitles.com   # optional; tests point it at a fake
 //	    accounts:
 //	      - {api_key: ..., username: ..., password: ..., daily_limit: 20}
+//	      - {api_key: ..., daily_limit: 2000}   # key only: no login
 //
+// An account with a username downloads logged in, on that user's quota. One
+// with only an API key downloads without logging in, on the key's own quota:
+// a subscription bought for an API key ("consumer") counts only so.
 // Each download uses the account with the most quota left today; when every
 // account is used up, DownloadSubtitle returns provider.ErrQuota.
 package opensubtitles
@@ -17,6 +21,8 @@ package opensubtitles
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -55,12 +61,28 @@ type Settings struct {
 	Accounts []Account `yaml:"accounts"`
 }
 
-// Account is one OpenSubtitles account.
+// Account is one OpenSubtitles account: an API key, and a user to log in
+// as, or none (key only).
 type Account struct {
 	APIKey     string `yaml:"api_key"`
 	Username   string `yaml:"username"`
 	Password   string `yaml:"password"`
 	DailyLimit int    `yaml:"daily_limit"`
+}
+
+// KeyOnly reports whether the account has no user: it downloads with the
+// API key alone.
+func (a Account) KeyOnly() bool { return a.Username == "" && a.Password == "" }
+
+// ID names the account in state.db's download counts and in messages: the
+// username, or for a key-only account "key-" and a short hash of the key
+// (never the key itself).
+func (a Account) ID() string {
+	if !a.KeyOnly() {
+		return a.Username
+	}
+	sum := sha256.Sum256([]byte(a.APIKey))
+	return "key-" + hex.EncodeToString(sum[:3])
 }
 
 // Client talks to OpenSubtitles.
@@ -98,18 +120,26 @@ func New(d provider.Deps) (*Client, error) {
 	seen := map[string]bool{}
 	for i, a := range s.Accounts {
 		f := fmt.Sprintf("%s.accounts[%d]", key, i)
-		for _, field := range []struct{ name, value string }{{"api_key", a.APIKey}, {"username", a.Username}, {"password", a.Password}} {
-			if strings.TrimSpace(field.value) == "" {
-				problems = append(problems, f+"."+field.name+": missing")
-			}
+		if strings.TrimSpace(a.APIKey) == "" {
+			problems = append(problems, f+".api_key: missing")
+		}
+		switch {
+		case strings.TrimSpace(a.Username) == "" && a.Password != "":
+			problems = append(problems, f+".username: missing (or leave out the password too, for a key-only account)")
+		case a.Username != "" && strings.TrimSpace(a.Password) == "":
+			problems = append(problems, f+".password: missing")
 		}
 		if a.DailyLimit < 1 {
 			problems = append(problems, fmt.Sprintf("%s.daily_limit: must be at least 1, got %d", f, a.DailyLimit))
 		}
-		if a.Username != "" && seen[a.Username] {
-			problems = append(problems, fmt.Sprintf("%s.username: %q is listed twice", f, a.Username))
+		if seen[a.ID()] {
+			what := fmt.Sprintf("username: %q", a.Username)
+			if a.KeyOnly() {
+				what = "api_key: this key"
+			}
+			problems = append(problems, fmt.Sprintf("%s.%s is listed twice", f, what))
 		}
-		seen[a.Username] = true
+		seen[a.ID()] = true
 	}
 	base := DefaultBaseURL
 	if s.BaseURL != "" {

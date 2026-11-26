@@ -35,7 +35,7 @@ func TestAPIAdmin(t *testing.T) {
 		} `json:"jobs"`
 		SizesAt      string `json:"sizes_at"`
 		SizesPending bool   `json:"sizes_pending"`
-		Config struct {
+		Config       struct {
 			Encode struct {
 				Preset int `json:"preset"`
 			} `json:"encode"`

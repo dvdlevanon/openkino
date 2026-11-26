@@ -231,7 +231,7 @@ func (c *Client) DownloadSubtitle(ctx context.Context, r provider.SubtitleResult
 		if err != nil {
 			return nil, err
 		}
-		tried[acct.Username] = true
+		tried[acct.ID()] = true
 		link, err := c.requestLink(ctx, acct, fileID)
 		if err == nil {
 			return c.fetch(ctx, link)
@@ -244,7 +244,7 @@ func (c *Client) DownloadSubtitle(ctx context.Context, r provider.SubtitleResult
 		default:
 			return nil, classify(err)
 		}
-		c.log.Warn("opensubtitles account unusable, trying the next", "account", acct.Username, "err", err)
+		c.log.Warn("opensubtitles account unusable, trying the next", "account", acct.ID(), "err", err)
 	}
 }
 
@@ -261,28 +261,28 @@ func (c *Client) reserve(ctx context.Context, tried map[string]bool) (Account, e
 	var reasons []error
 	for _, a := range c.accounts {
 		switch {
-		case c.spent[a.Username] != nil:
-			reasons = append(reasons, fmt.Errorf("%s: %w", a.Username, c.spent[a.Username]))
-		case tried[a.Username]:
-		case used[a.Username] >= a.DailyLimit:
-			reasons = append(reasons, fmt.Errorf("%s: %d of %d downloads used today: %w", a.Username, used[a.Username], a.DailyLimit, provider.ErrQuota))
+		case c.spent[a.ID()] != nil:
+			reasons = append(reasons, fmt.Errorf("%s: %w", a.ID(), c.spent[a.ID()]))
+		case tried[a.ID()]:
+		case used[a.ID()] >= a.DailyLimit:
+			reasons = append(reasons, fmt.Errorf("%s: %d of %d downloads used today: %w", a.ID(), used[a.ID()], a.DailyLimit, provider.ErrQuota))
 		default:
 			candidates = append(candidates, a)
 		}
 	}
 	c.mu.Unlock()
 	slices.SortStableFunc(candidates, func(a, b Account) int {
-		return cmp.Compare(b.DailyLimit-used[b.Username], a.DailyLimit-used[a.Username])
+		return cmp.Compare(b.DailyLimit-used[b.ID()], a.DailyLimit-used[a.ID()])
 	})
 	for _, a := range candidates {
-		ok, err := c.usage.ReserveDownload(ctx, a.Username, a.DailyLimit)
+		ok, err := c.usage.ReserveDownload(ctx, a.ID(), a.DailyLimit)
 		if err != nil {
 			return Account{}, fmt.Errorf("opensubtitles: counting a download: %w", err)
 		}
 		if ok {
 			return a, nil
 		}
-		reasons = append(reasons, fmt.Errorf("%s: daily limit of %d reached: %w", a.Username, a.DailyLimit, provider.ErrQuota))
+		reasons = append(reasons, fmt.Errorf("%s: daily limit of %d reached: %w", a.ID(), a.DailyLimit, provider.ErrQuota))
 	}
 	return Account{}, &noAccountError{reasons: reasons}
 }
@@ -319,11 +319,12 @@ func (e *noAccountError) Is(target error) bool {
 func (c *Client) markSpent(a Account, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.spent[a.Username] = err
-	delete(c.tokens, a.Username)
+	c.spent[a.ID()] = err
+	delete(c.tokens, a.ID())
 }
 
-// requestLink asks for a download link. A rejected token is renewed once.
+// requestLink asks for a download link. A rejected token is renewed once
+// (a key-only account has none: its 401 is the answer).
 func (c *Client) requestLink(ctx context.Context, a Account, fileID int64) (string, error) {
 	for attempt := 1; ; attempt++ {
 		token, err := c.token(ctx, a)
@@ -335,9 +336,9 @@ func (c *Client) requestLink(ctx context.Context, a Account, fileID int64) (stri
 			Remaining int    `json:"remaining"`
 		}
 		err = c.call(ctx, http.MethodPost, "/api/v1/download", nil, map[string]int64{"file_id": fileID}, a.APIKey, token, &resp)
-		if status(err) == http.StatusUnauthorized && attempt == 1 {
+		if status(err) == http.StatusUnauthorized && attempt == 1 && !a.KeyOnly() {
 			c.mu.Lock()
-			delete(c.tokens, a.Username)
+			delete(c.tokens, a.ID())
 			c.mu.Unlock()
 			continue
 		}
@@ -355,10 +356,14 @@ func (c *Client) requestLink(ctx context.Context, a Account, fileID int64) (stri
 	}
 }
 
-// token logs in once per account and keeps the token for the process.
+// token logs in once per account and keeps the token for the process. A
+// key-only account downloads without logging in: "" and no error.
 func (c *Client) token(ctx context.Context, a Account) (string, error) {
+	if a.KeyOnly() {
+		return "", nil
+	}
 	c.mu.Lock()
-	t := c.tokens[a.Username]
+	t := c.tokens[a.ID()]
 	c.mu.Unlock()
 	if t != "" {
 		return t, nil
@@ -375,7 +380,7 @@ func (c *Client) token(ctx context.Context, a Account) (string, error) {
 		return "", fmt.Errorf("opensubtitles: logging in as %s: no token: %w", a.Username, provider.ErrUnavailable)
 	}
 	c.mu.Lock()
-	c.tokens[a.Username] = resp.Token
+	c.tokens[a.ID()] = resp.Token
 	c.mu.Unlock()
 	return resp.Token, nil
 }

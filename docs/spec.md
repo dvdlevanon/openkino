@@ -214,7 +214,7 @@ Subtitles are part of every title, not an add-on. For each language in the confi
 
 **OpenSubtitles key pool**
 
-- `openkino.yaml` lists several accounts: API key, username, password, daily download limit.
+- `openkino.yaml` lists several accounts: API key, username, password, daily download limit. An account of only an API key (and its limit) downloads without logging in, on the key's own quota: a subscription bought for an API key counts only that way; logged in, the user's quota counts.
 - Usage per account per day lives in `state.db`, written by both the CLI and the server; each download uses the account with the most remaining quota.
 - All accounts exhausted → the job keeps its other subtitles, is marked "subs pending", and the next run retries it.
 

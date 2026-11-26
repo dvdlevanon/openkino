@@ -98,6 +98,16 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: key-only OpenSubtitles accounts (2026-11-26)
+
+- A subscription bought for an API key (2,000 downloads a day) did not count: openkino always
+  logged in, and logged in OpenSubtitles counts the user's quota (`allowed_downloads: 20`, `vip:
+  false`). The same key without a login answered `remaining: 1999`. An account may now be only
+  `api_key` and `daily_limit`: it downloads without logging in, and is counted in state.db as
+  `key-` and 6 hex digits of the key's SHA-256 (the key never shows in logs or messages). A
+  password without a username is refused; the same key twice too.
+- Tests: `TestKeyOnlyAccount` (no login, no Authorization, counted, used up), `TestNew` cases.
+
 ### After phase 10: server performance on a busy disk drive (2026-11-26)
 
 Measured with `serve` on the real library (1091 titles, 13,473 people, 76,000 files under the

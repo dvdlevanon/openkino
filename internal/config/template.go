@@ -46,12 +46,17 @@ provider_settings:
   tmdb:
     api_key: ""
   opensubtitles:
-    # Downloads use the account with the most quota left today.
+    # Downloads use the account with the most quota left today. An account
+    # with a username downloads logged in, on that user's quota; one with
+    # only an API key downloads without logging in, on the key's own quota
+    # (a subscription bought for an API key counts only so).
     accounts: []
     #  - api_key: ""
     #    username: ""
     #    password: ""
     #    daily_limit: 20
+    #  - api_key: ""
+    #    daily_limit: 2000
 
 gc:
   # Days trash is kept before "openkino gc --purge" deletes it.
