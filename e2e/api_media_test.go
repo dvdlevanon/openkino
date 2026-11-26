@@ -159,3 +159,43 @@ v.addEventListener("error", () => { r.textContent = "error " + (v.error && v.err
 		t.Errorf("no range request in the server log:\n%s", s.log())
 	}
 }
+
+// TestServeStopsWithStreams: Ctrl-C stops the server at once, even with
+// videos streaming to players that stopped reading (paused, or slow),
+// and it logs a clean stop.
+func TestServeStopsWithStreams(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+	// Far bigger than the socket buffers, so the writes block (sparse: cheap).
+	if err := os.Truncate(e.Path("library", "movies", "heat-1995-tt0113277", "video.mp4"), 256<<20); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		resp, err := http.Get(s.URL + "/media/tt0113277/video") //nolint:noctx // closed by the server's stop
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if _, err := resp.Body.Read(make([]byte, 1024)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(200 * time.Millisecond) // the server blocks on its writes
+	start := time.Now()
+	if err := s.cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-s.done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not stop")
+	}
+	_ = s.cmd.Wait()
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("stopping took %s", took)
+	}
+	log := s.log()
+	if !strings.Contains(log, "INFO  server   stopped up=") || strings.Contains(log, "ERROR") || strings.Contains(log, "still running") {
+		t.Errorf("the log:\n%s", log)
+	}
+}

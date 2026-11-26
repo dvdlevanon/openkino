@@ -21,10 +21,15 @@ type adminView struct {
 	At          time.Time        `json:"at"`
 	Filesystems []filesystemView `json:"filesystems"`
 	Folders     []folderView     `json:"folders"`
-	Library     *libraryStats    `json:"library,omitempty"` // nil without a catalog
-	CatalogErr  string           `json:"catalog_error,omitempty"`
-	Jobs        jobStats         `json:"jobs"`
-	Config      config.Effective `json:"config"`
+	// SizesAt is when the folders were measured (they are measured in the
+	// background: see SizesFresh); zero before the first measure ends.
+	SizesAt time.Time `json:"sizes_at,omitzero"`
+	// SizesPending: a measure is running; asking again soon gets it.
+	SizesPending bool             `json:"sizes_pending,omitempty"`
+	Library      *libraryStats    `json:"library,omitempty"` // nil without a catalog
+	CatalogErr   string           `json:"catalog_error,omitempty"`
+	Jobs         jobStats         `json:"jobs"`
+	Config       config.Effective `json:"config"`
 }
 
 // filesystemView is one filesystem the drive's folders live on.
@@ -83,24 +88,23 @@ type jobStats struct {
 	QueueErr    string `json:"queue_error,omitempty"`
 }
 
-// getAdmin is the admin page: everything it shows, gathered now. Sizes
-// are found by walking the folders, so it takes a moment on a big drive.
+// getAdmin is the admin page: everything it shows, gathered now, but the
+// folders' sizes, which are measured in the background (see sizes);
+// fresh=1 measures them again whatever their age.
 func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request) {
 	out := adminView{Build: buildinfo.Get(), Root: s.L.Root, At: s.Now().UTC(), Config: s.Cfg.Effective()}
 
-	folders := []struct{ name, path string }{
+	folders := []rootFolder{
 		{"library", s.L.Library()}, {"raw", s.L.Raw()}, {"work", s.L.Work()}, {"failed", s.L.Failed()},
 		{"people", s.L.People()}, {"companies", s.L.Companies()}, {"trash", s.L.Trash()}, {"logs", s.L.Logs()},
 		{"db", s.L.DB()},
 	}
+	out.Folders, out.SizesAt, out.SizesPending = s.sizes(r.Context(), folders, r.URL.Query().Get("fresh") == "1")
+	if out.Folders == nil {
+		out.Folders = []folderView{}
+	}
 	byDevice := map[string]int{}
 	for _, f := range folders {
-		u, err := diskspace.DirSize(f.path)
-		fv := folderView{Name: f.name, Bytes: u.Bytes, Files: u.Files}
-		if err != nil {
-			fv.Error = err.Error()
-		}
-		out.Folders = append(out.Folders, fv)
 		if _, err := os.Stat(f.path); err != nil {
 			continue
 		}

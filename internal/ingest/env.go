@@ -59,7 +59,8 @@ type Env struct {
 	// CLI draws it).
 	OnProgress func(jobID string, p StepProgress)
 
-	blob *local.Store
+	blob  *local.Store
+	metas metaCache // meta.json files read for the encode queue
 
 	mu        sync.Mutex
 	state     *statesqlite.Store

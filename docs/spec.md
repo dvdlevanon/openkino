@@ -149,7 +149,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `subs export` | Bake a title's sync map into its `.vtt` file |
 | `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/`: the release's folder goes to the trash whole once it holds nothing else to ingest (no other video, no file still downloading; archives, images and notes go with it); otherwise only the job's files |
 | `check` | Report library problems: missing files, no subtitles for a configured language, non-compliant video, orphans |
-| `build` | Rebuild `catalog.db` from `library/`, written to a temp file then swapped in |
+| `build` | Rebuild `catalog.db` from `library/`, written to a temp file, vacuumed (one piece on disk, read in one sweep) then swapped in |
 | `gc` | Clean up (see below) |
 | `redo` | Puts a library video (or every video of a title) back into `raw/`, as if it had never been ingested, for `ingest.sh` to take from the start: for a wrong match. Takes an id or a UI address. The video goes to `raw/<release>/<release>.<ext>` (the name it came with); everything else is erased: its library folder (and a series left without episodes), its jobs, and what `state.db` keeps about it (progress, choices, sync, subtitle searches, lookups, encode order); the catalog is rebuilt. `--dry-run` |
 | `serve` | Run the server. It logs to stdout (redirect it for a file): each step from the start until ready (config, state.db, listening, catalog loaded, the LAN addresses, "ready" with the time it took), then every request (method and URL as asked, status, time, bytes, who asked, the profile, the error answered; the API and media at info, images and web UI files at debug, shown with `--verbose`), catalog reloads, and what changes something (profiles, subtitle exports, "find more", the encode order) |
@@ -271,6 +271,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 - No login; the active profile is sent with each request (`X-Profile` header).
 - Listens on the LAN only. Its only outbound calls are subtitle searches and downloads asked for in the UI; everything else works with no internet.
 - Notices when `build` swaps in a new `catalog.db` and reopens it without a restart.
+- Made for a disk drive that encodes and ingests are busy with: it reads `catalog.db` and `state.db` through once, in order, when it opens them; it reads every library `meta.json` once at start in the background and then only those that change (the encode queue); the admin page's folder sizes are measured in the background and kept a minute. Ctrl-C stops it at once: streams stop, and other requests get 2 s.
 - Video, subtitles and images are plain files served with ranges and cache headers; nothing is transcoded.
 
 | Method & path | Returns / does |
@@ -427,7 +428,7 @@ Eleven phases, bottom up (the last six, Refresh, Deferred encode, Languages, Pla
 | 43 | Interface languages | `languages.ui`/`default_ui`; a profile's interface language in `state.db` and the API; home rows and up-next reasons with kind and arguments | Unit: config validation; e2e: `GET /api/languages`, `PUT …/ui-language` (an unknown language is a 400) |
 | 44 | Interface languages | Every screen's text from `lib/messages/<lang>.js` (English and Hebrew), numbers, dates and language names in the interface's language | Unit: both catalogs have every key, every key the screens use exists, every message renders |
 | 46 | Admin | Language menu in the top bar: interface and titles, each applied at once | Browser tests: the menu changes the titles' language alone, and the interface's alone |
-| 47 | Admin | A read-only admin page (`GET /api/admin`, an icon in the top bar): the filesystems the root's folders are on (mount, device, type, used, free), each folder's size and file count, the databases; the library in numbers (titles, episodes, people, watch time, encoded or waiting, codecs, resolutions, HDR, containers, subtitle and audio languages); jobs and the encode queue; version and setup (secrets masked) | e2e: sizes, one filesystem, counts, a masked key; browser test opens it |
+| 47 | Admin | A read-only admin page (`GET /api/admin`, an icon in the top bar): the filesystems the root's folders are on (mount, device, type, used, free), each folder's size and file count (measured in the background, kept a minute; Refresh measures again), the databases; the library in numbers (titles, episodes, people, watch time, encoded or waiting, codecs, resolutions, HDR, containers, subtitle and audio languages); jobs and the encode queue; version and setup (secrets masked) | e2e: sizes, one filesystem, counts, a masked key; browser test opens it |
 | 45 | Interface languages | Right to left: logical CSS, mirrored arrows, the player's controls left to right; profile settings and the header's switch | Browser test: the switch makes the page Hebrew and right to left, a new load keeps it, the player's timeline stays left to right, profile settings set it back |
 
 **Future phases** (not planned in detail yet)

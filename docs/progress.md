@@ -98,6 +98,40 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: server performance on a busy disk drive (2026-11-26)
+
+Measured with `serve` on the real library (1091 titles, 13,473 people, 76,000 files under the
+root, a spinning disk shared with a running ingest), the old binary against the new, with the
+small files dropped from the page cache first (`posix_fadvise`), then warm:
+
+| | before (cold / warm) | after (cold / warm) |
+| --- | --- | --- |
+| catalog load at start | 18.6 s / 0.46 s | 5 s / 0.9 s (catalog.db in 3,368 pieces; 1 after the next `build`) |
+| `GET /api/admin` | 28.8 s / 0.4 s | 0.3 s first visit, then 20 ms |
+| `GET /api/encode-queue` (every title page) | 6.5 s / 110 ms | 6.4 s once, in the background at start; then 12 ms |
+| `GET /api/subtitle-queue` | 0.8-1.6 s / 12 ms | 12 ms |
+| first search | 0.6-0.8 s at the first start of the day; 10 ms in the controlled run | 10 ms |
+| Ctrl-C with a video playing | 5 s, then `ERROR stopped err="context deadline exceeded"` | 10 ms, `INFO stopped` |
+
+- Admin: walking 76,000 inodes (people/ alone holds 45,000 pictures) on every visit. Sizes are
+  now measured in the background, kept for `SizesFresh` (1 min); a visit waits up to 2 s for a
+  measure it starts, else answers with the previous one and `sizes_pending`, and the page asks
+  again every 2 s. Refresh sends `fresh=1`. `DirSize` takes a context, so Ctrl-C stops a walk.
+- Encode queue: re-read and re-parsed all 1,091 `meta.json` per request, and every movie and
+  series page asks for it (the "encode next" hint). The server's `ingest.Env` keeps parsed files
+  while their inode, size and time stay the same (`meta.Save` renames a new file in); `serve` reads
+  them all ahead at start. Parallel reads were tried: 6.2 s serial, 4.9 s with 32 readers: not worth it.
+- `catalog.db` and `state.db` are read through once, in order, when opened (`sqlitedb.Preload`):
+  one sweep instead of SQLite's scattered reads. `build` now ends with `VACUUM`: on btrfs the
+  page-by-page writes left the catalog in thousands of pieces, and a copy written at random was in
+  7,417; after `VACUUM`, 1.
+- Ctrl-C: streams kept writing to players until the 5 s shutdown timeout. A stream now stops
+  reading when the request's context ends and its write deadline is cut (a paused player blocks
+  the write itself); requests still running after `ShutdownGrace` (2 s) are closed, logged at warn.
+- Tests: `TestMetaCache`, `TestPreload`, `TestDirSize` (cancelled), e2e
+  `TestServeStopsWithStreams` (two stalled streams; fails at 2 s without the fix),
+  `TestAPIAdmin` (kept sizes, `fresh=1`).
+
 ### After phase 10: ingest.sh runs nothing slow; subs.sh (2026-11-24)
 
 - The audio stopgaps held up bulk ingests: `ingest.sh` no longer runs `audio` or `subs requests`,

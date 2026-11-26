@@ -8,9 +8,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -182,4 +184,29 @@ func Version(ctx context.Context, db *sql.DB) (int, error) {
 	var v int
 	err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v)
 	return v, err
+}
+
+// Preload reads the database at path (and its WAL) through once, so the
+// operating system holds it in memory: on a disk drive one pass in order
+// takes a fraction of the time SQLite's scattered reads of a cold file
+// do (a search's first query, loading the catalog). It returns the bytes
+// read; a missing file reads nothing.
+func Preload(path string) (int64, error) {
+	var n int64
+	for _, p := range []string{path, path + "-wal"} {
+		f, err := os.Open(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return n, err
+		}
+		m, err := io.Copy(io.Discard, f)
+		f.Close()
+		n += m
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
 }

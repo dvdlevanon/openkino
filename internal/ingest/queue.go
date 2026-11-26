@@ -63,15 +63,20 @@ type libVideo struct {
 }
 
 // libraryVideos lists the library's videos; folders that do not load are
-// left out (check reports them).
-func (e *Env) libraryVideos() ([]libVideo, error) {
+// left out (check reports them). With a cache (the server's), unchanged
+// meta.json files are not read again.
+func (e *Env) libraryVideos(cache *metaCache) ([]libVideo, error) {
+	if cache != nil {
+		cache.begin()
+		defer cache.end()
+	}
 	var out []libVideo
 	movies, err := subdirs(e.L.Movies())
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range movies {
-		mv, err := meta.LoadAs[*meta.Movie](filepath.Join(d, meta.FileName))
+		mv, err := loadAs[*meta.Movie](cache, filepath.Join(d, meta.FileName))
 		if err != nil {
 			continue
 		}
@@ -87,7 +92,7 @@ func (e *Env) libraryVideos() ([]libVideo, error) {
 		return nil, err
 	}
 	for _, d := range series {
-		s, err := meta.LoadAs[*meta.Series](filepath.Join(d, meta.FileName))
+		s, err := loadAs[*meta.Series](cache, filepath.Join(d, meta.FileName))
 		if err != nil {
 			continue
 		}
@@ -96,7 +101,7 @@ func (e *Env) libraryVideos() ([]libVideo, error) {
 		for _, sd := range seasons {
 			eps, _ := subdirs(sd)
 			for _, ed := range eps {
-				ep, err := meta.LoadAs[*meta.Episode](filepath.Join(ed, meta.FileName))
+				ep, err := loadAs[*meta.Episode](cache, filepath.Join(ed, meta.FileName))
 				if err != nil {
 					continue
 				}
@@ -112,7 +117,7 @@ func (e *Env) libraryVideos() ([]libVideo, error) {
 // order encode.sh takes them: as people ordered them in the UI, then the
 // rest oldest first.
 func (e *Env) EncodeQueue(ctx context.Context) ([]QueuedVideo, error) {
-	videos, err := e.libraryVideos()
+	videos, err := e.libraryVideos(&e.metas)
 	if err != nil {
 		return nil, err
 	}

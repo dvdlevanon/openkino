@@ -18,6 +18,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
+	"github.com/dvdlevanon/openkino/internal/store/sqlitedb"
 )
 
 // library is the whole catalog in memory: a family's library is small,
@@ -280,6 +281,10 @@ func (h *catalogHolder) get(ctx context.Context) (*library, error) {
 	if h.log != nil {
 		dbLog = logx.Component(h.log, "db")
 	}
+	// Read through once in order first: loading, and search after it, then
+	// find the file in memory instead of seeking all over a cold disk.
+	preloaded, _ := sqlitedb.Preload(h.path)
+	read := time.Since(start)
 	store, err := catalogsqlite.Open(ctx, h.path, catalogsqlite.Options{ReadOnly: true, Log: dbLog})
 	if err != nil {
 		return nil, fmt.Errorf("catalog: %w", err)
@@ -295,7 +300,7 @@ func (h *catalogHolder) get(ctx context.Context) (*library, error) {
 			what = "catalog reloaded: catalog.db changed"
 		}
 		logx.Component(h.log, "catalog").Info(what, "titles", len(lib.titles), "videos", len(lib.videos),
-			"people", len(lib.people), "companies", len(lib.companies), "took", time.Since(start))
+			"people", len(lib.people), "companies", len(lib.companies), "read", logx.Size(preloaded), "read_took", read, "took", time.Since(start))
 	}
 	h.closeLocked()
 	h.lib, h.stamp = lib, st

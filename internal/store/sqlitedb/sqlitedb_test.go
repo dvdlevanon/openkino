@@ -3,6 +3,7 @@ package sqlitedb
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -167,5 +168,23 @@ func TestReadOnly(t *testing.T) {
 	}
 	if _, err := Open(ctx, filepath.Join(t.TempDir(), "missing.db"), Options{ReadOnly: true}); err == nil {
 		t.Errorf("read-only open of a missing file succeeded")
+	}
+}
+
+// TestPreload reads the file and its WAL, and nothing for a missing one.
+func TestPreload(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "x.db")
+	if err := os.WriteFile(p, make([]byte, 1000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p+"-wal", make([]byte, 24), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := Preload(p); n != 1024 || err != nil {
+		t.Errorf("Preload = %d, %v", n, err)
+	}
+	if n, err := Preload(filepath.Join(dir, "missing.db")); n != 0 || err != nil {
+		t.Errorf("missing: %d, %v", n, err)
 	}
 }

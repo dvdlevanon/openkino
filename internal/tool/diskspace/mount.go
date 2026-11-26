@@ -1,6 +1,7 @@
 package diskspace
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -44,10 +45,13 @@ type Usage struct {
 }
 
 // DirSize adds up the files under dir (symlinks are not followed). A
-// missing dir holds nothing.
-func DirSize(dir string) (Usage, error) {
+// missing dir holds nothing. It stops with ctx's error when ctx is done.
+func DirSize(ctx context.Context, dir string) (Usage, error) {
 	var u Usage
 	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if cerr := ctx.Err(); cerr != nil {
+			return cerr
+		}
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil // gone meanwhile

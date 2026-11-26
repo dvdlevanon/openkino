@@ -513,6 +513,8 @@ export default {
   "admin.as-of": ({ at }) => `נכון ל־${at}`,
   "admin.refresh": 'רענון',
   "admin.gathering": 'סוכם את התיקיות…',
+  "admin.measuring": 'מודד את התיקיות… הגדלים המוצגים הם מקודם.',
+  "admin.sizes-as-of": ({ at }) => `התיקיות נמדדו ${at}`,
   "admin.storage": 'אחסון',
   "admin.used-of": ({ used, total }) => `${used} בשימוש מתוך ${total}`,
   "admin.free": ({ free }) => `${free} פנויים`,

@@ -33,6 +33,8 @@ func TestAPIAdmin(t *testing.T) {
 		Jobs struct {
 			Queue int `json:"encode_queue"`
 		} `json:"jobs"`
+		SizesAt      string `json:"sizes_at"`
+		SizesPending bool   `json:"sizes_pending"`
 		Config struct {
 			Encode struct {
 				Preset int `json:"preset"`
@@ -68,6 +70,30 @@ func TestAPIAdmin(t *testing.T) {
 	}
 	if k := a.Config.ProviderSettings["tmdb"]["api_key"]; k != "********" {
 		t.Errorf("the TMDB key is shown: %v", k)
+	}
+
+	// The sizes are measured in the background and kept a while: a new
+	// file shows once asked for fresh ones.
+	if a.SizesAt == "" || a.SizesPending {
+		t.Errorf("sizes at %q, pending %v", a.SizesAt, a.SizesPending)
+	}
+	e.AddRaw(e.Path("library", "movies", "heat-1995-tt0113277", "meta.json"), "Other Release/notes.txt")
+	raw := func(path string) int {
+		a.Folders = nil
+		s.get(path, guest, http.StatusOK, &a)
+		for _, f := range a.Folders {
+			if f.Name == "raw" {
+				return f.Files
+			}
+		}
+		return -1
+	}
+	at := a.SizesAt
+	if n := raw("/api/admin"); n != 1 || a.SizesAt != at {
+		t.Errorf("kept sizes: raw has %d files, measured %s (was %s)", n, a.SizesAt, at)
+	}
+	if n := raw("/api/admin?fresh=1"); n != 2 || a.SizesPending {
+		t.Errorf("fresh sizes: raw has %d files, pending %v", n, a.SizesPending)
 	}
 }
 

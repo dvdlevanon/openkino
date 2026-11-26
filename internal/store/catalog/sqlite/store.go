@@ -518,14 +518,19 @@ func altName(title string, others ...string) string {
 }
 
 // Seal makes the database a single self-contained file, ready to be
-// renamed over a live catalog: the WAL is checkpointed into it and the
-// journal mode switched off WAL. Close it afterwards.
+// renamed over a live catalog: the WAL is checkpointed into it, the
+// journal mode switched off WAL, and the file vacuumed. Building writes
+// pages all over the file, which on a copy-on-write filesystem (btrfs)
+// leaves it in thousands of pieces; VACUUM writes it again in page order,
+// so the server reads it from a disk drive in one sweep. Close it
+// afterwards.
 func (s *Store) Seal(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
-		return err
+	for _, q := range []string{"PRAGMA wal_checkpoint(TRUNCATE)", "PRAGMA journal_mode=DELETE", "VACUUM"} {
+		if _, err := s.db.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("seal: %s: %w", q, err)
+		}
 	}
-	_, err := s.db.ExecContext(ctx, "PRAGMA journal_mode=DELETE")
-	return err
+	return nil
 }
 
 func notFound(err error, what, id string) error {

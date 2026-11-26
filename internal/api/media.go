@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 )
@@ -41,8 +43,29 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, rel, contentT
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", cache)
 	w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, fi.Size(), fi.ModTime().UnixNano()))
-	http.ServeContent(w, r, path.Base(rel), fi.ModTime(), f)
+	// When the server stops, a stream stops too, even one blocked writing
+	// to a slow (or paused) player.
+	rc := http.NewResponseController(w)
+	stop := context.AfterFunc(r.Context(), func() { _ = rc.SetWriteDeadline(time.Now()) })
+	defer stop()
+	http.ServeContent(w, r, path.Base(rel), fi.ModTime(), ctxReader{r.Context(), f})
 }
+
+// ctxReader stops reading once ctx is done: a video stream otherwise goes
+// on until the browser leaves, and holds up the server's shutdown.
+type ctxReader struct {
+	ctx context.Context //nolint:containedctx // the request's, checked on every read
+	f   *os.File
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.f.Read(p)
+}
+
+func (c ctxReader) Seek(offset int64, whence int) (int64, error) { return c.f.Seek(offset, whence) }
 
 // getVideoFile is the MP4, with range requests for seeking.
 func (s *Server) getVideoFile(w http.ResponseWriter, r *http.Request) {

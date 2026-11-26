@@ -515,6 +515,8 @@ export default {
   "admin.as-of": ({ at }) => `As of ${at}`,
   "admin.refresh": 'Refresh',
   "admin.gathering": 'Adding up the folders…',
+  "admin.measuring": 'Measuring the folders… the sizes shown are from before.',
+  "admin.sizes-as-of": ({ at }) => `Folders measured ${at}`,
   "admin.storage": 'Storage',
   "admin.used-of": ({ used, total }) => `${used} used of ${total}`,
   "admin.free": ({ free }) => `${free} free`,

@@ -13,6 +13,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/buildinfo"
 	"github.com/dvdlevanon/openkino/internal/cli"
 	"github.com/dvdlevanon/openkino/internal/logx"
+	"github.com/dvdlevanon/openkino/internal/store/sqlitedb"
 )
 
 // Command is "openkino serve" with the web UI in ui (nil: none), for main
@@ -52,6 +53,7 @@ func runServe(ctx context.Context, stdio *cli.IO, args []string, ui fs.FS) error
 		return err
 	}
 	defer env.Close()
+	_, _ = sqlitedb.Preload(env.L.StateDB()) // small, and every page reads it: in memory from the start
 	st, err := env.State(ctx)
 	if err != nil {
 		sl.Error("cannot start: state.db", "err", err)
@@ -76,6 +78,7 @@ func runServe(ctx context.Context, stdio *cli.IO, args []string, ui fs.FS) error
 		// Serve anyway (profiles, state); the catalog may come with the next build.
 		sl.Warn("catalog not loaded; serving without it until the next build", "err", err)
 	}
+	go s.warm(ctx)
 	if ta, ok := ln.Addr().(*net.TCPAddr); ok && ta.IP.IsUnspecified() {
 		for _, u := range lanURLs(ta.Port) {
 			sl.Info("open " + u)
@@ -120,4 +123,17 @@ func lanURLs(port int) []string {
 		out = append(out, "http://"+net.JoinHostPort(n.IP.String(), strconv.Itoa(port)))
 	}
 	return out
+}
+
+// warm reads, in the background, what the first pages would otherwise
+// wait for: every library meta.json, for the encode queue that each
+// title page asks for.
+func (s *Server) warm(ctx context.Context) {
+	start := time.Now()
+	q, err := s.Ingest.EncodeQueue(ctx)
+	if err != nil {
+		logx.Component(s.Log, "server").Warn("encode queue not read ahead", "err", err)
+		return
+	}
+	logx.Component(s.Log, "server").Info("encode queue read ahead", "waiting", len(q), "took", time.Since(start))
 }

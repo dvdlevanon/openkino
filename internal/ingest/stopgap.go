@@ -58,7 +58,7 @@ func stopgapReasons(v *meta.Video, original string) []string {
 // encode.sh, locking each video it changes; a video being encoded is
 // skipped (its encode fixes the audio).
 func (e *Env) Stopgaps(ctx context.Context, targets []string, dryRun bool) (Results, error) {
-	all, err := e.libraryVideos()
+	all, err := e.libraryVideos(nil)
 	if err != nil {
 		return nil, err
 	}

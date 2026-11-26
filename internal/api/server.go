@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/config"
@@ -41,6 +42,10 @@ type Server struct {
 	AllowRemote bool
 	// UI is the built web UI; nil serves a page saying it is missing.
 	UI fs.FS
+
+	folderSizes folderSizes // the admin page's, measured in the background
+	baseMu      sync.Mutex
+	base        context.Context //nolint:containedctx // Serve's, for work that outlives a request
 }
 
 // New makes a server for a root.
@@ -180,6 +185,9 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 
 // Serve listens on addr until ctx is done, then shuts down gracefully.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	s.baseMu.Lock()
+	s.base = ctx
+	s.baseMu.Unlock()
 	srv := &http.Server{
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -192,16 +200,26 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		return err
 	case <-ctx.Done():
 	}
-	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// Requests' contexts come from ctx, so streams and long handlers stop
+	// now; the rest get a moment to finish, then their connections close.
+	shut, cancel := context.WithTimeout(context.Background(), ShutdownGrace)
 	defer cancel()
 	if err := srv.Shutdown(shut); err != nil {
-		return err
+		if !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		logx.Component(s.Log, "server").Warn("requests still running at shutdown: their connections are closed", "waited", ShutdownGrace)
+		_ = srv.Close()
 	}
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
 }
+
+// ShutdownGrace is how long the server waits for requests to finish when
+// it stops.
+const ShutdownGrace = 2 * time.Second
 
 // lanOnly refuses requests from addresses outside the local network.
 func (s *Server) lanOnly(next http.Handler) http.Handler {

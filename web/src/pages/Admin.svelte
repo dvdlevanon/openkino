@@ -11,11 +11,15 @@
   let data = $state(null);
   let error = $state('');
   let busy = $state(false);
-  async function load() {
+  let again;
+  async function load(fresh = false) {
     busy = true;
     error = '';
+    clearTimeout(again);
     try {
-      data = await api.get('/api/admin');
+      data = await api.get(fresh ? '/api/admin?fresh=1' : '/api/admin');
+      // The folders are measured in the background: ask again for them.
+      if (data.sizes_pending) again = setTimeout(() => load(), 2000);
     } catch (e) {
       error = e.message;
     } finally {
@@ -23,6 +27,7 @@
     }
   }
   load();
+  $effect(() => () => clearTimeout(again));
 
   // Values are isolated left to right, so "969 MB" stays so in Hebrew text.
   const [LRI, PDI] = [String.fromCodePoint(0x2066), String.fromCodePoint(0x2069)];
@@ -44,7 +49,7 @@
     <span class="muted">{t('admin.read-only')}</span>
     <div class="grow"></div>
     {#if data}<span class="muted small">{t('admin.as-of', { at: when(data.at) })}</span>{/if}
-    <button class="btn" onclick={load} disabled={busy}>{busy ? t('loading') : t('admin.refresh')}</button>
+    <button class="btn" onclick={() => load(true)} disabled={busy}>{busy ? t('loading') : t('admin.refresh')}</button>
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -81,6 +86,11 @@
         </tbody>
         <tfoot><tr><td>{t('admin.total')}</td><td class="num">{bytes(folderTotal)}</td><td></td><td></td></tr></tfoot>
       </table>
+      {#if data.sizes_pending}
+        <p class="muted small" aria-busy="true">{t('admin.measuring')}</p>
+      {:else if data.sizes_at}
+        <p class="muted small">{t('admin.sizes-as-of', { at: when(data.sizes_at) })}</p>
+      {/if}
       <p class="muted small">{t('admin.root')}: <span dir="ltr">{data.root}</span></p>
     </section>
 

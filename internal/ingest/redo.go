@@ -39,7 +39,7 @@ func (e *Env) Redo(ctx context.Context, target string, dryRun bool) (Results, er
 	if !ok {
 		return nil, fmt.Errorf("%q: no video or title id in it", target)
 	}
-	all, err := e.libraryVideos()
+	all, err := e.libraryVideos(nil)
 	if err != nil {
 		return nil, err
 	}

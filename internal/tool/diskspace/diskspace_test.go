@@ -1,6 +1,7 @@
 package diskspace
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -111,11 +112,16 @@ func TestDirSize(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "a"), filepath.Join(dir, "link")); err != nil {
 		t.Fatal(err)
 	}
-	u, err := DirSize(dir)
+	u, err := DirSize(context.Background(), dir)
 	if err != nil || u.Bytes != 16 || u.Files != 3 {
 		t.Errorf("%+v %v", u, err)
 	}
-	if u, err := DirSize(filepath.Join(dir, "missing")); err != nil || u != (Usage{}) {
+	if u, err := DirSize(context.Background(), filepath.Join(dir, "missing")); err != nil || u != (Usage{}) {
 		t.Errorf("missing: %+v %v", u, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := DirSize(ctx, dir); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
 	}
 }
