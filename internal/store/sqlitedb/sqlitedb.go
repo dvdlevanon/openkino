@@ -32,6 +32,11 @@ type Options struct {
 	// writer that opens a file other connections have open (the server
 	// updating catalog.db it is reading) must not switch.
 	KeepJournalMode bool
+	// NoSync turns fsync off (synchronous=OFF): for a new file that is
+	// thrown away if writing it fails (a catalog build), synced by the
+	// caller once it is complete. On a disk drive under btrfs each sync
+	// costs 100ms or more.
+	NoSync bool
 	// BusyTimeout is how long a statement waits for another writer's lock.
 	// Zero means 5 seconds. The CLI and the server can both write state.db.
 	BusyTimeout time.Duration
@@ -59,6 +64,9 @@ func Open(ctx context.Context, path string, opts Options) (*sql.DB, error) {
 	} else if !opts.KeepJournalMode {
 		q.Add("_pragma", "journal_mode(WAL)")
 		q.Add("_pragma", "synchronous(NORMAL)")
+	}
+	if opts.NoSync && !opts.ReadOnly {
+		q.Add("_pragma", "synchronous(OFF)") // after NORMAL: the last one wins
 	}
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + q.Encode()
 	var (

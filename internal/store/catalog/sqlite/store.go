@@ -32,6 +32,10 @@ type Options struct {
 	// (the server updating one video's subtitles): the journal mode stays
 	// as it is, and Seal must not be called.
 	InPlace bool
+	// Scratch opens a new catalog that is thrown away if building it
+	// fails: written without fsyncs (see sqlitedb.Options.NoSync). Sync
+	// the file after Seal and Close, before renaming it into place.
+	Scratch bool
 	// Log, if set, hears slow queries and schema migrations.
 	Log *slog.Logger
 }
@@ -40,6 +44,7 @@ type Options struct {
 type Store struct {
 	db *sql.DB
 	q  *db.Queries
+	tx *sql.Tx // the Batch running now, if any
 }
 
 var _ catalog.Store = (*Store)(nil)
@@ -54,7 +59,7 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly, KeepJournalMode: opts.InPlace, Log: opts.Log})
+	d, err := sqlitedb.Open(ctx, path, sqlitedb.Options{ReadOnly: opts.ReadOnly, KeepJournalMode: opts.InPlace, NoSync: opts.Scratch, Log: opts.Log})
 	if err != nil {
 		return nil, err
 	}
@@ -87,13 +92,49 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
-// inTx runs fn in one transaction.
+// inTx runs fn in one transaction, or, inside a Batch, in a savepoint of
+// the batch's: either way a failed write leaves nothing behind.
 func (s *Store) inTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	if s.tx != nil {
+		if _, err := s.tx.ExecContext(ctx, "SAVEPOINT put"); err != nil {
+			return err
+		}
+		if err := fn(s.q.WithTx(s.tx)); err != nil {
+			_, _ = s.tx.ExecContext(ctx, "ROLLBACK TO put")
+			_, _ = s.tx.ExecContext(ctx, "RELEASE put")
+			return err
+		}
+		_, err := s.tx.ExecContext(ctx, "RELEASE put")
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	if err := fn(s.q.WithTx(tx)); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// Batch runs fn with every write the store makes in it (Put…, Delete…)
+// joined in one transaction, committed when fn returns nil and rolled
+// back otherwise. A catalog build writes tens of thousands of rows: one
+// commit each would checkpoint the WAL, with its syncs, every few dozen.
+// Not for concurrent use: nothing else may use the store while fn runs.
+func (s *Store) Batch(ctx context.Context, fn func() error) error {
+	if s.tx != nil {
+		return errors.New("catalog: Batch inside Batch")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	s.tx = tx
+	err = fn()
+	s.tx = nil
+	if err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -260,7 +301,9 @@ func (s *Store) DeleteTitle(ctx context.Context, id string) error {
 
 // PutIDMapping records that an IMDb id turned up for an ok- id.
 func (s *Store) PutIDMapping(ctx context.Context, okID, imdbID string) error {
-	return s.q.UpsertIDMapping(ctx, db.UpsertIDMappingParams{OkID: okID, ImdbID: imdbID})
+	return s.inTx(ctx, func(q *db.Queries) error {
+		return q.UpsertIDMapping(ctx, db.UpsertIDMappingParams{OkID: okID, ImdbID: imdbID})
+	})
 }
 
 // Title returns a title with everything that belongs to it.

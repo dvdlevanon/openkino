@@ -30,6 +30,8 @@ type BuildReport struct {
 // writes a new file next to the live one, seals it (no WAL left) and
 // renames it into place, so a reader sees either the old catalog or the
 // new one. A meta.json that does not load is left out and reported.
+// The new file is written in one transaction without fsyncs (it is thrown
+// away if the build fails) and synced once, before the rename.
 func (e *Env) Build(ctx context.Context) (BuildReport, error) {
 	var rep BuildReport
 	live := e.L.CatalogDB()
@@ -40,17 +42,20 @@ func (e *Env) Build(ctx context.Context) (BuildReport, error) {
 		}
 	}
 	start := time.Now()
-	st, err := catalogsqlite.Open(ctx, tmp, catalogsqlite.Options{Log: e.DBLog()})
+	st, err := catalogsqlite.Open(ctx, tmp, catalogsqlite.Options{Scratch: true, Log: e.DBLog()})
 	if err != nil {
 		return rep, err
 	}
 	b := &builder{e: e, st: st, ctx: ctx, rep: &rep, people: map[string]bool{}, companies: map[string]bool{}}
-	err = b.all()
+	err = st.Batch(ctx, b.all)
 	if err == nil {
 		err = st.Seal(ctx)
 	}
 	if cerr := st.Close(); err == nil {
 		err = cerr
+	}
+	if err == nil {
+		err = syncFile(tmp)
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
@@ -67,6 +72,19 @@ func (e *Env) Build(ctx context.Context) (BuildReport, error) {
 	logx.Component(e.Log, "catalog").Info("catalog built", "movies", rep.Movies, "series", rep.Series, "episodes", rep.Episodes,
 		"people", rep.People, "companies", rep.Companies, "problems", len(rep.Problems), "took", time.Since(start))
 	return rep, nil
+}
+
+// syncFile flushes path to the disk.
+func syncFile(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	err = f.Sync()
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 type builder struct {

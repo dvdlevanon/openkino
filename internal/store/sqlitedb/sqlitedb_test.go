@@ -171,6 +171,28 @@ func TestReadOnly(t *testing.T) {
 	}
 }
 
+// TestNoSync: NoSync turns fsync off; otherwise WAL files sync at NORMAL.
+func TestNoSync(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		opts Options
+		want int // PRAGMA synchronous: 0 OFF, 1 NORMAL
+	}{{Options{}, 1}, {Options{NoSync: true}, 0}} {
+		db, err := Open(ctx, filepath.Join(t.TempDir(), "x.db"), c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got int
+		if err := db.QueryRowContext(ctx, "PRAGMA synchronous").Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		db.Close()
+		if got != c.want {
+			t.Errorf("NoSync %v: synchronous %d, want %d", c.opts.NoSync, got, c.want)
+		}
+	}
+}
+
 // TestPreload reads the file and its WAL, and nothing for a missing one.
 func TestPreload(t *testing.T) {
 	dir := t.TempDir()

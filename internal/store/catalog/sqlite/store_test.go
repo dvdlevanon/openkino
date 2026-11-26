@@ -185,6 +185,80 @@ func TestPutTitleIsAtomic(t *testing.T) {
 	}
 }
 
+// TestBatch: writes in a Batch land together on commit and not at all on
+// an error; a write that fails inside it leaves nothing of its own, and
+// the batch goes on.
+func TestBatch(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "catalog.db")
+	s, err := Open(ctx, path, Options{Scratch: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	boom := errors.New("boom")
+	err = s.Batch(ctx, func() error {
+		seed(t, s, heat())
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("Batch: %v", err)
+	}
+	if ids, _ := s.TitleIDs(ctx); len(ids) != 0 {
+		t.Errorf("rolled back batch left titles %v", ids)
+	}
+
+	err = s.Batch(ctx, func() error {
+		seed(t, s, heat())
+		bad := heat()
+		bad.ID, bad.Slug, bad.Title = "tt0000001", "broken-tt0000001", "Broken"
+		bad.Credits = append(bad.Credits, catalog.Credit{PersonID: "nm9999999", Role: catalog.RoleActor})
+		if err := s.PutTitle(ctx, bad); err == nil {
+			t.Error("PutTitle with an unknown person succeeded")
+		}
+		if err := s.PutIDMapping(ctx, "ok-0123456789abcdef", "tt7654321"); err != nil {
+			return err
+		}
+		return s.Batch(ctx, func() error { return nil })
+	})
+	if err == nil || !strings.Contains(err.Error(), "Batch inside Batch") {
+		t.Fatalf("nested Batch: %v", err)
+	}
+
+	err = s.Batch(ctx, func() error {
+		seed(t, s, heat())
+		bad := heat()
+		bad.ID, bad.Slug, bad.Title = "tt0000001", "broken-tt0000001", "Broken"
+		bad.Credits = append(bad.Credits, catalog.Credit{PersonID: "nm9999999", Role: catalog.RoleActor})
+		if err := s.PutTitle(ctx, bad); err == nil {
+			t.Error("PutTitle with an unknown person succeeded")
+		}
+		return s.PutIDMapping(ctx, "ok-0123456789abcdef", "tt7654321")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ := s.TitleIDs(ctx); !slices.Equal(ids, []string{heat().ID}) {
+		t.Errorf("titles after the batch: %v, want only Heat", ids)
+	}
+	if id, err := s.ResolveID(ctx, "tt7654321"); err != nil || id != "ok-0123456789abcdef" {
+		t.Errorf("id mapping written in the batch: %q, %v", id, err)
+	}
+	if err := s.Seal(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	ro, err := Open(ctx, path, Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ro.Close()
+	if got, err := ro.Title(ctx, heat().ID); err != nil || got.Title != "Heat" {
+		t.Errorf("sealed scratch catalog: %+v, %v", got.Title, err)
+	}
+}
+
 func TestDeleteTitleCascades(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "catalog.db")
 	s := openStore(t, path)

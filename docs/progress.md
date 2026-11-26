@@ -98,6 +98,23 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: `build` in one transaction (2026-11-26)
+
+- On a real library on two USB disk drives under btrfs (1,381 movies, 15,972 people, 1,785
+  companies), the catalog step of `ingest.sh` took 70 s and printed about 300 `slow commit`
+  warnings (100 ms to 1.1 s each): every person, company and title was its own transaction, and
+  every few dozen the WAL checkpoint synced the file. `catalog.db.new` is thrown away if the
+  build fails, so it needs no syncs while it is written.
+- `build` now writes it in one transaction (`Store.Batch`; each write keeps its own savepoint, so
+  one that fails still leaves nothing), opened with `synchronous=OFF` (`Options.Scratch`,
+  `sqlitedb.Options.NoSync`), and syncs the file once after `Seal`, before the rename.
+  `PutIDMapping` now goes through the same transaction (it used the pool directly, which inside a
+  batch would wait for the lock).
+- Measured on a root of the same size (1,400 movies, 16,000 people, 1,800 companies): 749 fsyncs
+  before, 5 after.
+- Tests: `TestBatch` (rolled back on an error, a failed write leaves nothing and the batch goes
+  on, no Batch inside Batch, sealed scratch catalog opens read-only), `TestNoSync`.
+
 ### After phase 10: subs.sh stops instead of spending calls (2026-11-26)
 
 A real run with every account used up searched the whole queue (almost 2,000) at one call every
