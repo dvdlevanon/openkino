@@ -2,7 +2,9 @@ package e2e
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -830,5 +832,78 @@ func TestGC(t *testing.T) {
 	}
 	if r := e.Run("gc", "--now"); r.Code != 1 {
 		t.Errorf("--now alone: %d", r.Code)
+	}
+}
+
+// subtitleSearches counts the searches the fake OpenSubtitles was asked.
+func subtitleSearches(e *env) int {
+	n := 0
+	for _, r := range e.Subs.Requests() {
+		if r.Path == "/api/v1/subtitles" {
+			n++
+		}
+	}
+	return n
+}
+
+// TestSubsRequestsStop: with no download left today, neither the ingest
+// nor subs.sh searches at all (the searches stay queued); a search a
+// Ctrl-C left "running" is queued again; and a run stops after five
+// searches in a row the provider did not answer (throttling).
+func TestSubsRequestsStop(t *testing.T) {
+	e := quotaEnv(t) // Heat in, its he and en searches queued: the quota is used up
+	if n := subtitleSearches(e); n != 0 {
+		t.Errorf("the ingest searched %d times with no download left", n)
+	}
+	r := e.Run("subs", "requests")
+	if !strings.Contains(r.Stdout, "2 searches") || !strings.Contains(r.Stdout, "stay queued: no downloads left today") || subtitleSearches(e) != 0 {
+		t.Errorf("used up: %d searches\n%s%s", subtitleSearches(e), r.Stdout, r.Stderr)
+	}
+
+	// A search cut short long ago, left "running".
+	db, err := sql.Open("sqlite", e.Path("db", "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour).Unix()
+	if _, err := db.Exec(`UPDATE subtitle_requests SET status = 'running', updated_at = ? WHERE language = 'he'`, old); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	// The quota is back, but OpenSubtitles throttles every search.
+	e.WriteConfig(strings.Replace(e.Config(), "daily_limit: 20", "daily_limit: 50", 1))
+	e.Subs.Handle(http.MethodGet, "/api/v1/subtitles", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"message":"Throttle limit reached. Retry later."}`))
+	})
+	ctx := context.Background()
+	st, err := statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []string{"fr", "de", "es", "it", "nl"} { // 7 in all
+		if _, err := st.AddSubtitleRequest(ctx, "tt0113277", l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	r = e.Run("subs", "requests")
+	if !strings.Contains(r.Stdout, "skipped     tt0113277 he") { // queued again, then tried
+		t.Errorf("the cut-short search was not run again:\n%s", r.Stdout)
+	}
+	if !strings.Contains(r.Stdout, "2 searches") || !strings.Contains(r.Stdout, "did not answer 5 searches in a row") {
+		t.Errorf("throttled run did not stop after 5:\n%s%s", r.Stdout, r.Stderr)
+	}
+	st, err = statesqlite.Open(ctx, e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	queued, _ := st.SubtitleRequests(ctx, state.RequestQueued)
+	running, _ := st.SubtitleRequests(ctx, state.RequestRunning)
+	if len(queued) != 7 || len(running) != 0 {
+		t.Errorf("%d queued, %d running, want 7 and 0", len(queued), len(running))
 	}
 }

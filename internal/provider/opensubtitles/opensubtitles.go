@@ -95,13 +95,17 @@ type Client struct {
 	sleep    func(ctx context.Context, d time.Duration) error
 
 	mu     sync.Mutex
-	tokens map[string]string // username → login token
+	tokens map[string]string // account → login token
+	bases  map[string]string // account → the API host its login named (VIP users get their own)
 	// spent are accounts the server says are out of quota today, or whose
 	// login failed; they are skipped for the rest of the process.
 	spent map[string]error
 }
 
-var _ provider.SubtitleProvider = (*Client)(nil)
+var (
+	_ provider.SubtitleProvider = (*Client)(nil)
+	_ provider.DownloadChecker  = (*Client)(nil)
+)
 
 // New creates a client from its settings. It needs at least one account and
 // somewhere to count downloads.
@@ -165,7 +169,7 @@ func New(d provider.Deps) (*Client, error) {
 	}
 	return &Client{
 		base: base, accounts: s.Accounts, usage: d.Usage, http: hc, log: log, sleep: sleepCtx,
-		tokens: map[string]string{}, spent: map[string]error{},
+		tokens: map[string]string{}, bases: map[string]string{}, spent: map[string]error{},
 	}, nil
 }
 
@@ -191,7 +195,12 @@ const maxAttempts = 3
 // call sends one API request and decodes a 2xx JSON answer into out. It
 // retries 429 and 5xx; other statuses come back as *apiError.
 func (c *Client) call(ctx context.Context, method, path string, query url.Values, body any, apiKey, token string, out any) error {
-	u := c.base + path
+	return c.callAt(ctx, c.base, method, path, query, body, apiKey, token, out)
+}
+
+// callAt is call on another host of the API (an account's, from its login).
+func (c *Client) callAt(ctx context.Context, base, method, path string, query url.Values, body any, apiKey, token string, out any) error {
+	u := base + path
 	if len(query) > 0 {
 		// Sorted, lower-case parameters avoid the API's redirects.
 		u += "?" + query.Encode()
@@ -307,4 +316,15 @@ func classify(err error) error {
 	default:
 		return fmt.Errorf("%w: %w", err, provider.ErrUnavailable)
 	}
+}
+
+// loginBase is the API base an account uses after logging in: the host the
+// login named ("vip-api.opensubtitles.com" for VIP users), when openkino
+// talks to the real API and the host is one of OpenSubtitles'; else base.
+func loginBase(base, named string) string {
+	host := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(named, "https://"), "http://"), "/")
+	if base != DefaultBaseURL || host == "" || strings.ContainsAny(host, "/:@?#") || !strings.HasSuffix(host, ".opensubtitles.com") {
+		return base
+	}
+	return "https://" + host
 }

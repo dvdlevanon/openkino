@@ -241,6 +241,22 @@ func (c *SubtitleChain) DownloadSubtitle(ctx context.Context, r SubtitleResult) 
 	return p.DownloadSubtitle(ctx, r)
 }
 
+// CanDownload implements DownloadChecker: nil when any provider in the
+// chain may download (one that cannot tell counts as may).
+func (c *SubtitleChain) CanDownload(ctx context.Context) error {
+	var last error
+	for _, p := range c.list {
+		d, ok := p.(DownloadChecker)
+		if !ok {
+			return nil
+		}
+		if last = d.CanDownload(ctx); last == nil {
+			return nil
+		}
+	}
+	return last
+}
+
 func isEmpty[T any](s []T) bool { return len(s) == 0 }
 
 var (
@@ -248,4 +264,5 @@ var (
 	_ ArtworkProvider  = (*ArtworkChain)(nil)
 	_ PeopleProvider   = (*PeopleChain)(nil)
 	_ SubtitleProvider = (*SubtitleChain)(nil)
+	_ DownloadChecker  = (*SubtitleChain)(nil)
 )

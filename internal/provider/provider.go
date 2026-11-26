@@ -226,6 +226,13 @@ type SubtitleProvider interface {
 	DownloadSubtitle(ctx context.Context, r SubtitleResult) (io.ReadCloser, error)
 }
 
+// DownloadChecker is a SubtitleProvider that can tell, without spending a
+// download, whether one is left today: ErrQuota when none is, so a caller
+// can skip searches that could not download anything.
+type DownloadChecker interface {
+	CanDownload(ctx context.Context) error
+}
+
 // Settings is a provider's block from provider_settings in openkino.yaml.
 type Settings interface {
 	// Decode decodes the settings into v, rejecting unknown keys.

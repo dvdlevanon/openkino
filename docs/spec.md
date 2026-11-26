@@ -173,7 +173,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 
 **`refresh.sh`** (bash) runs `refresh`, then `build`. Run it after changing the config; it touches only library titles and never runs on its own (not from `ingest.sh`, not from the server).
 
-**`subs.sh`** (bash) runs `subs requests` (the queued subtitle searches: languages a quota or an outage left pending in `ingest.sh` or `refresh.sh`, and "find more" from the UI without internet), then `build`. A search that still cannot run stays queued. `./subs.sh --list` (`subs requests --list`) only shows the queue; `jobs` and the ingest summary say how many wait.
+**`subs.sh`** (bash) runs `subs requests` (the queued subtitle searches: languages a quota or an outage left pending in `ingest.sh` or `refresh.sh`, and "find more" from the UI without internet), then `build`. A search that still cannot run stays queued. The run stops, the rest staying queued, once no account has a download left today (no search is spent then) and after 5 searches in a row OpenSubtitles did not answer (throttling, an outage); a search a crash or Ctrl-C left running for 15 minutes is queued again. `./subs.sh --list` (`subs requests --list`) only shows the queue; `jobs` and the ingest summary say how many wait.
 
 **`refresh`** fills in, for every library title (or the titles named), what the config now asks for and the title lacks:
 
@@ -216,7 +216,8 @@ Subtitles are part of every title, not an add-on. For each language in the confi
 
 - `openkino.yaml` lists several accounts: API key, username, password, daily download limit. An account of only an API key (and its limit) downloads without logging in, on the key's own quota: a subscription bought for an API key counts only that way; logged in, the user's quota counts.
 - Usage per account per day lives in `state.db`, written by both the CLI and the server; each download uses the account with the most remaining quota.
-- All accounts exhausted → the job keeps its other subtitles, is marked "subs pending", and the next run retries it.
+- All accounts exhausted → the job keeps its other subtitles, is marked "subs pending", and the next run retries it; with no download left at all, it does not search first.
+- A logged-in account downloads from the API host its login names (`vip-api.opensubtitles.com` for VIP users).
 
 **In the UI**
 

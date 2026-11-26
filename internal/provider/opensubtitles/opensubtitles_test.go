@@ -569,3 +569,48 @@ func TestKeyOnlyAccount(t *testing.T) {
 		t.Errorf("used up: %v", err)
 	}
 }
+
+// TestLoginBase: after logging in, downloads go to the host the login
+// named (VIP users get their own), only for OpenSubtitles' own hosts and
+// only against the real API (never away from a test's fake).
+func TestLoginBase(t *testing.T) {
+	for _, tt := range []struct{ base, named, want string }{
+		{DefaultBaseURL, "vip-api.opensubtitles.com", "https://vip-api.opensubtitles.com"},
+		{DefaultBaseURL, "https://vip-api.opensubtitles.com/", "https://vip-api.opensubtitles.com"},
+		{DefaultBaseURL, "api.opensubtitles.com", "https://api.opensubtitles.com"},
+		{DefaultBaseURL, "", DefaultBaseURL},
+		{DefaultBaseURL, "evil.example.com", DefaultBaseURL},
+		{DefaultBaseURL, "x.opensubtitles.com@evil.example.com", DefaultBaseURL},
+		{DefaultBaseURL, "opensubtitles.com.evil.example", DefaultBaseURL},
+		{"http://127.0.0.1:9999", "vip-api.opensubtitles.com", "http://127.0.0.1:9999"},
+	} {
+		if got := loginBase(tt.base, tt.named); got != tt.want {
+			t.Errorf("loginBase(%q, %q) = %q, want %q", tt.base, tt.named, got, tt.want)
+		}
+	}
+}
+
+// TestCanDownload: it tells whether a download is left without asking the
+// server or spending one.
+func TestCanDownload(t *testing.T) {
+	q := newQuotaServer(t)
+	st := openState(t)
+	c := newClient(t, q.srv, st, account("a", 1))
+	if err := c.CanDownload(ctx); err != nil {
+		t.Fatalf("before: %v", err)
+	}
+	if err := download(c); err != nil {
+		t.Fatal(err)
+	}
+	before := len(q.srv.Requests())
+	err := c.CanDownload(ctx)
+	if !errors.Is(err, provider.ErrQuota) || !strings.Contains(err.Error(), "a: 1 of 1 downloads used today") {
+		t.Errorf("after: %v", err)
+	}
+	if n := len(q.srv.Requests()); n != before {
+		t.Errorf("%d requests to the server", n-before)
+	}
+	if used, _ := st.UsageToday(ctx); used["a"] != 1 {
+		t.Errorf("usage %v", used)
+	}
+}

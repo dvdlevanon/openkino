@@ -287,6 +287,30 @@ func (c *Client) reserve(ctx context.Context, tried map[string]bool) (Account, e
 	return Account{}, &noAccountError{reasons: reasons}
 }
 
+// CanDownload implements provider.DownloadChecker: nil when an account
+// has a download left today by openkino's count and the server has not
+// said otherwise; else the reasons, as reserve gives them.
+func (c *Client) CanDownload(ctx context.Context) error {
+	used, err := c.usage.UsageToday(ctx)
+	if err != nil {
+		return fmt.Errorf("opensubtitles: reading download counts: %w", err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var reasons []error
+	for _, a := range c.accounts {
+		switch {
+		case c.spent[a.ID()] != nil:
+			reasons = append(reasons, fmt.Errorf("%s: %w", a.ID(), c.spent[a.ID()]))
+		case used[a.ID()] >= a.DailyLimit:
+			reasons = append(reasons, fmt.Errorf("%s: %d of %d downloads used today: %w", a.ID(), used[a.ID()], a.DailyLimit, provider.ErrQuota))
+		default:
+			return nil
+		}
+	}
+	return &noAccountError{reasons: reasons}
+}
+
 // noAccountError means no account can download now. It is ErrQuota when
 // every account is out of quota, and ErrUnavailable when some failed for
 // another reason (such as a bad password).
@@ -321,6 +345,7 @@ func (c *Client) markSpent(a Account, err error) {
 	defer c.mu.Unlock()
 	c.spent[a.ID()] = err
 	delete(c.tokens, a.ID())
+	delete(c.bases, a.ID())
 }
 
 // requestLink asks for a download link. A rejected token is renewed once
@@ -335,7 +360,10 @@ func (c *Client) requestLink(ctx context.Context, a Account, fileID int64) (stri
 			Link      string `json:"link"`
 			Remaining int    `json:"remaining"`
 		}
-		err = c.call(ctx, http.MethodPost, "/api/v1/download", nil, map[string]int64{"file_id": fileID}, a.APIKey, token, &resp)
+		c.mu.Lock()
+		base := cmp.Or(c.bases[a.ID()], c.base)
+		c.mu.Unlock()
+		err = c.callAt(ctx, base, http.MethodPost, "/api/v1/download", nil, map[string]int64{"file_id": fileID}, a.APIKey, token, &resp)
 		if status(err) == http.StatusUnauthorized && attempt == 1 && !a.KeyOnly() {
 			c.mu.Lock()
 			delete(c.tokens, a.ID())
@@ -369,7 +397,8 @@ func (c *Client) token(ctx context.Context, a Account) (string, error) {
 		return t, nil
 	}
 	var resp struct {
-		Token string `json:"token"`
+		Token   string `json:"token"`
+		BaseURL string `json:"base_url"`
 	}
 	err := c.call(ctx, http.MethodPost, "/api/v1/login", nil,
 		map[string]string{"username": a.Username, "password": a.Password}, a.APIKey, "", &resp)
@@ -381,6 +410,7 @@ func (c *Client) token(ctx context.Context, a Account) (string, error) {
 	}
 	c.mu.Lock()
 	c.tokens[a.ID()] = resp.Token
+	c.bases[a.ID()] = loginBase(c.base, resp.BaseURL)
 	c.mu.Unlock()
 	return resp.Token, nil
 }

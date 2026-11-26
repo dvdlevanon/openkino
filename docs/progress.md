@@ -98,6 +98,23 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: subs.sh stops instead of spending calls (2026-11-26)
+
+A real run with every account used up searched the whole queue (almost 2,000) at one call every
+2 s, each answered 429, and ctrl+c left searches "running" for good.
+- `provider.DownloadChecker` (`CanDownload`): opensubtitles answers from its counts, without a
+  request; the chain says yes if any provider may. `subs requests` checks it before each search
+  and stops ("N searches stay queued: no downloads left today"); `subs fetch` in the ingest queues
+  the languages without searching.
+- A run stops after 5 searches in a row came back unavailable (`UnansweredInARow`).
+- Searches left "running" for 15 min (`StaleRequest`) are queued again at the start of a run; a
+  ctrl+c queues the one in progress again (its update no longer uses the cancelled context: that
+  was why they stuck, and why two were marked failed).
+- The login's `base_url` (VIP users: `vip-api.opensubtitles.com`) is used for that account's
+  downloads, only against the real API and only for `*.opensubtitles.com` hosts. Was deferred.
+- Tests: `TestCanDownload`, `TestLoginBase`, e2e `TestSubsRequestsStop` (no search when used up,
+  ingest too; the stuck one runs again; 429s stop after 5, 2 left queued).
+
 ### After phase 10: key-only OpenSubtitles accounts (2026-11-26)
 
 - A subscription bought for an API key (2,000 downloads a day) did not count: openkino always
@@ -1188,5 +1205,5 @@ None open.
   it at runtime.
 
 - `web/` and the embedded UI: phase 4 (task 28).
-- The login response's `base_url` (VIP accounts get `vip-api.opensubtitles.com`) is ignored; all
-  requests go to the configured `base_url`.
+- The login response's `base_url` (VIP accounts get `vip-api.opensubtitles.com`): done
+  (2026-11-26), for downloads; searches go to the configured `base_url`.

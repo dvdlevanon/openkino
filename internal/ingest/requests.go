@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dvdlevanon/openkino/internal/brain/subscore"
 	"github.com/dvdlevanon/openkino/internal/ids"
@@ -246,33 +247,81 @@ func (e *Env) QueuedRequests(ctx context.Context) ([]state.SubtitleRequest, erro
 
 // ProcessRequests runs the queued subtitle requests ("find more" from the
 // UI, and languages a quota left pending). One that cannot run now (quota,
-// no internet) stays queued for the next time.
+// no internet) stays queued for the next time. Searches cut short by a
+// crash or Ctrl-C (left "running" for StaleRequest) are queued again. The
+// run stops, leaving the rest queued, once no account can download today
+// (no search is spent then), and after UnansweredInARow searches in a row
+// the provider did not answer (throttling, an outage).
 func (e *Env) ProcessRequests(ctx context.Context) Results {
 	st, err := e.State(ctx)
 	if err != nil {
 		return Results{{Item: "state.db", Step: "subs requests", Status: StatusFailed, Message: err.Error()}}
 	}
+	if stuck, err := st.SubtitleRequests(ctx, state.RequestRunning); err == nil {
+		for _, r := range stuck {
+			if e.Now().Sub(r.UpdatedAt) >= StaleRequest {
+				_ = st.UpdateSubtitleRequest(ctx, r.ID, state.RequestQueued, "queued again: its last run was cut short")
+			}
+		}
+	}
 	reqs, err := st.SubtitleRequests(ctx, state.RequestQueued)
 	if err != nil {
 		return Results{{Item: "state.db", Step: "subs requests", Status: StatusFailed, Message: err.Error()}}
 	}
+	set, err := e.Providers(ctx, provider.CapSubtitles)
+	if err != nil {
+		return Results{{Item: "subtitles", Step: "subs requests", Status: StatusFailed, Message: err.Error()}}
+	}
+	checker, _ := set.Subtitles.(provider.DownloadChecker)
 	var out Results
-	for _, r := range reqs {
+	unanswered := 0
+	stop := func(i int, why string) {
+		out = append(out, Outcome{Item: fmt.Sprintf("%d searches", len(reqs)-i), Step: "subs requests", Status: StatusSkipped,
+			Message: "stay queued: " + why})
+	}
+	for i, r := range reqs {
+		if ctx.Err() != nil {
+			break
+		}
+		if checker != nil {
+			if err := checker.CanDownload(ctx); err != nil {
+				stop(i, "no downloads left today: "+err.Error())
+				break
+			}
+		}
 		o := Outcome{Item: r.VideoID + " " + r.Language, Step: "subs requests"}
 		_ = st.UpdateSubtitleRequest(ctx, r.ID, state.RequestRunning, "")
 		msg, err := e.FindMore(ctx, r.VideoID, r.Language)
+		if errors.Is(err, provider.ErrUnavailable) && !errors.Is(err, provider.ErrQuota) && ctx.Err() == nil {
+			unanswered++
+		} else {
+			unanswered = 0
+		}
 		switch {
 		case err == nil:
 			o.Status, o.Message = StatusDone, msg
-			_ = st.UpdateSubtitleRequest(ctx, r.ID, state.RequestDone, msg)
-		case errors.Is(err, provider.ErrQuota) || errors.Is(err, provider.ErrUnavailable):
+			_ = st.UpdateSubtitleRequest(context.WithoutCancel(ctx), r.ID, state.RequestDone, msg)
+		case errors.Is(err, provider.ErrQuota) || errors.Is(err, provider.ErrUnavailable) || ctx.Err() != nil:
 			o.Status, o.Message = StatusSkipped, "still pending: "+err.Error()
-			_ = st.UpdateSubtitleRequest(ctx, r.ID, state.RequestQueued, err.Error())
+			// Not ctx: Ctrl-C must not leave it "running".
+			_ = st.UpdateSubtitleRequest(context.WithoutCancel(ctx), r.ID, state.RequestQueued, err.Error())
 		default:
 			o.Status, o.Message = StatusFailed, err.Error()
 			_ = st.UpdateSubtitleRequest(ctx, r.ID, state.RequestFailed, err.Error())
 		}
 		out = append(out, o)
+		if unanswered >= UnansweredInARow && i+1 < len(reqs) {
+			stop(i+1, fmt.Sprintf("the provider did not answer %d searches in a row (throttled, or down): try later", unanswered))
+			break
+		}
 	}
 	return out
 }
+
+// StaleRequest is how long a search may stay "running" before the next run
+// takes it for one cut short and queues it again (one takes seconds).
+const StaleRequest = 15 * time.Minute
+
+// UnansweredInARow is how many searches in a row may go unanswered before
+// a run of the queue stops.
+const UnansweredInARow = 5

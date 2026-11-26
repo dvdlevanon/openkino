@@ -198,6 +198,12 @@ func (e *Env) fetchOpenSubtitles(ctx context.Context, j *job.Job, cs *candidates
 		// No accounts configured: nothing to fetch, nothing to queue.
 		return 0, "no subtitle provider: " + err.Error(), nil //nolint:nilerr // a note, not a failure
 	}
+	// No download left today: queue them for subs.sh without a search.
+	if d, ok := set.Subtitles.(provider.DownloadChecker); ok {
+		if err := d.CanDownload(ctx); err != nil {
+			return 0, e.queue(ctx, j, want, err), nil
+		}
+	}
 	found, err := set.Subtitles.SearchSubtitles(ctx, e.subtitleQuery(j, want))
 	switch {
 	case errors.Is(err, provider.ErrNotFound):
