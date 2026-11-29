@@ -9,7 +9,7 @@
 </script>
 
 <a class="card" href={links.journey(journey.id)} data-journey={journey.id}>
-  <Collage posters={journey.posters} photo={journey.photo} {label} />
+  <Collage posters={journey.posters} photo={journey.photo} {label} portrait={!!journey.args?.person_id} />
   <span class="name" dir="auto">{label}</span>
   <span class="sub">{journeyReason(journey)}</span>
   {#if journey.started}

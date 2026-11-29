@@ -63,7 +63,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if j}
     <header class="top">
-      <div class="pic"><Collage posters={j.posters} photo={j.photo} {label} /></div>
+      <div class="pic" class:portrait={!!j.args?.person_id}><Collage posters={j.posters} photo={j.photo} {label} portrait={!!j.args?.person_id} /></div>
       <div class="words">
         <h1 dir="auto">{label}</h1>
         <p class="muted">{journeyReason(j)}</p>
@@ -115,6 +115,7 @@
 <style>
   .top { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-end; }
   .pic { width: 280px; max-width: 100%; }
+  .pic.portrait { width: 200px; }
   .words { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; }
   h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.05; }
   .words p { margin: 0; }
@@ -145,6 +146,7 @@
   .play:hover { background: var(--accent); color: var(--on-accent); }
   @media (max-width: 720px) {
     .pic { width: 100%; }
+    .pic.portrait { width: 160px; }
     li { grid-template-columns: 22px 52px 1fr 44px; gap: 10px; padding: 8px 10px; }
     .play { width: 44px; height: 44px; }
   }

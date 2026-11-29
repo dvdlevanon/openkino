@@ -322,3 +322,28 @@ func TestUIJourneys(t *testing.T) {
 	pb.see("Michael Mann")
 	pb.noHorizontalScroll()
 }
+
+// TestUIJourneyPortraits: a person's journey is framed like a poster
+// (taller than wide), on the kind's page and its own; a kind's tile stays
+// wide.
+func TestUIJourneyPortraits(t *testing.T) {
+	s := journeysEnv(t)
+	b := s.browser(desktop)
+	b.as("Guest")
+	tall := func(sel string) string {
+		return `(() => { const r = document.querySelector(` + jsString(sel) + `)?.getBoundingClientRect(); return !!r && r.height > r.width * 1.4 })()`
+	}
+	b.open("/journeys")
+	b.wait(`(() => { const r = document.querySelector('a[data-kind="director"] .collage')?.getBoundingClientRect(); return !!r && r.width > r.height })()`)
+	b.open("/journeys/director")
+	b.wait(tall(`a[data-journey="director-nm0000520"] .collage`))
+	b.open("/journeys/actor")
+	b.wait(tall(`a.card .collage`))
+	b.open("/journey/director-nm0000520")
+	b.wait(tall(`.pic .collage`))
+	pb := s.browser(phone)
+	pb.as("Guest")
+	pb.open("/journeys/director")
+	pb.wait(tall(`a.card .collage`))
+	pb.noHorizontalScroll()
+}

@@ -47,7 +47,7 @@
   {:else if !data.journeys.length}
     <p class="muted">{t('journeys.none')}</p>
   {:else}
-    <div class="grid">
+    <div class="grid" class:people={kind === 'director' || kind === 'actor'}>
       {#each data.journeys as j (j.id)}
         <JourneyCard journey={j} />
       {/each}
@@ -58,12 +58,14 @@
 <style>
   h1 { font-size: 28px; margin-bottom: 24px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 28px 20px; }
+  .grid.people { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .group { display: flex; flex-direction: column; gap: 6px; }
   .name { font-size: 18px; font-weight: 600; }
   .sub { font-size: 13px; color: var(--muted); }
   .group:hover .name { color: var(--accent); }
   @media (max-width: 720px) {
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+    .grid.people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .name { font-size: 15px; }
   }
 </style>
