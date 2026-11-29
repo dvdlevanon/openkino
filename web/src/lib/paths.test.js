@@ -22,6 +22,12 @@ test('query and links', () => {
   assert.equal(links.watch('tt1-s01e04', 65), '/watch/tt1-s01e04?t=65');
   assert.equal(links.watch('tt1'), '/watch/tt1');
   assert.equal(links.browse({ genre: 'crime', decade: 1990 }), '/browse?genre=crime&decade=1990');
+  assert.equal(links.journeys(), '/journeys');
+  assert.equal(links.journeys('era'), '/journeys/era');
+  assert.equal(links.journeys('era', '1990'), '/journeys/era/1990');
+  assert.equal(links.journey('director-nm0000233'), '/journey/director-nm0000233');
+  assert.equal(links.play({ id: 'tt1', kind: 'movie' }), '/watch/tt1');
+  assert.equal(links.play({ id: 'tt2', kind: 'series' }), '/title/tt2');
 });
 
 test('isAppPath', () => {

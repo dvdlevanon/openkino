@@ -12,6 +12,9 @@
   import Queue from './pages/Queue.svelte';
   import Admin from './pages/Admin.svelte';
   import People from './pages/People.svelte';
+  import Journeys from './pages/Journeys.svelte';
+  import JourneyKind from './pages/JourneyKind.svelte';
+  import Journey from './pages/Journey.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
@@ -32,6 +35,10 @@
     ['/queue', Queue],
     ['/admin', Admin],
     ['/people', People],
+    ['/journeys', Journeys],
+    ['/journeys/:kind', JourneyKind],
+    ['/journeys/:kind/:group', JourneyKind],
+    ['/journey/:id', Journey],
     ['/watch/:videoId', Watch],
   ];
 

@@ -52,6 +52,12 @@ export const links = {
   people: (role) => '/people' + query({ role: role === 'actor' ? '' : role }),
   search: (q) => '/search' + query({ q }),
   history: () => '/history',
+  // journeys: the kinds; a kind (with a group for eras); one journey.
+  journeys: (kind, group) => '/journeys' + (kind ? '/' + seg(kind) + (group ? '/' + seg(group) : '') : ''),
+  journey: (id) => '/journey/' + seg(id),
+  // play is where a journey's title plays: a movie in the player, a
+  // series on its page (which offers its next episode).
+  play: (title) => (title.kind === 'series' ? links.title(title.id) : links.watch(title.id)),
   queue: (show) => (show ? '/queue?show=' + show : '/queue'),
   admin: () => '/admin',
   watch: (videoId, from) => '/watch/' + seg(videoId) + query({ t: from }),

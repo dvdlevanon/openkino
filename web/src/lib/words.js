@@ -33,6 +33,20 @@ export function itemReason(it, row) {
   return has(key) && (it.args || row.kind !== 'next-episode') ? t(key, args({ args: { ...row.args, ...it.args } })) : it.reason;
 }
 
+// journeyLabel and journeyReason word a journey; groupName a group of a
+// kind (an era's decade).
+export function journeyLabel(j) {
+  const key = `journeys.label.${j.kind}`;
+  return has(key) ? t(key, args(j)) : j.label;
+}
+export function journeyReason(j) {
+  const key = `journeys.reason.${j.kind}`;
+  return has(key) ? t(key, { ...args(j), count: Number(j.args?.count ?? j.count) }) : j.reason;
+}
+export function groupName(kind, id) {
+  return kind === 'era' ? t('journeys.decade', { decade: id }) : id;
+}
+
 // upNextReason words why a title page suggests another title.
 export function upNextReason(it) {
   const key = `upnext.${it.reason_kind}`;

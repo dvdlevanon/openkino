@@ -13,6 +13,7 @@
   const nav = [
     { label: t('nav.home'), href: links.home(), on: () => router.path === '/' },
     { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' },
+    { label: t('nav.journeys'), href: links.journeys(), on: () => router.path.startsWith('/journey') },
     { label: t('nav.people'), href: links.people(), on: () => router.path === '/people' },
     { label: t('nav.history'), href: links.history(), on: () => router.path === '/history' },
   ];

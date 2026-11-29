@@ -38,4 +38,5 @@ export const api = {
   get: (path) => call('GET', path),
   put: (path, body, opts) => call('PUT', path, body, opts),
   post: (path, body) => call('POST', path, body),
+  del: (path) => call('DELETE', path),
 };

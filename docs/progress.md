@@ -53,8 +53,11 @@
 | 46 | Admin: the top bar's language menu | done | Browser tests `TestUILanguageSwitch`, `TestUIHebrewInterface` |
 | 47 | Admin: the admin page | done | See below. e2e `TestAPIAdmin`, `TestUIAdmin`; diskspace unit tests |
 | 39 | Languages: metadata language per profile in the UI | done | See below. Browser test: Heat's heading is Hebrew, laid out right to left; the header switch shows "Heat" at once, and a new page load keeps it |
+| 48 | Journeys: Brain `JourneyMaker` (directors, actors, eras) | done | `internal/brain/journey`. Unit: order, groups, thin kinds left out, the same journeys every time |
+| 49 | Journeys: `journey_runs`, the API, progress this time through | done | e2e `TestAPIJourneys`, `TestAPIJourneyGroups` |
+| 50 | Journeys: the UI (Journeys page, a kind, a journey; navigation and tab bar) | done | Browser test `TestUIJourneys` |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 
 ### Task 33: refresh
 
@@ -97,6 +100,29 @@
   the rest of the run and the script exits 1 at the end.
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
+
+### Tasks 48-50: journeys (2026-11-29)
+
+- **Brain** (`internal/brain/journey`): directors of 3+ titles, the two top-billed actors of 3+,
+  a genre with 4+ titles in a decade (grouped by decade), each in release order (no year last),
+  with an English label and reason and their parts (`args`) for the interface. Directors, then
+  actors, then eras (newest decade first), biggest first. Computed in `indexLibrary`, so they
+  follow every `build` and each language view.
+- **Progress** ("this time through"): `journey_runs` keeps when a profile pressed Start (or
+  Start again). A title counts as seen when its movie, or every episode of its series, was
+  watched since, and not part way through a new viewing (watched flags never clear, so a
+  re-watch half done must not count). Next is the first unseen after the last seen, else the
+  first unseen. Titles watched before the start are marked "watched before". Times are in
+  seconds, like `progress`.
+- **UI**: Journeys in the header between Browse and People and in the phone tab bar (five tabs).
+  `/journeys`: "Continue your journeys" (poster of the next title plays it; the name opens the
+  journey) and a tile per kind. `/journeys/<kind>`: groups (eras' decades) or cards (a person's
+  photo, else a poster collage), the profile's unfinished ones first. `/journey/<id>`: Start
+  (plays the first), Continue: <title>, Start again, Leave; the titles numbered, the next one
+  outlined. Breadcrumbs. Play is the player for a movie, the series' page for a series.
+  English and Hebrew.
+- Deferred: franchises and topics (task 51: TMDB collection and keywords, fetched and
+  backfilled), box sets (task 52: the `raw/` folder recorded at `place`).
 
 ### After phase 10: a new binary judges waiting jobs again (2026-11-29)
 

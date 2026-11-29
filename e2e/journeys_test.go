@@ -273,3 +273,52 @@ func TestAPIJourneyGroups(t *testing.T) {
 		t.Errorf("no 1990s crime: %+v", eras.Journeys)
 	}
 }
+
+// TestUIJourneys: Journeys › Directors › Michael Mann from the header;
+// Start plays his first film; the Journeys page then offers it with the
+// next one, and the journey page says where Dana is.
+func TestUIJourneys(t *testing.T) {
+	s := journeysEnv(t)
+	s.newProfile("Dana")
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.click(`header nav a[href="/journeys"]`)
+	b.see("Journeys")
+	b.wait(`!!document.querySelector('a[data-kind="director"]') && !!document.querySelector('a[data-kind="actor"]') && !document.querySelector('a[data-kind="era"]')`)
+	b.wait(`!document.querySelector('#journeys-continue')`)
+	b.click(`a[data-kind="director"]`)
+	b.wait(`location.pathname === "/journeys/director"`)
+	b.see("Michael Mann")
+	b.see("3 titles directed by Michael Mann")
+	b.click(`a[data-journey="director-nm0000520"]`)
+	b.wait(`location.pathname === "/journey/director-nm0000520"`)
+	// Breadcrumbs lead back; the titles are in release order.
+	b.wait(`[...document.querySelectorAll('.crumbs a')].map(a => a.getAttribute("href")).join(" ") === "/journeys /journeys/director"`)
+	b.wait(`[...document.querySelectorAll('.steps .name')].map(a => a.textContent).join(", ") === "Thief, Heat, Collateral"`)
+
+	b.clickText("Start")
+	b.wait(`location.pathname === "/watch/tt0083190"`)
+
+	b.open("/journeys")
+	b.wait(`!!document.querySelector('#journeys-continue')`)
+	b.wait(`!!document.querySelector('[aria-labelledby="journeys-continue"] a.next[href="/watch/tt0083190"]')`)
+	b.see("0 of 3")
+	b.click(`[aria-labelledby="journeys-continue"] a.which`)
+	b.wait(`location.pathname === "/journey/director-nm0000520"`)
+	b.see("Continue: Thief")
+	b.see("Leave this journey")
+	b.clickText("Leave this journey")
+	b.see("Start")
+	b.wait(`!document.querySelector('.mine')`)
+
+	// The tab bar has it on a phone.
+	pb := s.browser(phone)
+	pb.as("Dana")
+	pb.click(`.tabbar a[href="/journeys"]`)
+	pb.wait(`location.pathname === "/journeys"`)
+	pb.wait(`!!document.querySelector('a[data-kind="director"]')`)
+	pb.noHorizontalScroll()
+	pb.open("/journey/director-nm0000520")
+	pb.see("Michael Mann")
+	pb.noHorizontalScroll()
+}
