@@ -98,6 +98,17 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: a new binary judges waiting jobs again (2026-11-29)
+
+- After the identify changes below were deployed, `ingest.sh` still counted 89 questions: its plan
+  (`identify --no-ask`) never touches a job already waiting for a person, so only the asking pass
+  tried the new rules, one job at a time, while the count included them all.
+- Each job error now records the openkino version that wrote it (`errors[].version`;
+  `Job.DecidedBy`). `identify --no-ask` leaves a waiting job alone only when the running version
+  left it waiting; any other (a new binary, a job from before the field) judges it again, once.
+- Tests: `job` (the version is recorded); e2e `TestWaitingJobTriedByNewBinary` (the same binary
+  searches nothing new; a job without a version is tried again, then left alone).
+
 ### After phase 10: identify settles series by their episodes (2026-11-29)
 
 - An ingest of a real library asked about many series episodes with an easy answer:

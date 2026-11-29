@@ -327,3 +327,57 @@ func TestIdentifyByEpisode(t *testing.T) {
 		t.Errorf("not found: %v in %+v", want, r.Results)
 	}
 }
+
+// TestWaitingJobTriedByNewBinary: identify --no-ask leaves alone a job the
+// same openkino already found it cannot decide; one an older openkino (a
+// binary since replaced) left waiting is tried again, so ingest.sh's plan
+// takes what the new binary decides alone before it asks anything.
+func TestWaitingJobTriedByNewBinary(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Heat.mkv") // two films called Heat: it waits
+	only(t, e.step(0, "scan"), "done")
+	only(t, e.step(2, "identify", "--no-ask"), "needs-human")
+	searched := len(e.TMDB.Requests())
+	if searched == 0 {
+		t.Fatal("identify searched nothing")
+	}
+
+	// The same openkino again: nothing new to judge it with.
+	only(t, e.step(2, "identify", "--no-ask"), "needs-human")
+	if n := len(e.TMDB.Requests()); n != searched {
+		t.Errorf("the same binary searched again: %d requests, then %d", searched, n)
+	}
+
+	// Left waiting by an older openkino (no version, as before the field):
+	// tried again, once.
+	files, _ := filepath.Glob(e.Path("work", "*", "job.json"))
+	if len(files) != 1 {
+		t.Fatalf("jobs: %v", files)
+	}
+	b, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range doc["errors"].([]any) {
+		delete(x.(map[string]any), "version")
+	}
+	if b, err = json.Marshal(doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(files[0], b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	only(t, e.step(2, "identify", "--no-ask"), "needs-human")
+	again := len(e.TMDB.Requests())
+	if again == searched {
+		t.Error("a job an older openkino left waiting was not tried again")
+	}
+	only(t, e.step(2, "identify", "--no-ask"), "needs-human")
+	if n := len(e.TMDB.Requests()); n != again {
+		t.Errorf("tried again a second time: %d requests, then %d", again, n)
+	}
+}

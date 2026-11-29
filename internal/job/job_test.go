@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/buildinfo"
 	"github.com/dvdlevanon/openkino/internal/meta"
 )
 
@@ -119,6 +120,10 @@ func TestResetAndFail(t *testing.T) {
 	}
 	if err := j.Fail(StepIdentify, "asked again", true); err != nil {
 		t.Fatal(err)
+	}
+	// Each error says which openkino recorded it.
+	if got := j.DecidedBy(); got != buildinfo.Version || j.Errors[0].Version != buildinfo.Version {
+		t.Errorf("decided by %q, want %q", got, buildinfo.Version)
 	}
 	// All of it is on disk.
 	got, err := Load(dir, clock())

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/buildinfo"
 	"github.com/dvdlevanon/openkino/internal/meta"
 )
 
@@ -123,6 +124,9 @@ type Error struct {
 	Step    string    `json:"step"`
 	At      time.Time `json:"at"`
 	Message string    `json:"message"`
+	// Version is the openkino that recorded it; "" in jobs older than
+	// the field. A newer one may judge the job better.
+	Version string `json:"version,omitempty"`
 }
 
 // Options for Create and Load.
@@ -309,12 +313,21 @@ func (j *Job) Fail(step, message string, needsHuman bool) error {
 	if err := checkStep(step); err != nil {
 		return err
 	}
-	j.Errors = append(j.Errors, Error{Step: step, At: j.now(), Message: message})
+	j.Errors = append(j.Errors, Error{Step: step, At: j.now(), Message: message, Version: buildinfo.Version})
 	j.Status = StatusFailed
 	if needsHuman {
 		j.Status = StatusNeedsHuman
 	}
 	return j.Save()
+}
+
+// DecidedBy is the openkino version that recorded the job's last error
+// (the question a waiting job waits on), "" if none or unknown.
+func (j *Job) DecidedBy() string {
+	if n := len(j.Errors); n > 0 {
+		return j.Errors[n-1].Version
+	}
+	return ""
 }
 
 // Reason is the text for failed/<job>/reason.txt.

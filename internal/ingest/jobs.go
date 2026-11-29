@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/buildinfo"
 	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/logx"
 )
@@ -140,8 +141,10 @@ func (e *Env) runOne(ctx context.Context, step, dir string, explicit bool, opts 
 		o.Status, o.Message = StatusFailed, err.Error()
 		return o
 	}
-	if j.Status == job.StatusNeedsHuman && e.Ask == nil {
-		// Still nobody to ask: say so without touching the job.
+	if j.Status == job.StatusNeedsHuman && e.Ask == nil && j.DecidedBy() == buildinfo.Version {
+		// Still nobody to ask, and this openkino already judged it: say
+		// so without touching the job. Another openkino (a new binary)
+		// tries again, so what it now decides alone is not asked.
 		o.Status, o.Message = StatusNeedsHuman, "waits for a person"
 		if n := len(j.Errors); n > 0 {
 			o.Message = j.Errors[n-1].Message
