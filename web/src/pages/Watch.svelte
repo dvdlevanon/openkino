@@ -206,6 +206,24 @@
     clearTimeout(clickTimer);
     fullscreen();
   }
+  // The mouse wheel over the picture turns the volume: up for louder, 5% a
+  // notch. A touchpad's small steps add up to notches.
+  let wheelSum = 0;
+  let volumeNote = $state('');
+  let noteTimer;
+  function wheel(e) {
+    if (e.ctrlKey || !e.deltaY) return; // ctrl + wheel is the browser's zoom
+    e.preventDefault();
+    wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+    const notches = Math.trunc(wheelSum / 100);
+    if (!notches) return;
+    wheelSum -= notches * 100;
+    setVolume((muted ? 0 : volume) - notches * 0.05);
+    volumeNote = t('watch.volume-at', { n: Math.round(volume * 100) });
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => (volumeNote = ''), 1200);
+    wake();
+  }
   let idleTimer;
   function wake() {
     idle = false;
@@ -347,7 +365,7 @@
 <svelte:window onkeydown={key} />
 
 <div class="player" class:idle class:with-panel={panel || info} bind:this={stage} onmousemove={wake} ontouchstart={wake} role="presentation">
-  <div class="stage">
+  <div class="stage" onwheel={wheel}>
     {#if video}
       <!-- svelte-ignore a11y_media_has_caption: openkino draws its own subtitles -->
       <video bind:this={el} src={video.url} preload="auto" playsinline onloadedmetadata={onMeta} ontimeupdate={onTime}
@@ -364,6 +382,7 @@
       {#if video?.episode}<span class="muted">{video.episode}</span>{:else if title?.year}<span class="muted">{title.year}</span>{/if}
     </div>
 
+    {#if volumeNote}<div class="volume-note" role="status">{volumeNote}</div>{/if}
     {#if error}<p class="error banner" role="alert">{error}</p>{/if}
     {#if blocked || ended}
       <div class="center">
@@ -434,6 +453,10 @@
   video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   .hud { position: absolute; inset-inline: 0; transition: opacity 0.3s; }
   .idle { cursor: none; }
+  .volume-note {
+    position: absolute; top: 72px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.7); font-size: 15px; font-weight: 600;
+  }
   .idle .hud { opacity: 0; pointer-events: none; }
   .top { top: 0; display: flex; align-items: center; gap: 14px; padding: 18px 24px; background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
   .name { font-family: var(--display); font-size: 20px; font-weight: 600; }

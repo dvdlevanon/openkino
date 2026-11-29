@@ -31,6 +31,7 @@ export default {
   "search.placeholder": 'כותרים, שחקנים, במאים',
 
   "header.profile": ({ name }) => `החלפת פרופיל (${name})`,
+  "header.shuffle": 'ערבוב השורות בדף הבית',
 
   "queue.title": 'תור הקידוד',
 
@@ -97,12 +98,7 @@ export default {
   "loading": 'טוען…',
 
   "home.surprise-none": 'אין כותר שלא נצפה שמתאים. נסו פחות מסננים.',
-  "home.continue-kicker": 'המשך צפייה',
   "home.resume": 'המשך',
-  "home.details": 'פרטים',
-  "home.welcome-kicker": 'ברוכים הבאים',
-  "home.welcome": 'מה נראה היום?',
-  "home.welcome-hint": 'בחרו משהו מהשורות למטה, או תנו למזל להחליט.',
   "home.decide": 'לא מצליחים להחליט?',
   "home.decide-hint": 'כותר אקראי שעוד לא ראיתם. אפשר לצמצם קודם.',
   "home.continue": 'המשך צפייה',
@@ -364,6 +360,7 @@ export default {
   "watch.mute": 'השתקה',
   "watch.unmute": 'ביטול השתקה',
   "watch.volume": 'עוצמת קול',
+  "watch.volume-at": ({ n }) => `עוצמת קול ${n}%`,
   "watch.info": 'מידע',
   "watch.info-hint": 'תיאור, שחקנים ופרטים טכניים (i)',
   "watch.full-screen": 'מסך מלא',

@@ -4,7 +4,7 @@
   import ThemeMenu from './ThemeMenu.svelte';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
-  import { session } from '../lib/profile.svelte.js';
+  import { session, shuffle } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
 
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
@@ -23,6 +23,15 @@
     timer = setTimeout(() => {
       if (q.trim()) navigate(links.search(q.trim()), { replace: router.path === '/search' });
     }, 250);
+  }
+  // A new order for home's rows, shown at once: Home loads them again.
+  async function reshuffle() {
+    try {
+      await shuffle();
+    } catch {
+      return; // the server is away for a moment: the order stays
+    }
+    if (router.path !== '/') navigate(links.home());
   }
   function submit(e) {
     e.preventDefault();
@@ -46,6 +55,9 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
     <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
   </form>
+  <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+  </button>
   <LangMenu />
   <ThemeMenu />
   <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
@@ -78,6 +90,7 @@
     display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
     color: var(--muted); margin-inline-end: -24px;
   }
+  button.queue { border: 0; background: transparent; cursor: pointer; padding: 0; }
   .queue:hover, .queue.on { color: var(--accent); background: var(--surface); }
   .me { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .find {
@@ -94,8 +107,9 @@
     .logo { font-size: 20px; }
     .queue, .find, .me { flex-shrink: 0; }
   }
-  /* Narrow phones: six icons fill the bar; the tab bar's Home is the way home. */
+  /* Narrow phones: six icons fill the bar; the tab bar's Home is the way
+     home, and Home has its own shuffle button. */
   @media (max-width: 480px) {
-    .logo { display: none; }
+    .logo, .shuffle { display: none; }
   }
 </style>

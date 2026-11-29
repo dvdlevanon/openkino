@@ -33,6 +33,7 @@ export default {
   "search.placeholder": 'Titles, actors, directors',
 
   "header.profile": ({ name }) => `Switch profile (${name})`,
+  "header.shuffle": 'Shuffle the home rows',
 
   "queue.title": 'Encode queue',
 
@@ -99,12 +100,7 @@ export default {
   "loading": 'Loading…',
 
   "home.surprise-none": 'Nothing unwatched matches. Try fewer filters.',
-  "home.continue-kicker": 'CONTINUE WATCHING',
   "home.resume": 'Resume',
-  "home.details": 'Details',
-  "home.welcome-kicker": 'WELCOME',
-  "home.welcome": 'What shall we watch?',
-  "home.welcome-hint": 'Pick something from the rows below, or let chance decide.',
   "home.decide": "Can't decide?",
   "home.decide-hint": 'Pick a random unwatched title. Narrow it down first if you like.',
   "home.continue": 'Continue watching',
@@ -366,6 +362,7 @@ export default {
   "watch.mute": 'Mute',
   "watch.unmute": 'Unmute',
   "watch.volume": 'Volume',
+  "watch.volume-at": ({ n }) => `Volume ${n}%`,
   "watch.info": 'Info',
   "watch.info-hint": 'Description, cast and technical details (i)',
   "watch.full-screen": 'Full screen',

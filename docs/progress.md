@@ -98,6 +98,31 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: home seed, no banner, wheel volume (2026-11-29)
+
+- From a weekend of use: the genre rows looked sorted by name (newest first, and a big ingest
+  adds most titles together, so ties fell back to name order), the resume banner took the top
+  of home, and the wheel did nothing in the player.
+- **Home seed.** `state.db` keeps a seed per profile (`profiles.home_seed`, migration 0010).
+  `GET /api/home` orders by it: the suggester's rows and items (as before, but now the same
+  across visits) and the genre rows, each drawn from the whole genre with its own shuffle of
+  the seed (so a title is not first in every genre it is in). `POST /api/profiles/{id}/shuffle`
+  picks a new seed (below 2^53, safe in JSON). The top bar has a shuffle button (crossed
+  arrows; "Surprise me" now has a die); Home loads again when the seed changes, and a shuffle
+  from another page goes to Home. Below 480px the top bar has no room for a seventh icon (Large
+  size would overflow), so there it sits in Home's top band. "Surprise me" sends its own
+  random `?seed=`, so it still picks afresh.
+- **No banner.** The resume card and the welcome card are gone; "Surprise me" is a slim band on
+  top, then continue watching as a row (shown from one title, not two). Home has no `h1` now.
+- **Wheel volume.** Over the picture, 5% a notch (100px of delta; lines and pages converted, so
+  a touchpad's small steps add up), up louder; the level shows for a moment; ctrl + wheel is
+  left to the browser's zoom. Saved like the slider's.
+- Tests: `TestHomeSeed` (store); e2e `TestAPIHomeSeed` (same order on every visit, a shuffle
+  changes the seed and the order, kept in the profile, 404 for an unknown profile),
+  `TestUIShuffle` (the top bar's button reorders home at once; from Browse it goes home),
+  `TestUIPlayerWheel` (notches, touchpad steps, to 0 and muted, back, remembered),
+  `TestUIHome` (no banner; Heat in the continue row).
+
 ### After phase 10: chapters in meta.json, not in the MP4 (2026-11-26)
 
 - A real `encode.sh` run encoded Cast Away for 27 minutes, then threw it away: "the encoded file

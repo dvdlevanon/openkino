@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,9 +43,11 @@ func TestUIHome(t *testing.T) {
 	}
 	b := s.browser(desktop)
 
-	// The guest has no history: a welcome, the rows, the genres.
+	// The guest has no history: Surprise me, the rows, the genres; no
+	// banner on top.
 	b.as("Guest")
-	b.see("What shall we watch?")
+	b.see("Can't decide?")
+	b.eval(`!document.querySelector(".hero") && !document.querySelector("#row-continue")`)
 	b.see("Recently added")
 	b.see("Breaking Bad")
 	// A row per genre, its heading a link to Browse.
@@ -77,13 +80,72 @@ func TestUIHome(t *testing.T) {
 	b.clickText("Surprise me")
 	b.wait(`location.pathname.startsWith("/title/")`)
 
-	// Dana is part way through Heat: resume it from home.
+	// Dana is part way through Heat: it is in the continue row, alone
+	// (no banner); posters only open title pages.
 	b.as("Dana")
-	b.see("CONTINUE WATCHING")
-	b.see("Heat")
-	b.wait(`!!document.querySelector('.hero a[href="/watch/tt0113277"]')`)
-	// The Resume button plays; posters only open title pages.
+	b.see("Continue watching")
+	b.wait(`document.querySelectorAll('[aria-labelledby="row-continue"] a.card[href="/title/tt0113277"]').length === 1`)
+	b.eval(`!document.querySelector(".hero")`)
 	b.wait(`document.querySelectorAll('a.card').length > 0 && !document.querySelector('a.card[href^="/watch/"]')`)
+}
+
+// TestUIShuffle: the top bar's shuffle gives the profile a new seed and
+// home shows its rows in the new order at once; from another page it goes
+// home. The order stays across visits until the next shuffle.
+func TestUIShuffle(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	seed := func() int64 {
+		var ps []struct {
+			ID       int64 `json:"id"`
+			HomeSeed int64 `json:"home_seed"`
+		}
+		s.get("/api/profiles", dana, http.StatusOK, &ps)
+		for _, p := range ps {
+			if p.ID == dana {
+				return p.HomeSeed
+			}
+		}
+		t.Fatal("no Dana")
+		return 0
+	}
+	b := s.browser(desktop)
+	b.as("Dana")
+	crime := `[...document.querySelectorAll('[aria-labelledby="genre-crime"] a.card')].map(a => a.getAttribute("href")).join(" ")`
+	b.wait(crime + `.split(" ").length === 2`)
+	first := evalAs[string](b, crime)
+	b.open("/")
+	b.wait(crime + ` === ` + jsString(first))
+
+	shuffle := `header button[aria-label="Shuffle the home rows"]`
+	changed := false
+	before := seed()
+	for range 30 {
+		b.click(shuffle)
+		until(t, "a new seed", func() bool { return seed() != before })
+		before = seed()
+		b.wait(`JSON.parse(localStorage.getItem("openkino.profile")).home_seed === ` + strconv.FormatInt(before, 10))
+		b.wait(`!document.querySelector('[aria-busy=true]') && ` + crime + `.split(" ").length === 2`)
+		if evalAs[string](b, crime) != first {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		t.Fatal("30 shuffles, the crime row always in the same order")
+	}
+	second := evalAs[string](b, crime)
+	// Rows are drawn again after the shuffle, so wait for the new order.
+	b.wait(crime + ` === ` + jsString(second))
+	b.open("/")
+	b.wait(crime + ` === ` + jsString(second))
+
+	// From another page it goes home.
+	b.open("/browse")
+	b.see("Everything")
+	b.click(shuffle)
+	b.wait(`location.pathname === "/"`)
+	b.see("Can't decide?")
 }
 
 func TestUIMovie(t *testing.T) {

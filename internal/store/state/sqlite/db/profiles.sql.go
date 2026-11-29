@@ -12,7 +12,7 @@ import (
 const createProfile = `-- name: CreateProfile :one
 INSERT INTO profiles (name, color, icon, keep_history, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5)
-RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size
+RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed
 `
 
 type CreateProfileParams struct {
@@ -47,12 +47,13 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.UiLang,
 		&i.Theme,
 		&i.UiSize,
+		&i.HomeSeed,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size FROM profiles WHERE id = ?1
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -73,12 +74,13 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.UiLang,
 		&i.Theme,
 		&i.UiSize,
+		&i.HomeSeed,
 	)
 	return i, err
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size FROM profiles ORDER BY keep_history DESC, name
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed FROM profiles ORDER BY keep_history DESC, name
 `
 
 func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
@@ -105,6 +107,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.UiLang,
 			&i.Theme,
 			&i.UiSize,
+			&i.HomeSeed,
 		); err != nil {
 			return nil, err
 		}
@@ -117,6 +120,23 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setProfileHomeSeed = `-- name: SetProfileHomeSeed :execrows
+UPDATE profiles SET home_seed = ?1 WHERE id = ?2
+`
+
+type SetProfileHomeSeedParams struct {
+	HomeSeed int64
+	ID       int64
+}
+
+func (q *Queries) SetProfileHomeSeed(ctx context.Context, arg SetProfileHomeSeedParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProfileHomeSeed, arg.HomeSeed, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setProfileMetadataLang = `-- name: SetProfileMetadataLang :execrows

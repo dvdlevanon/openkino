@@ -102,7 +102,7 @@ func TestUITheme(t *testing.T) {
 		b.run("close", chromedp.KeyEvent("\x1b"))
 		b.wait(`!document.querySelector(".themes .drawer")`)
 		b.open("/")
-		b.wait(`!!document.querySelector("h1")`)
+		b.wait(`!!document.querySelector(".decide")`)
 		b.shot(id)
 	}
 

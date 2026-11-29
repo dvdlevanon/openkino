@@ -161,6 +161,18 @@ func (s *Store) SetUISize(ctx context.Context, id int64, size string) error {
 	return nil
 }
 
+// SetHomeSeed sets the seed that orders a profile's home rows.
+func (s *Store) SetHomeSeed(ctx context.Context, id int64, seed int64) error {
+	n, err := s.q.SetProfileHomeSeed(ctx, db.SetProfileHomeSeedParams{ID: id, HomeSeed: seed})
+	if err != nil {
+		return fmt.Errorf("profile %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("profile %d: %w", id, state.ErrNotFound)
+	}
+	return nil
+}
+
 // SetSubtitleStyle saves a profile's subtitle style.
 func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.SubtitleStyle) error {
 	n, err := s.q.SetSubtitleStyle(ctx, db.SetSubtitleStyleParams{
@@ -177,7 +189,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UISize: r.UiSize,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UISize: r.UiSize, HomeSeed: r.HomeSeed,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},

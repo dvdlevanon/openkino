@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -37,6 +38,8 @@ type profileView struct {
 	// UISize is how big the web UI is drawn: small, normal or large; ""
 	// means normal.
 	UISize string `json:"ui_size"`
+	// HomeSeed orders the home rows; POST …/shuffle picks a new one.
+	HomeSeed int64 `json:"home_seed"`
 }
 
 type styleView struct {
@@ -47,7 +50,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, HomeSeed: p.HomeSeed,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 
@@ -147,7 +150,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt)}
+	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt, uint64(p.HomeSeed))}
 	for _, h := range hist {
 		if h.Watched || h.Position <= 0 || len(home.Continue) == 10 {
 			continue
@@ -160,8 +163,9 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 			Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
 	}
 
-	// Rows rotate on each visit; ?seed= pins them (tests).
-	seed := rand.Uint64()
+	// The profile's seed orders the rows until it shuffles; ?seed=
+	// overrides it (tests, and "Surprise me", which wants a fresh pick).
+	seed := uint64(p.HomeSeed)
 	if v := r.URL.Query().Get("seed"); v != "" {
 		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
 			seed = n
@@ -207,15 +211,20 @@ func suggestTitle(t *catalog.Title) suggest.Title {
 	return st
 }
 
-func genreRows(lib *library, wt *watching) []genreRow {
-	newest := slices.Clone(lib.order)
-	slices.SortStableFunc(newest, func(a, b *catalog.Title) int { return b.AddedAt.Compare(a.AddedAt) })
+// genreRows are the genres, biggest first, each with titles drawn from the
+// whole genre in an order of the profile's seed: the same until it shuffles,
+// and not the same order in every genre.
+func genreRows(lib *library, wt *watching, seed uint64) []genreRow {
 	genres := slices.Clone(lib.genres)
 	slices.SortStableFunc(genres, func(a, b genreCount) int { return b.Count - a.Count })
 	out := make([]genreRow, 0, len(genres))
 	for _, g := range genres {
 		row := genreRow{ID: g.ID, Name: g.Name, Count: g.Count, Items: []titleSummary{}}
-		for _, t := range newest {
+		h := fnv.New64a()
+		h.Write([]byte(g.ID))
+		order := slices.Clone(lib.order)
+		rand.New(rand.NewPCG(seed, h.Sum64())).Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
+		for _, t := range order {
 			if len(row.Items) == genreRowSize {
 				break
 			}

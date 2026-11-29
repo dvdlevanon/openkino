@@ -564,6 +564,24 @@ func TestUISize(t *testing.T) {
 	}
 }
 
+func TestHomeSeed(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil || p.HomeSeed != 0 {
+		t.Fatalf("new profile: %d %v", p.HomeSeed, err)
+	}
+	if err := s.SetHomeSeed(ctx, p.ID, 1<<62+7); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.HomeSeed != 1<<62+7 || got.UISize != "" {
+		t.Errorf("after setting: %+v", got)
+	}
+	if err := s.SetHomeSeed(ctx, 999, 1); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+}
+
 func TestForgetVideo(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()

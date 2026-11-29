@@ -1,7 +1,7 @@
 // Package suggest is the Suggester brain: home-screen rows computed with
 // plain rules from a profile's own history and the library. Every row and
 // every item in it says why it is there. Watched titles are never
-// suggested again, and rows rotate with each visit's seed.
+// suggested again, and the seed orders the rows: a new seed, a new order.
 //
 // Rules is the first implementation, behind the Suggester interface.
 package suggest
@@ -59,7 +59,7 @@ type Input struct {
 	Library []Title
 	History []Watch // the profile's; empty for Guest
 	Now     time.Time
-	// Seed changes with each visit, so rows rotate.
+	// Seed orders the rows (the profile's, until it shuffles).
 	Seed     uint64
 	Surprise Filter
 	// Limit is the most items per row; 0 means 12.
@@ -246,7 +246,7 @@ func (s *state) nextEpisodes() (Row, bool) {
 	return Row{Kind: RowNextEpisode, Label: "Next episodes", Reason: "Series you are watching", Items: items}, len(items) > 0
 }
 
-// rotate takes the next option on each visit (the seed), in order.
+// rotate takes an option by the seed, so a new seed takes the next.
 func rotate[T any](s *state, options []T) T {
 	return options[s.in.Seed%uint64(len(options))]
 }

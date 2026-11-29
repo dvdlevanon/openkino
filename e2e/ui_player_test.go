@@ -163,6 +163,51 @@ func TestUIPlayer(t *testing.T) {
 	b.wait(`(() => { const v = document.querySelector('video'); return !!v && v.readyState >= 1 && v.currentTime >= 0.9 })()`)
 }
 
+// wheel turns the mouse wheel over the picture: dy > 0 is towards the
+// person, as when scrolling a page down. (Chrome's DevTools protocol
+// refuses a wheel event without a sideways delta, so the page gets it.)
+func (b *browser) wheel(dy float64) {
+	b.t.Helper()
+	b.eval(fmt.Sprintf(`document.querySelector("video").dispatchEvent(new WheelEvent("wheel", { deltaY: %g, bubbles: true, cancelable: true })) === false`, dy))
+}
+
+// TestUIPlayerWheel: the mouse wheel over the picture turns the volume,
+// 5% a notch, says how loud, and the volume is remembered.
+func TestUIPlayerWheel(t *testing.T) {
+	s := libraryEnv(t).serve()
+	b := s.browser(desktop)
+	b.as("Guest")
+	b.open("/watch/tt0113277")
+	volume := func(want float64) {
+		t.Helper()
+		b.wait(fmt.Sprintf(`Math.abs(document.querySelector("video").volume - %g) < 0.001`, want))
+	}
+	b.wait(`!!document.querySelector("video") && document.querySelector("video").readyState >= 1`)
+	volume(1)
+	b.wheel(100)
+	volume(0.95)
+	b.see("Volume 95%")
+	b.wheel(300)
+	volume(0.8)
+	b.see("Volume 80%")
+	b.wheel(-100)
+	volume(0.85)
+	// A touchpad's small steps add up to a notch.
+	for range 4 {
+		b.wheel(25)
+	}
+	volume(0.8)
+	b.wheel(10000)
+	volume(0)
+	b.wait(`document.querySelector("video").muted`)
+	b.wheel(-200)
+	volume(0.1)
+	b.wait(`!document.querySelector("video").muted`)
+	b.open("/watch/tt0113277")
+	b.wait(`!!document.querySelector("video") && document.querySelector("video").readyState >= 1`)
+	volume(0.1)
+}
+
 // TestUIPlayerDoubleClick: a click on the picture plays or pauses; a
 // double click goes full screen and back, and leaves playing as it was.
 func TestUIPlayerDoubleClick(t *testing.T) {

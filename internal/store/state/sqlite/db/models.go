@@ -38,6 +38,7 @@ type Profile struct {
 	UiLang       string
 	Theme        string
 	UiSize       string
+	HomeSeed     int64
 }
 
 type Progress struct {

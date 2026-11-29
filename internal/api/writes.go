@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"path"
 	"path/filepath"
@@ -139,6 +140,32 @@ var UISizes = []string{"small", "normal", "large"}
 // normal.
 func (s *Server) putUISize(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "size", "the sizes", UISizes, s.State.SetUISize)
+}
+
+// postShuffle gives a profile a new home seed, so its home rows come in a
+// new order, and returns the profile.
+func (s *Server) postShuffle(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
+		return
+	}
+	// Below 2^53, so the number survives JSON in a browser.
+	err = s.State.SetHomeSeed(r.Context(), id, rand.Int64N(1<<53))
+	switch {
+	case errors.Is(err, state.ErrNotFound):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	p, err := s.State.Profile(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileOfState(p))
 }
 
 // putChoice saves a profile's choice, the body's field, among allowed

@@ -254,7 +254,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 
 | Table | Holds |
 | --- | --- |
-| `profiles` | Name, colour, icon, keep-history flag, subtitle style (size, colour, outline, font), metadata language (`''`: the config's default), colour theme (`''`: its colour's), UI size (`''`: normal) |
+| `profiles` | Name, colour, icon, keep-history flag, subtitle style (size, colour, outline, font), metadata language (`''`: the config's default), colour theme (`''`: its colour's), UI size (`''`: normal), home seed (orders the home rows) |
 | `progress` | Profile, video id, position, duration, watched flag, updated time |
 | `subtitle_choice` | Video id (or series id as default) → chosen subtitle file |
 | `subtitle_sync` | Video id + subtitle file → sync map (anchors, each holding or sliding) |
@@ -280,7 +280,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | --- | --- |
 | `GET /api/profiles` | Profiles for the picker |
 | `PUT /api/profiles/{id}/subtitle-style` | Save size, colour, outline, font |
-| `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres |
+| `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres; ordered by the profile's home seed (`?seed=` overrides it: tests, and "Surprise me", which picks afresh each click) |
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
 | `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
 | `GET /api/titles/{id}` | Movie or series detail: credits, companies, audio, subtitles, up next |
@@ -307,6 +307,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/profiles/{id}/metadata-language` | The language a profile sees titles, overviews, bios and posters in (`""`: the default) |
 | `PUT /api/profiles/{id}/theme` | A profile's colour theme: one of the themes (`cinema`, `night`, `forest`, `sunset`, `dusk`, `sunny`, `candy`, `plain`), or `""` for its colour's; anything else is a 400 |
 | `PUT /api/profiles/{id}/ui-size` | How big a profile's UI is drawn: `small`, `normal` or `large` (`""`: normal); anything else is a 400 |
+| `POST /api/profiles/{id}/shuffle` | A new random home seed for the profile (the top bar's shuffle); returns the profile |
 | `GET /api/encode-queue` | Titles waiting for their encode, in queue order, with source size, duration and an estimate |
 | `PUT /api/encode-queue` | Save a new order (the full list of video ids) |
 
@@ -317,13 +318,13 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Screen | What it shows |
 | --- | --- |
 | Who's watching | Profile picker, no passwords; guest keeps no history |
-| Home | Resume card, "Surprise me" random pick, suggestion rows each with its reason, recently added, then a row per genre (biggest first, newest titles first; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
+| Home | "Surprise me" random pick in a slim band on top (no banner), then continue watching (most recent first; resume is there), suggestion rows each with its reason, recently added, then a row per genre (biggest first, its titles drawn from the whole genre in the order of the profile's home seed; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
 | Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom |
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
 | People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
 | Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first |
-| Player | Native video element, ±10s, timeline; subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
+| Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
 | Navigation | Home, Browse (movies and series, filtered by type there), People, History; no separate Movies and Series entries |
@@ -353,7 +354,7 @@ Suggestions are plain rules computed from the profile's own history and the libr
 | Random unwatched pick, optional filters | "Surprise me" |
 
 - Watched titles are never suggested again, except in history.
-- Rows rotate on each visit so the home screen doesn't freeze.
+- **Home seed per profile.** The order of the home rows (which history rows, the titles in them and in the genre rows) comes from a seed kept in the profile: the same on every visit and device until the profile asks for a new one with the shuffle button in the top bar (crossed arrows; on narrow phones it sits in Home's top band). A shuffle elsewhere goes to Home. Continue watching, next episodes and recently added keep their own order (most recent first).
 - `Suggester` is a brain: rules first; another implementation can replace it without touching the API or UI.
 
 ## Tech stack & build
@@ -461,6 +462,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
 | 2026-11-26 | Chapters are kept in `meta.json`, not in the MP4 (where they are a text track that failed every encode of a source with chapters) |
 | 2026-11-26 | A series chosen for one episode is chosen for the show's other episodes in the same `raw/` folder: asked once per show, not per episode |
 | 2026-11-25 | Identify asks less and catches more: extras and temporary files are not titles; loose searches pool and drop leading words; an exact title and year is clear; a media server's id is checked against the file's length and year; the duplicate question shows both files |

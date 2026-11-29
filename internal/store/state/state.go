@@ -31,7 +31,10 @@ type Profile struct {
 	Theme string
 	// UISize is how big the web UI is drawn: "small", "normal" or
 	// "large"; "" means normal.
-	UISize    string
+	UISize string
+	// HomeSeed orders the profile's home rows; a new one (the top bar's
+	// shuffle) gives a new order.
+	HomeSeed  int64
 	Style     SubtitleStyle
 	CreatedAt time.Time
 }
@@ -138,6 +141,8 @@ type Profiles interface {
 	SetTheme(ctx context.Context, id int64, theme string) error
 	// SetUISize sets how big the profile's web UI is; "" is normal.
 	SetUISize(ctx context.Context, id int64, size string) error
+	// SetHomeSeed sets the seed that orders the profile's home rows.
+	SetHomeSeed(ctx context.Context, id int64, seed int64) error
 }
 
 // Watching records progress and history.

@@ -41,3 +41,10 @@ export async function refresh() {
 export function initial(name) {
   return (Array.from(name.trim())[0] || '?').toUpperCase();
 }
+
+// shuffle gives the profile a new home seed: its home rows come in a new
+// order, the same on every device until the next shuffle.
+export async function shuffle() {
+  if (!session.profile) return;
+  choose(await api.post(`/api/profiles/${session.profile.id}/shuffle`));
+}

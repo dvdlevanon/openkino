@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -439,6 +440,20 @@ type homeJSON struct {
 		ID    string `json:"id"`
 		Count int    `json:"count"`
 	} `json:"genres"`
+	GenreRows []struct {
+		ID    string        `json:"id"`
+		Items []summaryJSON `json:"items"`
+	} `json:"genre_rows"`
+}
+
+// genreRow is the ids in a home genre row.
+func (h homeJSON) genreRow(id string) []string {
+	for _, g := range h.GenreRows {
+		if g.ID == id {
+			return ids(g.Items)
+		}
+	}
+	return nil
 }
 
 func TestAPIHome(t *testing.T) {
@@ -464,6 +479,63 @@ func TestAPIHome(t *testing.T) {
 	}
 	if crime != 2 {
 		t.Errorf("genres %+v", h.Genres)
+	}
+}
+
+// TestAPIHomeSeed: the profile's seed orders the home rows, the same on
+// every visit, until a shuffle picks a new seed (kept in state.db).
+func TestAPIHomeSeed(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	shuffle := "/api/profiles/" + strconv.FormatInt(dana, 10) + "/shuffle"
+	var h homeJSON
+	s.get("/api/home", dana, 200, &h)
+	first := h.genreRow("crime")
+	if len(first) != 2 {
+		t.Fatalf("crime row: %v", first)
+	}
+	for range 5 {
+		s.get("/api/home", dana, 200, &h)
+		if got := h.genreRow("crime"); !slices.Equal(got, first) {
+			t.Fatalf("the same seed, another order: %v then %v", first, got)
+		}
+	}
+	// Shuffles give new seeds; one of them the other order (two titles).
+	var p struct {
+		HomeSeed int64 `json:"home_seed"`
+	}
+	seeds := map[int64]bool{0: true}
+	changed := false
+	for range 30 {
+		if code := s.do(http.MethodPost, shuffle, dana, nil, &p); code != http.StatusOK {
+			t.Fatalf("shuffle: %d", code)
+		}
+		if seeds[p.HomeSeed] {
+			t.Fatalf("seed %d again", p.HomeSeed)
+		}
+		seeds[p.HomeSeed] = true
+		s.get("/api/home", dana, 200, &h)
+		if !slices.Equal(h.genreRow("crime"), first) {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		t.Error("30 shuffles, the crime row always in the same order")
+	}
+	// The seed is the profile's.
+	var ps []struct {
+		ID       int64 `json:"id"`
+		HomeSeed int64 `json:"home_seed"`
+	}
+	s.get("/api/profiles", dana, 200, &ps)
+	for _, x := range ps {
+		if x.ID == dana && x.HomeSeed != p.HomeSeed {
+			t.Errorf("profiles: seed %d, want %d", x.HomeSeed, p.HomeSeed)
+		}
+	}
+	if code := s.do(http.MethodPost, "/api/profiles/999/shuffle", dana, nil, nil); code != http.StatusNotFound {
+		t.Errorf("unknown profile: %d", code)
 	}
 }
 

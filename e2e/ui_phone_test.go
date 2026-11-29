@@ -28,7 +28,7 @@ func TestUIPhone(t *testing.T) {
 		.filter(e => e.offsetParent !== null).every(e => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)`
 
 	for _, p := range []struct{ path, text string }{
-		{"/", "CONTINUE WATCHING"},
+		{"/", "Continue watching"},
 		{"/title/tt0113277", "Obsessive master thief"},
 		{"/title/tt0903747", "Cancer Man"},
 		{"/person/nm0000134", "Robert De Niro"},
