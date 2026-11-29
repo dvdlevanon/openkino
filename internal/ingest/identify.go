@@ -213,7 +213,14 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 		if err != nil {
 			return nil, err
 		}
-		d = match.Rules{}.Match(match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind}, cands)
+		q := match.Query{Title: p.Title, Year: p.Year, Kind: p.Kind,
+			Season: p.Season, Episode: p.Episode, EpisodeTitle: p.EpisodeTitle, Of: p.Of}
+		d = match.Rules{}.Match(q, cands)
+		if d.Best == nil || d.Confidence < match.AutoAccept {
+			if d, err = e.confirm(ctx, md, q, d); err != nil {
+				return nil, err
+			}
+		}
 		if d.Best != nil && d.Confidence >= match.AutoAccept {
 			return e.accept(ctx, md, *d.Best, p, ByAuto, d.Reason, d.Confidence)
 		}
@@ -221,6 +228,70 @@ func (e *Env) match(ctx context.Context, j *job.Job) (*job.Match, error) {
 		d.Reason = p.Reason
 	}
 	return e.askMatch(ctx, md, j, p, d)
+}
+
+// confirmLimit is how many candidate series identify looks up to check
+// what a name says about its episode.
+const confirmLimit = 5
+
+// confirm checks an unclear series match against what the name says about
+// its episode ("S01E01 Open Government", "2of3"): it looks up the episode
+// in the closest candidates and lets the Matcher judge again.
+func (e *Env) confirm(ctx context.Context, md provider.MetadataProvider, q match.Query, d match.Decision) (match.Decision, error) {
+	idx := match.ConfirmCandidates(q, d, confirmLimit)
+	if len(idx) == 0 {
+		return d, nil
+	}
+	langs := []string{"en"}
+	for _, l := range e.Cfg.MetadataLangs {
+		if !contains(langs, l) {
+			langs = append(langs, l)
+		}
+	}
+	facts := map[int]match.Facts{}
+	for _, i := range idx {
+		f, err := episodeFacts(ctx, md, d.Ranked[i].Candidate.IDs, q, langs)
+		if err != nil {
+			return d, err
+		}
+		facts[i] = f
+	}
+	return match.Rules{}.Confirm(q, d, facts), nil
+}
+
+// episodeFacts are what the provider says about a series at the name's
+// season and episode: the episode's titles, and how many episodes the
+// season has when the name says how many there are.
+func episodeFacts(ctx context.Context, md provider.MetadataProvider, series meta.IDs, q match.Query, langs []string) (match.Facts, error) {
+	f := match.Facts{Known: true}
+	if q.Of > 0 {
+		t, err := md.Title(ctx, series, meta.KindSeries, nil)
+		switch {
+		case errors.Is(err, provider.ErrNotFound):
+			return match.Facts{}, nil
+		case err != nil:
+			return match.Facts{}, err
+		}
+		for _, s := range t.Seasons {
+			if s.Number == q.Season {
+				f.SeasonEpisodes = s.Episodes
+			}
+		}
+	}
+	ep, err := md.Episode(ctx, series, q.Season, q.Episode, langs)
+	switch {
+	case errors.Is(err, provider.ErrNotFound):
+		return f, nil // the series has no such episode
+	case err != nil:
+		return match.Facts{}, err
+	}
+	f.HasEpisode = true
+	for _, t := range ep.Text {
+		if t.Title != "" {
+			f.EpisodeTitles = append(f.EpisodeTitles, t.Title)
+		}
+	}
+	return f, nil
 }
 
 // Below clipMinutes a file's length says nothing about which title it is.

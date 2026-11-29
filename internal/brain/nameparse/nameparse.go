@@ -41,6 +41,9 @@ type Result struct {
 	Episode      int
 	EpisodeEnd   int // last episode of a multi-episode file (S01E01E02), else 0
 	EpisodeTitle string
+	// Of is how many episodes the name says the series has ("1of6",
+	// "Part 2 of 3"), else 0.
+	Of int
 	// Hard hints: when set, they decide the match.
 	IMDb string
 	TMDB int64
@@ -74,11 +77,14 @@ var (
 	reNFOShow  = regexp.MustCompile(`(?i)<tvshow>|<episodedetails>|themoviedb\.org/tv/`)
 
 	// Episode markers, most explicit first.
-	reSxE      = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])s(\d{1,2})[ ._-]?e(\d{1,3})(?:[ ._-]?-?[ ._-]?e(\d{1,3}))?(?:$|[ ._\-\])])`)
+	reSxE      = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])s(\d{1,2})[ ._-]?ep?(\d{1,3})(?:[ ._-]?-?[ ._-]?ep?(\d{1,3}))?(?:$|[ ._\-\])])`)
 	reNxN      = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])(\d{1,2})x(\d{2,3})(?:$|[ ._\-\])])`)
 	reSeasonEp = regexp.MustCompile(`(?i)(?:^|[ ._-])season[ ._-]?(\d{1,2})[ ._-]*episode[ ._-]?(\d{1,3})(?:$|[ ._-])`)
-	reEpOnly   = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])(?:e|ep|episode)[ ._-]?(\d{1,3})(?:$|[ ._\-\])])`)
-	reLeadNum  = regexp.MustCompile(`^(\d{1,3})(?:$|[ ._-])`)
+	// "1of6", "1 of 6", "Part.2.of.3": a miniseries' episode and how
+	// many there are (not "Extra1of2", an extra).
+	reOfN     = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])(?:part[ ._-]?)?(\d{1,2})[ ._-]?of[ ._-]?(\d{1,2})(?:$|[ ._\-\])])`)
+	reEpOnly  = regexp.MustCompile(`(?i)(?:^|[ ._\-\[(])(?:e|ep|episode)[ ._-]?(\d{1,3})(?:$|[ ._\-\])])`)
+	reLeadNum = regexp.MustCompile(`^(\d{1,3})(?:$|[ ._-])`)
 	// "Season 1" in the languages people name folders in.
 	reSeasonDir = regexp.MustCompile(`(?i)^(?:season|series|staffel|saison|temporada|stagione|seizoen|sezon|сезон|עונה|s)[ ._-]?(\d{1,2})$`)
 	reSpecials  = regexp.MustCompile(`(?i)^specials?$`)
@@ -149,6 +155,7 @@ func (Rules) Parse(in Input) Result {
 			}
 			r.Year = first(r.Year, y)
 		}
+		r.Title = dropChannel(r.Title)
 		if r.Title == "" {
 			r.Kind = ""
 			r.Confidence, r.Reason = 0, "an episode, but no series name in the file or its folders"
@@ -166,6 +173,7 @@ func (Rules) Parse(in Input) Result {
 			r.Reason = "title and year from the folder name"
 		}
 	}
+	t = dropChannel(t)
 	r.Title, r.Year = t, y
 	switch {
 	case t == "":
@@ -179,6 +187,22 @@ func (Rules) Parse(in Input) Result {
 		r.Confidence, r.Reason = 0.5, "a title but no year"
 	}
 	return withHints(r, in.NFO, lastDir(dirs))
+}
+
+// channels are broadcasters whose name leads a release's title ("BBC The
+// Nazis A Warning from History"); the title is what follows.
+var channels = []string{"bbc", "pbs", "itv", "natgeo", "national geographic"}
+
+// dropChannel drops a broadcaster's name from the start of a title, when
+// words follow it.
+func dropChannel(t string) string {
+	low := strings.ToLower(t)
+	for _, c := range channels {
+		if rest, ok := strings.CutPrefix(low, c+" "); ok && strings.TrimSpace(rest) != "" {
+			return strings.TrimSpace(t[len(c)+1:])
+		}
+	}
+	return t
 }
 
 func lastDir(dirs []string) string {
@@ -200,7 +224,13 @@ func withHints(r Result, nfo, folder string) Result {
 		fromNFO := false
 		if m := reNFOTitle.FindStringSubmatch(nfo); m != nil && strings.TrimSpace(m[1]) != "" {
 			t, y := html.UnescapeString(strings.TrimSpace(m[1])), 0
-			if t == r.Release || (folder != "" && t == strings.TrimSpace(reEndYear.ReplaceAllString(folder, ""))) || strings.ContainsAny(t, "([{") {
+			switch {
+			case t != r.Release && strings.HasPrefix(r.Release, t) && r.Title != "":
+				// The start of the file name ("I.AM.A.KILLER.S01E01.WEBRip"
+				// for I.AM.A.KILLER.S01E01.WEBRip.x264-eSc): the file's own
+				// parse reads it better.
+				t = ""
+			case t == r.Release || (folder != "" && t == strings.TrimSpace(reEndYear.ReplaceAllString(folder, ""))) || strings.ContainsAny(t, "([{"):
 				t, y = titleYear(t)
 			}
 			if t != "" {
@@ -276,7 +306,7 @@ func seasonFolder(name string) (int, bool) {
 }
 
 func looksLikeEpisode(base string) bool {
-	return reSxE.MatchString(base) || reNxN.MatchString(base) || reSeasonEp.MatchString(base) || reEpOnly.MatchString(base)
+	return reSxE.MatchString(base) || reNxN.MatchString(base) || reSeasonEp.MatchString(base) || reOfN.MatchString(base) || reEpOnly.MatchString(base)
 }
 
 // parseEpisode finds season and episode numbers. The season comes from the
@@ -305,6 +335,9 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 	} else if m := reNxN.FindStringSubmatchIndex(clean); m != nil {
 		r.Season, r.Episode = atoi(clean[m[2]:m[3]]), atoi(clean[m[4]:m[5]])
 		at, end, confidence, reason = m[0], m[1], 0.85, "season and episode in the name (1x04)"
+	} else if m := reOfN.FindStringSubmatchIndex(clean); m != nil && atoi(clean[m[2]:m[3]]) <= atoi(clean[m[4]:m[5]]) && atoi(clean[m[4]:m[5]]) > 1 {
+		r.Season, r.Episode, r.Of = season, atoi(clean[m[2]:m[3]]), atoi(clean[m[4]:m[5]])
+		at, end, confidence, reason = m[0], m[1], 0.85, fmt.Sprintf("episode %d of %d in the name", r.Episode, r.Of)
 	} else if m := reEpOnly.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || seriesDir != "") {
 		r.Season, r.Episode = season, atoi(clean[m[2]:m[3]])
 		at, end, confidence, reason = m[0], m[1], 0.8, "episode number in the name, season from the folder"
@@ -329,6 +362,10 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 		r.Title, r.Year = t, y
 	}
 	r.EpisodeTitle = cutAtTag(words(clean[end:]))
+	// "S01E01.WEBRip.x264": no episode title ("…E08.Web" is one).
+	if f := strings.Fields(r.EpisodeTitle); len(f) > 0 && tags[strings.ToLower(f[0])] && (len(f) > 1 || !wordTags[strings.ToLower(f[0])]) {
+		r.EpisodeTitle = ""
+	}
 	return true
 }
 
@@ -375,10 +412,22 @@ func words(s string) string {
 }
 
 // cutAtTag ends a title at the first release tag ("1080p", "BluRay", …).
+// wordTags are tags that are also plain words: they end a title only when
+// more of the release name follows ("The.Tangled.Web.mkv" keeps its Web,
+// "Show.S01E01.WEB.x264" does not).
+var wordTags = map[string]bool{
+	"web": true, "complete": true, "proper": true, "extended": true, "limited": true, "internal": true,
+	"remastered": true, "uncut": true, "unrated": true, "theatrical": true, "directors": true, "multi": true,
+	"dual": true, "dubbed": true, "subbed": true, "english": true, "hebrew": true, "vision": true, "dolby": true,
+}
+
 func cutAtTag(s string) string {
 	fields := strings.Fields(s)
 	for i, f := range fields {
 		low := strings.ToLower(strings.Trim(f, "-[]()"))
+		if wordTags[low] && i == len(fields)-1 {
+			continue
+		}
 		if i > 0 && (tags[low] || tags[strings.SplitN(low, "-", 2)[0]] && strings.Contains(low, "-")) {
 			fields = fields[:i]
 			break

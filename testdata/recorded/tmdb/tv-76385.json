@@ -1,0 +1,45 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): three episodes, as the file name says",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/76385",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 76385,
+      "name": "Battle of the Atlantic",
+      "original_name": "Battle of the Atlantic",
+      "original_language": "en",
+      "first_air_date": "2002-01-01",
+      "overview": "",
+      "genres": [
+        {
+          "id": 99,
+          "name": "Documentary"
+        }
+      ],
+      "production_companies": [],
+      "created_by": [],
+      "seasons": [
+        {
+          "season_number": 1,
+          "episode_count": 3,
+          "name": "Season 1"
+        }
+      ],
+      "credits": {
+        "cast": [],
+        "crew": []
+      },
+      "external_ids": {
+        "imdb_id": null
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

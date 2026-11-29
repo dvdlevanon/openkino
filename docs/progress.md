@@ -98,6 +98,34 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: identify settles series by their episodes (2026-11-29)
+
+- An ingest of a real library asked about many series episodes with an easy answer:
+  - Documentary miniseries named `BBC.Some.Title.1of6.XviD…`: `1of6` was no episode marker (so "a
+    movie", with "1of6" in the title), and "BBC" led the title. The parser reads `NofM` (`1 of 6`,
+    `Part 2 of 3`; N ≤ M, M > 1; not `Extra1of2`) as episode N of the season (from the folder,
+    else 1), keeping M in `Result.Of`, and drops a broadcaster before the title (BBC, PBS, ITV,
+    NatGeo, National Geographic).
+  - `Show.S01.EP01`: `EP` is allowed after the season.
+  - A media server's `.nfo` titled with the start of the file name (`Show.S01E01.WEBRip`) was
+    taken as written and found nothing; it now gives way to the file's own name (its year still
+    counts). A tag right after the marker ("WEBRip") is no episode title.
+  - Two series of one name and no year (a remake, a revival). New `Matcher.Confirm`: identify
+    looks up the closest five series at the name's season and episode (`Facts`: the episode's
+    titles; the season's episode count when the name says "of N"); the only one with the name's
+    episode title (similarity ≥ 0.8), else the only one with the count and a close title, is the
+    match (confidence 0.9); a candidate without the episode is out. The title counts first: two
+    series of one name often both have three episodes. Episode titles too short (one word under
+    four letters) or common (Pilot, Part 2) are not compared.
+  - An episode title ending in "Web" lost it (a tag): a tag that is also a word ends a title only
+    when more of the release name follows.
+- Checked read-only against TMDB on that library's waiting jobs: all but a handful identified,
+  each folder one show with one file per episode. Still asked: `Extra1of2` bonus programmes, a
+  name TMDB does not know, and an episode TMDB files as a special (S00) under another number.
+- Tests: nameparse table cases, `TestChannel`; match `TestConfirm`, `TestConfirmCandidates`; e2e
+  `TestIdentifyByEpisode` (by episode title, by "2of3", a BBC `1of6` miniseries, all without a
+  question; exits 2 with the old binary), with new hand-written TMDB fixtures.
+
 ### After phase 10: home seed, no banner, wheel volume (2026-11-29)
 
 - From a weekend of use: the genre rows looked sorted by name (newest first, and a big ingest

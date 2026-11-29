@@ -10,6 +10,7 @@ package match
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -18,6 +19,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/provider"
 )
 
@@ -29,6 +31,24 @@ type Query struct {
 	Title string
 	Year  int    // 0 if unknown
 	Kind  string // meta.KindMovie, meta.KindSeries or "" if unknown
+	// An episode's name may say more, for Confirm.
+	Season, Episode int
+	EpisodeTitle    string
+	Of              int // "1of6": the series has 6 episodes; 0 if not said
+}
+
+// Facts are what a provider says about a candidate series at the name's
+// season and episode, for Confirm.
+type Facts struct {
+	// Known is false when the provider could not say (then the candidate
+	// is neither confirmed nor ruled out).
+	Known bool
+	// HasEpisode is whether the series has that episode at all.
+	HasEpisode bool
+	// EpisodeTitles are the episode's titles, in any language.
+	EpisodeTitles []string
+	// SeasonEpisodes is how many episodes the season has; 0 if unknown.
+	SeasonEpisodes int
 }
 
 // Scored is a candidate with its score.
@@ -51,6 +71,10 @@ type Decision struct {
 // Matcher is the Matcher brain.
 type Matcher interface {
 	Match(q Query, candidates []provider.Candidate) Decision
+	// Confirm judges an unclear series match again with what the name says
+	// about its episode, given facts about the ranked candidates (by their
+	// index in d.Ranked; a candidate without facts was not looked at).
+	Confirm(q Query, d Decision, facts map[int]Facts) Decision
 }
 
 // Rules matches by title similarity (to the title or the original title,
@@ -98,8 +122,96 @@ func (Rules) Match(q Query, candidates []provider.Candidate) Decision {
 	return d
 }
 
+// Thresholds for Confirm.
+const (
+	// confirmTitle: the least title similarity for an episode's title to
+	// confirm a candidate; confirmCount: for the "of N" count alone, which
+	// many series share.
+	confirmTitle = 0.6
+	confirmCount = 0.8
+	// confirmed is the confidence of a candidate only it confirmed.
+	confirmed = 0.9
+)
+
+// genericEpisode are episode titles too common to tell series apart.
+var genericEpisode = regexp.MustCompile(`^(?:pilot|finale|episode \d+|part \d+|chapter \d+|\d+)$`)
+
+// ConfirmCandidates reports which candidates Confirm would look at, by
+// their index in d.Ranked: series whose title is close enough, at most
+// limit, best first. None when the name says nothing about its episode.
+func ConfirmCandidates(q Query, d Decision, limit int) []int {
+	if q.Episode < 1 || (episodeTitle(q.EpisodeTitle) == "" && q.Of == 0) {
+		return nil
+	}
+	var out []int
+	for i, r := range d.Ranked {
+		if len(out) == limit {
+			break
+		}
+		if r.Candidate.Kind == meta.KindSeries && titleSimilarity(q, r.Candidate) >= confirmTitle {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// episodeTitle is a name's episode title worth comparing, "" if it is too
+// short ("The", a cut-off name) or too common ("Pilot", "Part 2"). "The
+// Key" is a title.
+func episodeTitle(t string) string {
+	n := normalize(t)
+	if n == "" || len([]rune(n)) < 4 && len(strings.Fields(t)) < 2 || genericEpisode.MatchString(n) {
+		return ""
+	}
+	return n
+}
+
+// Confirm implements Matcher. A candidate is confirmed when its episode
+// has the name's episode title, or else when its season has as many
+// episodes as the name's "1of6" says and its title is close; the episode
+// title counts first (many series have three episodes). A candidate
+// without that episode is ruled out. When exactly one candidate is
+// confirmed, it is the match.
+func (Rules) Confirm(q Query, d Decision, facts map[int]Facts) Decision {
+	et := episodeTitle(q.EpisodeTitle)
+	var byTitle, byCount []int
+	whys := map[int]string{}
+	for i, f := range facts {
+		if i < 0 || i >= len(d.Ranked) || !f.Known || !f.HasEpisode {
+			continue
+		}
+		c := d.Ranked[i].Candidate
+		sim := titleSimilarity(q, c)
+		if c.Kind != meta.KindSeries || sim < confirmTitle {
+			continue
+		}
+		switch {
+		case et != "" && slices.ContainsFunc(f.EpisodeTitles, func(t string) bool { return similarity(et, t) >= 0.8 }):
+			byTitle = append(byTitle, i)
+			whys[i] = fmt.Sprintf("its S%02dE%02d is %q, as the name says", q.Season, q.Episode, q.EpisodeTitle)
+		case q.Of > 0 && f.SeasonEpisodes == q.Of && sim >= confirmCount:
+			byCount = append(byCount, i)
+			whys[i] = fmt.Sprintf("its season %d has %d episodes, as the name's \"%d of %d\" says", q.Season, q.Of, q.Episode, q.Of)
+		}
+	}
+	hits := byTitle
+	if len(hits) == 0 {
+		hits = byCount
+	}
+	if len(hits) != 1 {
+		return d
+	}
+	best := d.Ranked[hits[0]]
+	return Decision{Best: &d.Ranked[hits[0]].Candidate, Confidence: max(best.Score, confirmed),
+		Reason: best.Why + ", and " + whys[hits[0]], Ranked: d.Ranked}
+}
+
+func titleSimilarity(q Query, c provider.Candidate) float64 {
+	return max(similarity(q.Title, c.Title), similarity(q.Title, c.OriginalTitle))
+}
+
 func score(q Query, c provider.Candidate) Scored {
-	sim := max(similarity(q.Title, c.Title), similarity(q.Title, c.OriginalTitle))
+	sim := titleSimilarity(q, c)
 	var s float64
 	var why []string
 	switch {

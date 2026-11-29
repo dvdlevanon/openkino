@@ -282,3 +282,48 @@ func TestScanSweepsLeftovers(t *testing.T) {
 		t.Errorf("not in trash/: %v", days)
 	}
 }
+
+// TestIdentifyByEpisode: what a name says about its episode settles a
+// series no year tells apart, with no question: the episode's title
+// ("Yes Minister S01E01 Open Government", one of two "Yes Minister"
+// series), or how many episodes it says there are ("2of3", one of two
+// "Battle of the Atlantic" series, the one with three). A BBC miniseries
+// numbered "1of6" is an episode, its title without the "BBC".
+func TestIdentifyByEpisode(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "Yes, Prime Minister/Season 01/Yes Minister S01E01 Open Government.mkv")
+	e.AddRaw(testkit.Media(t, testkit.AV1AAC), "History of World War II/Season 01/05. BBC Battle Of The Atlantic/BBC.The.Battle.of.the.Atlantic.2of3.XviD.AC3.EaGlE.avi")
+	e.AddRaw(testkit.Media(t, testkit.AV1Opus), "History of World War II/Season 01/10. BBC.Auschwitz.The.Nazis.and.the.Final.Solution/BBC.Auschwitz.The.Nazis.and.the.Final.Solution.1of6.XviD.AC3-moviebox2006.avi")
+	if r := e.step(0, "scan"); len(r.Results) != 3 {
+		t.Fatalf("scan: %+v", r.Results)
+	}
+	e.TMDB.AllowUnmatched() // the loose searches an unclear name makes before its episode settles it
+	r := e.step(0, "identify")
+	want := map[string][]string{
+		"Yes Minister":           {"Yes Minister S01E01 tt0080306-s01e01", `its S01E01 is "Open Government", as the name says`},
+		"Battle of the Atlantic": {"Battle of the Atlantic S01E02 ok-", `its season 1 has 3 episodes, as the name's "2 of 3" says`},
+		"Auschwitz: The Nazis":   {"S01E01 tt0446610-s01e01"},
+	}
+	if len(r.Results) != 3 {
+		t.Fatalf("identify: %+v", r.Results)
+	}
+	for _, res := range r.Results {
+		if res.Status != "done" {
+			t.Errorf("not identified: %+v", res)
+			continue
+		}
+		for title, parts := range want {
+			if strings.Contains(res.Message, title) {
+				for _, p := range parts {
+					if !strings.Contains(res.Message, p) {
+						t.Errorf("%s: no %q in %q", title, p, res.Message)
+					}
+				}
+				delete(want, title)
+			}
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("not found: %v in %+v", want, r.Results)
+	}
+}

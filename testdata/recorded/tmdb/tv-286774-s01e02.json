@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): the second of five",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/286774/season/1/episode/2",
+    "query": {
+      "append_to_response": "external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 1004,
+      "name": "The Wolf Packs",
+      "overview": "",
+      "season_number": 1,
+      "episode_number": 2,
+      "air_date": "",
+      "runtime": 30,
+      "external_ids": {
+        "imdb_id": null
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

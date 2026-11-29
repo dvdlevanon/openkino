@@ -1,0 +1,35 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): two series of one name, no year in the file name; the episode title tells them apart",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/tv",
+    "query": {
+      "query": "Yes Minister"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 2,
+      "results": [
+        {
+          "id": 4549,
+          "name": "Yes Minister",
+          "original_name": "Yes Minister",
+          "first_air_date": "1980-02-25",
+          "overview": "",
+          "popularity": 20.5
+        },
+        {
+          "id": 48907,
+          "name": "Yes, Minister",
+          "original_name": "Yes, Minister",
+          "first_air_date": "2004-01-01",
+          "overview": "",
+          "popularity": 1.2
+        }
+      ]
+    }
+  }
+}

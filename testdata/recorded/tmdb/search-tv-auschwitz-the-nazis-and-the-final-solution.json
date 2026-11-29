@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): a BBC miniseries, its name led by \"BBC\" and numbered \"1of6\" in the file",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/tv",
+    "query": {
+      "query": "Auschwitz The Nazis and the Final Solution"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 1,
+      "results": [
+        {
+          "id": 7361,
+          "name": "Auschwitz: The Nazis and the 'Final Solution'",
+          "original_name": "Auschwitz: The Nazis and the 'Final Solution'",
+          "first_air_date": "2005-01-11",
+          "overview": "",
+          "popularity": 4.2
+        }
+      ]
+    }
+  }
+}

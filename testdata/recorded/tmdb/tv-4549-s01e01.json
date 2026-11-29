@@ -1,0 +1,27 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): the episode the file name names",
+  "request": {
+    "method": "GET",
+    "path": "/3/tv/4549/season/1/episode/1",
+    "query": {
+      "append_to_response": "external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 1001,
+      "name": "Open Government",
+      "overview": "",
+      "season_number": 1,
+      "episode_number": 1,
+      "air_date": "",
+      "runtime": 30,
+      "external_ids": {
+        "imdb_id": null
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

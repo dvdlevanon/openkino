@@ -1,0 +1,35 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-29): two series of one name; the file's \"2of3\" tells them apart",
+  "request": {
+    "method": "GET",
+    "path": "/3/search/tv",
+    "query": {
+      "query": "The Battle of the Atlantic"
+    }
+  },
+  "response": {
+    "body": {
+      "page": 1,
+      "total_pages": 1,
+      "total_results": 2,
+      "results": [
+        {
+          "id": 286774,
+          "name": "Battle of the Atlantic",
+          "original_name": "Battle of the Atlantic",
+          "first_air_date": "2020-05-01",
+          "overview": "",
+          "popularity": 3.1
+        },
+        {
+          "id": 76385,
+          "name": "Battle of the Atlantic",
+          "original_name": "Battle of the Atlantic",
+          "first_air_date": "2002-01-01",
+          "overview": "",
+          "popularity": 2.4
+        }
+      ]
+    }
+  }
+}
