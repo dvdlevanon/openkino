@@ -15,6 +15,12 @@ type EncodeQueue struct {
 	Position int64
 }
 
+type JourneyRun struct {
+	ProfileID int64
+	JourneyID string
+	StartedAt int64
+}
+
 type Lookup struct {
 	ItemID   string
 	Kind     string

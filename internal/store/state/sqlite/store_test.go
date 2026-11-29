@@ -623,3 +623,45 @@ func TestForgetVideo(t *testing.T) {
 		t.Errorf("encode order: %v", got)
 	}
 }
+
+func TestJourneyRuns(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs, err := s.JourneyRuns(ctx, p.ID); err != nil || len(runs) != 0 {
+		t.Fatalf("new profile: %v %v", runs, err)
+	}
+	at, err := s.StartJourney(ctx, p.ID, "director-nm0000233")
+	if err != nil || !at.Equal(t0) {
+		t.Fatalf("start: %v %v", at, err)
+	}
+	c.set(t0.Add(time.Hour))
+	if _, err := s.StartJourney(ctx, p.ID, "era-1990-crime"); err != nil {
+		t.Fatal(err)
+	}
+	// Start again: a new start time, still one run.
+	c.set(t0.Add(2 * time.Hour))
+	if again, _ := s.StartJourney(ctx, p.ID, "director-nm0000233"); !again.Equal(t0.Add(2 * time.Hour)) {
+		t.Errorf("start again: %v", again)
+	}
+	runs, err := s.JourneyRuns(ctx, p.ID)
+	if err != nil || len(runs) != 2 || !runs["director-nm0000233"].Equal(t0.Add(2*time.Hour)) || !runs["era-1990-crime"].Equal(t0.Add(time.Hour)) {
+		t.Errorf("runs: %v %v", runs, err)
+	}
+	if err := s.LeaveJourney(ctx, p.ID, "era-1990-crime"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LeaveJourney(ctx, p.ID, "never-started"); err != nil {
+		t.Errorf("leave one never started: %v", err)
+	}
+	if runs, _ := s.JourneyRuns(ctx, p.ID); len(runs) != 1 {
+		t.Errorf("after leaving: %v", runs)
+	}
+	// Another profile's are its own.
+	if runs, _ := s.JourneyRuns(ctx, p.ID+1); len(runs) != 0 {
+		t.Errorf("another profile: %v", runs)
+	}
+}

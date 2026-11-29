@@ -1,0 +1,275 @@
+package e2e
+
+import (
+	"io/fs"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/testkit"
+)
+
+// cloneHeat copies Heat's library folder as another film by the same
+// people (Michael Mann directing Pacino and De Niro): a library with
+// enough of one director for a journey.
+func (e *env) cloneHeat(id, title string, year int) {
+	e.t.Helper()
+	src := e.Path("library", "movies", "heat-1995-tt0113277")
+	dst := e.Path("library", "movies", strings.ToLower(strings.ReplaceAll(title, " ", "-"))+"-"+id)
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		testkit.Copy(e.t, p, filepath.Join(dst, rel))
+		return nil
+	})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	path := filepath.Join(dst, "meta.json")
+	m, err := meta.LoadAs[*meta.Movie](path)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	m.ID, m.IDs = id, meta.IDs{IMDb: id}
+	m.Slug, m.Year, m.OriginalTitle = filepath.Base(dst), year, title
+	for l, x := range m.Text {
+		x.Title = title
+		m.Text[l] = x
+	}
+	if _, err := meta.Save(path, m); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// journeysEnv is the library with two more Michael Mann films, Thief
+// (1981) and Collateral (2004), around Heat (1995).
+func journeysEnv(t *testing.T) *server {
+	t.Helper()
+	e := libraryEnv(t)
+	e.cloneHeat("tt0083190", "Thief", 1981)
+	e.cloneHeat("tt0369339", "Collateral", 2004)
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	return e.serve()
+}
+
+type journeyJSON struct {
+	ID        string            `json:"id"`
+	Kind      string            `json:"kind"`
+	Group     string            `json:"group"`
+	Label     string            `json:"label"`
+	Reason    string            `json:"reason"`
+	Args      map[string]string `json:"args"`
+	Count     int               `json:"count"`
+	Photo     map[string]string `json:"photo"`
+	Posters   []map[string]string
+	Started   bool         `json:"started"`
+	Seen      int          `json:"seen"`
+	Finished  bool         `json:"finished"`
+	Next      *summaryJSON `json:"next"`
+	TitleList []struct {
+		Title         summaryJSON `json:"title"`
+		Seen          bool        `json:"seen"`
+		WatchedBefore bool        `json:"watched_before"`
+		Next          bool        `json:"next"`
+	} `json:"titles"`
+}
+
+type journeysHomeJSON struct {
+	Continue []journeyJSON `json:"continue"`
+	Kinds    []struct {
+		Kind    string              `json:"kind"`
+		Count   int                 `json:"count"`
+		Posters []map[string]string `json:"posters"`
+	} `json:"kinds"`
+}
+
+func (j journeyJSON) order() []string {
+	var out []string
+	for _, x := range j.TitleList {
+		out = append(out, x.Title.ID)
+	}
+	return out
+}
+
+func (j journeyJSON) step(id string) (seen, before, next bool) {
+	for _, x := range j.TitleList {
+		if x.Title.ID == id {
+			return x.Seen, x.WatchedBefore, x.Next
+		}
+	}
+	return false, false, false
+}
+
+// TestAPIJourneys: the kinds, a director's journey in release order, and a
+// profile's way through it: Start, titles seen since (not before), Continue
+// moving on, a re-watch half way not counting, Start again, Leave.
+func TestAPIJourneys(t *testing.T) {
+	s := journeysEnv(t)
+	dana := s.newProfile("Dana")
+	watch := func(id string, pos int64) {
+		t.Helper()
+		if code := s.do(http.MethodPut, "/api/progress/"+id, dana, map[string]int64{"position_ms": pos, "duration_ms": 2000}, nil); code != http.StatusOK {
+			t.Fatalf("progress %s: %d", id, code)
+		}
+	}
+	watch("tt0113277", 2000) // Heat, watched before any journey
+
+	var home journeysHomeJSON
+	s.get("/api/journeys", dana, http.StatusOK, &home)
+	kinds := map[string]int{}
+	for _, k := range home.Kinds {
+		kinds[k.Kind] = k.Count
+		if len(k.Posters) == 0 {
+			t.Errorf("kind %s has no posters", k.Kind)
+		}
+	}
+	// Mann directs three; Pacino and De Niro lead all three; one genre
+	// per decade is too thin for an era.
+	if kinds["director"] != 1 || kinds["actor"] != 2 || kinds["era"] != 0 || len(home.Continue) != 0 {
+		t.Fatalf("journeys: kinds %v, continue %+v", kinds, home.Continue)
+	}
+
+	var kind struct {
+		Groups   []any         `json:"groups"`
+		Journeys []journeyJSON `json:"journeys"`
+	}
+	s.get("/api/journeys?kind=director", dana, http.StatusOK, &kind)
+	if len(kind.Journeys) != 1 || kind.Journeys[0].Label != "Michael Mann" || kind.Journeys[0].Count != 3 || kind.Groups != nil {
+		t.Fatalf("directors: %+v", kind)
+	}
+	mann := kind.Journeys[0]
+	if mann.Started || mann.Next == nil || mann.Next.ID != "tt0083190" || mann.Reason != "3 titles directed by Michael Mann" {
+		t.Errorf("before the start: %+v", mann)
+	}
+	path := "/api/journeys/" + mann.ID
+	read := func() journeyJSON {
+		t.Helper()
+		var j journeyJSON
+		s.get(path, dana, http.StatusOK, &j)
+		return j
+	}
+	post := func(method string) (int, journeyJSON) {
+		t.Helper()
+		var j journeyJSON
+		return s.do(method, path+"/start", dana, nil, &j), j
+	}
+
+	j := read()
+	if !slices.Equal(j.order(), []string{"tt0083190", "tt0113277", "tt0369339"}) {
+		t.Fatalf("not in release order: %v", j.order())
+	}
+	if seen, before, _ := j.step("tt0113277"); seen || !before {
+		t.Errorf("Heat before the start: seen %v, watched before %v", seen, before)
+	}
+
+	time.Sleep(1100 * time.Millisecond) // the start is after Heat's viewing (times are in seconds)
+	if code, j := post(http.MethodPost); code != http.StatusOK || !j.Started || j.Seen != 0 || j.Next.ID != "tt0083190" {
+		t.Fatalf("start: %d %+v", code, j)
+	}
+	// Thief seen: Heat is next (watched before, it does not count).
+	watch("tt0083190", 2000)
+	j = read()
+	if j.Seen != 1 || j.Next.ID != "tt0113277" {
+		t.Errorf("after Thief: seen %d, next %+v", j.Seen, j.Next)
+	}
+	// Collateral seen, Heat skipped: back to Heat, the one left.
+	watch("tt0369339", 2000)
+	j = read()
+	if _, _, next := j.step("tt0113277"); j.Seen != 2 || j.Next.ID != "tt0113277" || !next {
+		t.Errorf("after Collateral: seen %d, next %+v", j.Seen, j.Next)
+	}
+	home = journeysHomeJSON{}
+	s.get("/api/journeys", dana, http.StatusOK, &home)
+	if len(home.Continue) != 1 || home.Continue[0].ID != mann.ID || home.Continue[0].Next.ID != "tt0113277" {
+		t.Errorf("continue: %+v", home.Continue)
+	}
+	// Heat again, half way: not seen yet; to the end: finished, out of the strip.
+	watch("tt0113277", 900)
+	j = read()
+	if j.Seen != 2 || j.Finished {
+		t.Errorf("Heat half way: %+v", j)
+	}
+	watch("tt0113277", 1950)
+	j = read()
+	if j.Seen != 3 || !j.Finished || j.Next != nil {
+		t.Errorf("all seen: %+v", j)
+	}
+	home = journeysHomeJSON{}
+	s.get("/api/journeys", dana, http.StatusOK, &home)
+	if len(home.Continue) != 0 {
+		t.Errorf("a finished journey in the strip: %+v", home.Continue)
+	}
+
+	// Start again: nothing seen this time, all watched before.
+	time.Sleep(1100 * time.Millisecond)
+	_, j = post(http.MethodPost)
+	if j.Seen != 0 || j.Finished || j.Next.ID != "tt0083190" {
+		t.Errorf("start again: %+v", j)
+	}
+	if _, before, _ := j.step("tt0369339"); !before {
+		t.Errorf("Collateral not marked watched before: %+v", j.TitleList)
+	}
+	// Another profile has its own.
+	noa := s.newProfile("Noa")
+	var other journeyJSON
+	s.get(path, noa, http.StatusOK, &other)
+	if other.Started || other.Seen != 0 {
+		t.Errorf("Noa's: %+v", other)
+	}
+	// Leave.
+	if code, j := post(http.MethodDelete); code != http.StatusOK || j.Started {
+		t.Errorf("leave: %d %+v", code, j)
+	}
+	s.get("/api/journeys/director-nm0", dana, http.StatusNotFound, nil)
+	s.get("/api/journeys?kind=nope", dana, http.StatusNotFound, nil)
+	if code := s.do(http.MethodPost, "/api/journeys/director-nm0/start", dana, nil, nil); code != http.StatusNotFound {
+		t.Errorf("start an unknown journey: %d", code)
+	}
+}
+
+// TestAPIJourneyGroups: eras come in decades, a decade's journeys on asking.
+func TestAPIJourneyGroups(t *testing.T) {
+	e := libraryEnv(t)
+	for i, y := range []int{1990, 1993, 1997} {
+		e.cloneHeat("tt009000"+string(rune('1'+i)), "Crime Film "+string(rune('A'+i)), y)
+	}
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s := e.serve()
+	var eras struct {
+		Groups []struct {
+			ID    string `json:"id"`
+			Count int    `json:"count"`
+		} `json:"groups"`
+		Journeys []journeyJSON `json:"journeys"`
+	}
+	s.get("/api/journeys?kind=era", guest, http.StatusOK, &eras)
+	if len(eras.Groups) != 1 || eras.Groups[0].ID != "1990" || eras.Groups[0].Count == 0 || len(eras.Journeys) != 0 {
+		t.Fatalf("eras: %+v", eras)
+	}
+	n := eras.Groups[0].Count
+	eras.Groups, eras.Journeys = nil, nil
+	s.get("/api/journeys?kind=era&group=1990", guest, http.StatusOK, &eras)
+	if eras.Groups != nil || len(eras.Journeys) != n {
+		t.Errorf("1990s: %+v", eras)
+	}
+	ok := false
+	for _, j := range eras.Journeys {
+		if j.Group != "1990" || j.Count != 4 {
+			t.Errorf("a 1990s journey: %+v", j)
+		}
+		ok = ok || j.Args["genre"] == "crime"
+	}
+	if !ok {
+		t.Errorf("no 1990s crime: %+v", eras.Journeys)
+	}
+}

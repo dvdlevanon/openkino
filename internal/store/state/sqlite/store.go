@@ -514,3 +514,34 @@ func boolInt(b bool) int64 {
 	}
 	return 0
 }
+
+// StartJourney starts a journey for a profile now, or again.
+func (s *Store) StartJourney(ctx context.Context, profileID int64, journeyID string) (time.Time, error) {
+	now := s.nowUnix()
+	err := s.q.StartJourney(ctx, db.StartJourneyParams{ProfileID: profileID, JourneyID: journeyID, StartedAt: now})
+	if err != nil {
+		return time.Time{}, fmt.Errorf("start journey %s for profile %d: %w", journeyID, profileID, err)
+	}
+	return time.Unix(now, 0).UTC(), nil
+}
+
+// LeaveJourney forgets a profile's journey.
+func (s *Store) LeaveJourney(ctx context.Context, profileID int64, journeyID string) error {
+	if err := s.q.LeaveJourney(ctx, db.LeaveJourneyParams{ProfileID: profileID, JourneyID: journeyID}); err != nil {
+		return fmt.Errorf("leave journey %s for profile %d: %w", journeyID, profileID, err)
+	}
+	return nil
+}
+
+// JourneyRuns are a profile's started journeys and their start times.
+func (s *Store) JourneyRuns(ctx context.Context, profileID int64) (map[string]time.Time, error) {
+	rows, err := s.q.JourneyRuns(ctx, profileID)
+	if err != nil {
+		return nil, fmt.Errorf("journeys of profile %d: %w", profileID, err)
+	}
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.JourneyID] = time.Unix(r.StartedAt, 0).UTC()
+	}
+	return out, nil
+}

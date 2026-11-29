@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/brain/journey"
+
 	"github.com/dvdlevanon/openkino/internal/ids"
 	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/logx"
@@ -32,8 +34,12 @@ type library struct {
 	byPerson  map[string][]personCredit
 	byCompany map[string][]*catalog.Title
 	genres    []genreCount
-	loadedAt  time.Time
-	store     *catalogsqlite.Store // for search
+	// journeys are the JourneyMaker's over this library; journeyByID
+	// indexes them.
+	journeys    []journey.Journey
+	journeyByID map[string]int
+	loadedAt    time.Time
+	store       *catalogsqlite.Store // for search
 
 	// Views in other language orders (see localized), made on first use.
 	mu    sync.Mutex
@@ -135,6 +141,11 @@ func indexLibrary(titles []*catalog.Title, people []catalog.Person, companies []
 	}
 	for i := range companies {
 		lib.companies[companies[i].ID] = &companies[i]
+	}
+	lib.journeys = makeJourneys(lib.order)
+	lib.journeyByID = make(map[string]int, len(lib.journeys))
+	for i, j := range lib.journeys {
+		lib.journeyByID[j.ID] = i
 	}
 	lib.loadedAt = time.Now()
 	return lib

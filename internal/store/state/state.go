@@ -208,10 +208,22 @@ type Forgetting interface {
 	ForgetVideo(ctx context.Context, videoID string) error
 }
 
+// Journeys records which journeys a profile started, and when.
+type Journeys interface {
+	// StartJourney starts a journey for the profile now, or starts it
+	// again; it returns the start time.
+	StartJourney(ctx context.Context, profileID int64, journeyID string) (time.Time, error)
+	// LeaveJourney forgets it; leaving one never started is no error.
+	LeaveJourney(ctx context.Context, profileID int64, journeyID string) error
+	// JourneyRuns are the profile's journeys and when each was started.
+	JourneyRuns(ctx context.Context, profileID int64) (map[string]time.Time, error)
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
 	Watching
+	Journeys
 	Subtitles
 	AccountUsage
 	Lookups
