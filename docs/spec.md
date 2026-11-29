@@ -262,6 +262,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `subtitle_requests` | "Find more" requests from the UI and their status |
 | `subtitle_account_usage` | OpenSubtitles account, day, downloads used |
 | `encode_queue` | Video id → position, as people ordered the encode queue; titles not in it come after, oldest first |
+| `journey_runs` | Profile + journey id → when it last started it (Start, Start again) |
 | `lookups` | Item (video, title or person) + kind (subtitles, text, bio) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
@@ -280,6 +281,11 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | --- | --- |
 | `GET /api/profiles` | Profiles for the picker |
 | `PUT /api/profiles/{id}/subtitle-style` | Save size, colour, outline, font |
+| `GET /api/journeys` | The profile's unfinished journeys with their next title, and the kinds with their counts and posters |
+| `GET /api/journeys?kind=` | A kind's groups (eras, topics) and journeys, with the profile's progress; `&group=` narrows to one group |
+| `GET /api/journeys/{id}` | A journey: its titles in order, each seen this time or watched before, the next one, whether it is the profile's |
+| `POST /api/journeys/{id}/start` | The profile starts it, or starts it again |
+| `DELETE /api/journeys/{id}/start` | The profile leaves it |
 | `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres; ordered by the profile's home seed (`?seed=` overrides it: tests, and "Surprise me", which picks afresh each click) |
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
 | `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
@@ -327,7 +333,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
-| Navigation | Home, Browse (movies and series, filtered by type there), People, History; no separate Movies and Series entries |
+| Navigation | Home, Browse (movies and series, filtered by type there), Journeys, People, History; no separate Movies and Series entries |
 
 **Behaviour**
 
@@ -357,6 +363,38 @@ Suggestions are plain rules computed from the profile's own history and the libr
 - **Home seed per profile.** The order of the home rows (which history rows, the titles in them and in the genre rows) comes from a seed kept in the profile: the same on every visit and device until the profile asks for a new one with the shuffle button in the top bar (crossed arrows; on narrow phones it sits in Home's top band). A shuffle elsewhere goes to Home. Continue watching, next episodes and recently added keep their own order (most recent first).
 - `Suggester` is a brain: rules first; another implementation can replace it without touching the API or UI.
 
+## Journeys (no ML)
+
+A journey is a run of titles worth watching in order, made by plain rules from the library: all of a director's films, an actor's lead roles, a decade's crime films. They are there for tired evenings: pick one, press Continue, no choosing. Journeys hold every title they cover, watched or not (people re-watch).
+
+**Kinds** (each a `JourneyMaker` rule; a kind with no journeys is not shown)
+
+| Kind | Rule | Order | Example |
+| --- | --- | --- | --- |
+| Directors | A director of 3 or more library titles | Release order | "Quentin Tarantino", 6 films |
+| Actors | One of the two top-billed on 3 or more titles | Release order | "Al Pacino" |
+| Eras | A genre with 4 or more titles in one decade; grouped by decade | Release order | "1990s › Crime" |
+| Franchises | TMDB's collection of a movie, 2 or more in the library | Release order | "The Godfather Collection" |
+| Topics | A TMDB keyword on 4 or more titles, grouped under broad topics | Release order | "War › World War II" |
+| Box sets | Titles that came from one folder of `raw/` holding several titles | Folder order | "History of World War II" |
+
+Directors, actors and eras come from the catalog as it is. Franchises and topics need TMDB's collection and keywords in `meta.json` (fetched at ingest, backfilled by `refresh`); box sets need the `raw/` folder a title came from, recorded at `place`.
+
+**Progress.** Per profile, "this time through": a journey is the profile's once it presses Start on it (`journey_runs` in `state.db`), and from then a title counts as seen when its movie, or every episode of its series, was watched since. Continue is the title after the last one seen in the journey's order, else the first not seen; when all are seen the journey is finished and offers Start again (a new start time). Leave forgets it. Titles watched before the start are marked "watched before" but do not count.
+
+**Pages** (Journeys sits in the navigation between Browse and People)
+
+| Page | Shows |
+| --- | --- |
+| Journeys | A strip "Continue your journeys": the profile's unfinished journeys, the one with the latest activity first, each with its next title, one click to play. Then a tile per kind, with a collage of posters and how many journeys it has |
+| A kind | A card per journey (photo or posters, name, title count, "3 of 6" when the profile's); its own first, then the biggest. Eras and topics show their groups (decades, broad topics) first, one click to their journeys |
+| A journey | Its name and why it exists ("6 films directed by Quentin Tarantino"), a big Continue (or Start, or Start again), then the titles in order, each marked seen this time or watched before. Breadcrumbs: Journeys › Directors › Quentin Tarantino |
+
+Play goes to the player for a movie, to the series' page for a series.
+
+- `JourneyMaker` is a brain: rules first; another implementation can replace it without touching the API or UI.
+- Journeys are computed from the catalog when it is opened, so they follow every `build`; only the runs are stored.
+
 ## Tech stack & build
 
 One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web UI embedded; the drive needs nothing else except `ffmpeg`/`ffprobe` on `PATH` for ingest.
@@ -382,7 +420,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Eleven phases, bottom up (the last six, Refresh, Deferred encode, Languages, Playback details, Interface languages and Admin, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Twelve phases, bottom up (the last seven, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin and Journeys, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -433,6 +471,11 @@ Eleven phases, bottom up (the last six, Refresh, Deferred encode, Languages, Pla
 | 46 | Admin | Language menu in the top bar: interface and titles, each applied at once | Browser tests: the menu changes the titles' language alone, and the interface's alone |
 | 47 | Admin | A read-only admin page (`GET /api/admin`, an icon in the top bar): the filesystems the root's folders are on (mount, device, type, used, free), each folder's size and file count (measured in the background, kept a minute; Refresh measures again), the databases; the library in numbers (titles, episodes, people, watch time, encoded or waiting, codecs, resolutions, HDR, containers, subtitle and audio languages); jobs and the encode queue; version and setup (secrets masked) | e2e: sizes, one filesystem, counts, a masked key; browser test opens it |
 | 45 | Interface languages | Right to left: logical CSS, mirrored arrows, the player's controls left to right; profile settings and the header's switch | Browser test: the switch makes the page Hebrew and right to left, a new load keeps it, the player's timeline stays left to right, profile settings set it back |
+| 48 | Journeys | Brain: `JourneyMaker` with directors, actors and eras | Unit: a fixture library gives the expected journeys, groups, order and reasons; thin kinds are left out |
+| 49 | Journeys | `journey_runs` in `state.db`; `GET /api/journeys` (and `?kind=`, `{id}`), `POST`/`DELETE …/start`; progress this time through | e2e: a start, a title watched after it counts and one before does not, Continue moves on, Start again clears, Leave forgets |
+| 50 | Journeys | UI: Journeys in the navigation and tab bar; the Journeys page (continue strip, kinds), a kind's page (groups, cards), a journey page (Start/Continue, titles in order); breadcrumbs; English and Hebrew | Browser test: Journeys › Directors › a director, Start plays the first film, the strip shows it with the next one |
+| 51 | Journeys | Franchises and topics: TMDB collection and keywords in `meta.json` and `catalog.db`, fetched at ingest and backfilled by `refresh`; their journeys | e2e: refresh adds a collection once; a collection journey and a keyword journey appear |
+| 52 | Journeys | Box sets: the `raw/` folder a title came from, recorded at `place`; titles from one folder make a box set | e2e: three series ingested from one folder make a box set in folder order |
 
 **Future phases** (not planned in detail yet)
 
@@ -462,6 +505,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
 | 2026-11-26 | Chapters are kept in `meta.json`, not in the MP4 (where they are a text track that failed every encode of a source with chapters) |
