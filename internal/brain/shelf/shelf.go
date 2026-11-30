@@ -1,0 +1,180 @@
+package shelf
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
+)
+
+// Kinds of shelves.
+const (
+	KindDirector = "director"
+)
+
+// Person is someone with a filmography.
+type Person struct {
+	ID, Name string
+	Films    []Film
+}
+
+// Owned is a film the library has: its title, and whether it is gold
+// (encoded, with subtitles in every configured language).
+type Owned struct {
+	TitleID string
+	Gold    bool
+}
+
+// Input is what shelves are made from.
+type Input struct {
+	Today  string   // YYYY-MM-DD
+	People []Person // everyone with a filmography
+	// Owned finds a film in the library.
+	Owned func(Film) (Owned, bool)
+	// Unwanted are the films the house does not want, by Key.
+	Unwanted map[string]bool
+}
+
+// Item is one film on a shelf.
+type Item struct {
+	Film     Film
+	Key      string // its id for "unwanted": the IMDb id, else tmdb-<n>
+	Owned    bool
+	TitleID  string // the library title, when owned
+	Gold     bool
+	Unwanted bool
+}
+
+// Shelf is a set of films to complete.
+type Shelf struct {
+	ID       string // director-nm0000520
+	Kind     string
+	PersonID string
+	Name     string
+	Items    []Item // in release order
+	Have     int    // owned
+	Want     int    // missing and wanted
+	Stars    int    // 1 started, 2 half or more, 3 complete
+	Gold     bool   // complete, and every title gold
+	Votes    int    // all its films' votes: how known it is
+}
+
+// Complete says nothing wanted is missing.
+func (s Shelf) Complete() bool { return s.Want == 0 }
+
+// Key is a film's id for "unwanted".
+func Key(f Film) string {
+	if f.IMDb != "" {
+		return f.IMDb
+	}
+	return "tmdb-" + strconv.FormatInt(f.TMDB, 10)
+}
+
+// Rules is the first ShelfMaker: plain rules.
+type Rules struct{}
+
+// Make makes the shelves: a director's shelf when the library has
+// MinDirected of their films. The closest to complete come first, the
+// complete ones last.
+func (Rules) Make(in Input) []Shelf {
+	owned := func(f Film) bool {
+		_, ok := in.Owned(f)
+		return ok
+	}
+	var out []Shelf
+	for _, p := range in.People {
+		films := Pick(p.Films, meta.RoleDirector, in.Today, owned)
+		s := Shelf{ID: KindDirector + "-" + p.ID, Kind: KindDirector, PersonID: p.ID, Name: p.Name}
+		for _, f := range films {
+			it := Item{Film: f, Key: Key(f)}
+			if o, ok := in.Owned(f); ok {
+				it.Owned, it.TitleID, it.Gold = true, o.TitleID, o.Gold
+				s.Have++
+			} else if in.Unwanted[it.Key] {
+				it.Unwanted = true
+			} else {
+				s.Want++
+			}
+			s.Votes += f.Votes
+			s.Items = append(s.Items, it)
+		}
+		if s.Have < MinDirected {
+			continue
+		}
+		s.Stars = stars(s.Have, s.Want)
+		s.Gold = s.Stars == 3 && !slices.ContainsFunc(s.Items, func(it Item) bool { return it.Owned && !it.Gold })
+		out = append(out, s)
+	}
+	slices.SortStableFunc(out, func(a, b Shelf) int {
+		return cmp.Or(
+			cmp.Compare(b2i(a.Complete()), b2i(b.Complete())),
+			cmp.Compare(a.Want, b.Want),
+			cmp.Compare(b.Have, a.Have),
+			cmp.Compare(b.Votes, a.Votes),
+			cmp.Compare(a.ID, b.ID),
+		)
+	})
+	return out
+}
+
+func stars(have, want int) int {
+	switch {
+	case want == 0:
+		return 3
+	case have*2 >= have+want:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// Wanted is a missing film and the shelves it would fill.
+type Wanted struct {
+	Item     Item
+	Shelves  []string // ids, the one it brings closest to complete first
+	Priority float64
+}
+
+// Wants lists every missing, wanted film of the shelves once, the most
+// worth getting first: the share of its best shelf already owned, times
+// how known that shelf is and how known the film is (votes, on a log
+// scale). The film that completes a known director comes first.
+func Wants(shelves []Shelf) []Wanted {
+	at := map[string]int{}
+	var out []Wanted
+	for _, s := range shelves {
+		share := float64(s.Have) / float64(s.Have+s.Want)
+		for _, it := range s.Items {
+			if it.Owned || it.Unwanted {
+				continue
+			}
+			p := share * math.Log10(1+float64(it.Film.Votes)) * math.Log10(1+float64(s.Votes))
+			i, ok := at[it.Key]
+			if !ok {
+				at[it.Key] = len(out)
+				out = append(out, Wanted{Item: it, Shelves: []string{s.ID}, Priority: p})
+				continue
+			}
+			w := &out[i]
+			if p > w.Priority {
+				w.Priority = p
+				w.Shelves = append([]string{s.ID}, w.Shelves...)
+			} else {
+				w.Shelves = append(w.Shelves, s.ID)
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Wanted) int {
+		return cmp.Or(cmp.Compare(b.Priority, a.Priority), cmp.Compare(a.Item.Key, b.Item.Key))
+	})
+	return out
+}

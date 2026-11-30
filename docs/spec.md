@@ -317,7 +317,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `POST /api/subtitles/{videoId}/requests` | Find more candidates (live if online, else queued) |
 | `GET /media/{videoId}/video` | The MP4, with range support |
 | `GET /media/{videoId}/subs/{file}` | A WebVTT file |
-| `GET /img/{kind}/{id}/{name}` | Posters, backdrops, photos, logos |
+| `GET /img/{kind}/{id}/{name}` | Posters, backdrops, photos, logos (kinds: title, episode, person, company, and missing: a missing title's card) |
 | `POST /api/profiles` | Add a profile (name, colour, icon) |
 | `PUT /api/profiles/{id}` | Change a profile's name, colour and icon |
 | `GET /api/genres` | Genres with title counts, for browse |

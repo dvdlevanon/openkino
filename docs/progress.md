@@ -57,7 +57,7 @@
 | 49 | Journeys: `journey_runs`, the API, progress this time through | done | e2e `TestAPIJourneys`, `TestAPIJourneyGroups` |
 | 50 | Journeys: the UI (Journeys page, a kind, a journey; navigation and tab bar) | done | Browser test `TestUIJourneys` |
 | 53 | Shelves: filmographies and missing cards (`shelves`) | done | See below. e2e `TestShelvesFetch`; unit `TestFilmography` (tmdb), `TestCounts`, `TestPick` (shelf) |
-| 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | planned | |
+| 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | done | See below. e2e `TestAPIShelves`; unit `TestMake`, `TestStars`, `TestWants` (shelf), `TestUnwanted` (state) |
 | 55 | Shelves: the UI (History moves to the profile's page) | planned | |
 | 56 | Shelves: IMDb lists | planned | |
 | 57 | Shelves: producers, franchises, series seasons | planned | |
@@ -128,6 +128,20 @@
   theme drawer, which opens towards the start of the line from its button, went off the screen
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
+
+### Task 54: ShelfMaker, stars, unwanted, the API (2026-11-30)
+
+- `shelf.Rules.Make`: a director's shelf when the library has 2 of their films; items in release
+  order, each owned (with its title, gold when every video is AV1 and has subtitles in every
+  configured language) or missing (wanted or unwanted). Stars: 1 started, 2 half or more, 3
+  complete; gold when complete and every title gold. Order: the fewest missing first, complete
+  ones last. `shelf.Wants`: every missing film once, by priority (share of its best shelf owned ×
+  log votes of the film × log votes of the shelf), with the shelves it fills, its best first.
+- `state.db` migration 12: `unwanted` (title id: the IMDb id, else `tmdb-<n>`), for the whole house.
+- The server loads `filmographies` and `outside_titles` with the catalog; shelves are made per
+  request (they depend on unwanted). `GET /api/shelves` (`?kind=`, `?stars=complete`), `GET
+  /api/shelves/{id}`, `GET /api/shelves/missing`, `PUT`/`DELETE /api/unwanted/{id}`; card
+  posters under `/img/missing/{card id}/…`.
 
 ### Task 53: filmographies and missing cards (2026-11-30)
 

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -118,5 +119,149 @@ func TestShelvesFetch(t *testing.T) {
 	r := e.Run("gc", "--dry-run")
 	if !strings.Contains(r.Stdout, filepath.Join("missing", "tt0140352")+": a missing title's card; the title is in the library now") {
 		t.Errorf("gc: %s%s", r.Stdout, r.Stderr)
+	}
+}
+
+type shelfCardJSON struct {
+	ID       string              `json:"id"`
+	Kind     string              `json:"kind"`
+	Label    string              `json:"label"`
+	Photo    map[string]string   `json:"photo"`
+	Posters  []map[string]string `json:"posters"`
+	Have     int                 `json:"have"`
+	Want     int                 `json:"want"`
+	Unwanted int                 `json:"unwanted"`
+	Stars    int                 `json:"stars"`
+	Gold     bool                `json:"gold"`
+	Complete bool                `json:"complete"`
+}
+
+type missingJSON struct {
+	ID     string            `json:"id"`
+	TMDBID int64             `json:"tmdb_id"`
+	IMDbID string            `json:"imdb_id"`
+	Title  string            `json:"title"`
+	Year   int               `json:"year"`
+	Poster map[string]string `json:"poster"`
+}
+
+type shelfDetailJSON struct {
+	shelfCardJSON
+	Items []struct {
+		Owned    bool         `json:"owned"`
+		Unwanted bool         `json:"unwanted"`
+		Title    *summaryJSON `json:"title"`
+		Missing  *missingJSON `json:"missing"`
+	} `json:"items"`
+}
+
+type shelvesJSON struct {
+	Kinds []struct {
+		Kind     string `json:"kind"`
+		Count    int    `json:"count"`
+		Complete int    `json:"complete"`
+	} `json:"kinds"`
+	Complete int             `json:"complete"`
+	Shelves  []shelfCardJSON `json:"shelves"`
+}
+
+// TestAPIShelves: Mann's shelf, 3 of 4 with The Insider missing (its card
+// and poster); the shopping list; "don't want" completes the shelf for
+// everyone, "want again" takes it back; placing the film completes it.
+func TestAPIShelves(t *testing.T) {
+	e := shelvesEnv(t)
+	e.shelves()
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s := e.serve()
+	dana, noa := s.newProfile("Dana"), s.newProfile("Noa")
+
+	var all shelvesJSON
+	s.get("/api/shelves", dana, http.StatusOK, &all)
+	if len(all.Shelves) != 1 || len(all.Kinds) != 1 || all.Kinds[0].Kind != "director" || all.Kinds[0].Count != 1 {
+		t.Fatalf("shelves: %+v", all)
+	}
+	c := all.Shelves[0]
+	if c.ID != "director-nm0000520" || c.Label != "Michael Mann" || c.Have != 3 || c.Want != 1 || c.Stars != 2 || c.Complete || len(c.Posters) != 3 {
+		t.Errorf("Mann: %+v", c)
+	}
+
+	var d shelfDetailJSON
+	s.get("/api/shelves/director-nm0000520", dana, http.StatusOK, &d)
+	var order []string
+	for _, it := range d.Items {
+		switch {
+		case it.Owned && it.Title != nil:
+			order = append(order, it.Title.ID)
+		case it.Missing != nil:
+			order = append(order, "missing:"+it.Missing.ID)
+		}
+	}
+	if strings.Join(order, " ") != "tt0083190 tt0113277 missing:tt0140352 tt0369339" {
+		t.Fatalf("items: %v", order)
+	}
+	ins := d.Items[2].Missing
+	if ins.Title != "The Insider" || ins.Year != 1999 || ins.TMDBID != 9008 || ins.Poster["200"] == "" {
+		t.Errorf("The Insider: %+v", ins)
+	}
+	resp, err := http.Get(s.URL + ins.Poster["200"]) //nolint:noctx // a test
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" {
+		t.Errorf("poster: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	s.get("/api/shelves/director-nm0000000", dana, http.StatusNotFound, nil)
+
+	var list struct {
+		Missing []struct {
+			Title    missingJSON `json:"title"`
+			Priority float64     `json:"priority"`
+			Shelves  []struct {
+				ID    string `json:"id"`
+				Label string `json:"label"`
+			} `json:"shelves"`
+		} `json:"missing"`
+	}
+	s.get("/api/shelves/missing", dana, http.StatusOK, &list)
+	if len(list.Missing) != 1 || list.Missing[0].Title.ID != "tt0140352" || list.Missing[0].Priority <= 0 ||
+		len(list.Missing[0].Shelves) != 1 || list.Missing[0].Shelves[0].Label != "Michael Mann" {
+		t.Errorf("shopping list: %+v", list)
+	}
+
+	// Dana does not want it: complete for Noa too.
+	if code := s.do(http.MethodPut, "/api/unwanted/tt0140352", dana, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("unwanted: %d", code)
+	}
+	s.get("/api/shelves?stars=complete", noa, http.StatusOK, &all)
+	if len(all.Shelves) != 1 || !all.Shelves[0].Complete || all.Shelves[0].Stars != 3 || all.Shelves[0].Unwanted != 1 || all.Complete != 1 {
+		t.Errorf("unwanted: %+v", all)
+	}
+	s.get("/api/shelves/director-nm0000520", noa, http.StatusOK, &d)
+	if !d.Items[2].Unwanted || d.Items[2].Missing == nil {
+		t.Errorf("unwanted item: %+v", d.Items[2])
+	}
+	s.get("/api/shelves/missing", noa, http.StatusOK, &list)
+	if len(list.Missing) != 0 {
+		t.Errorf("shopping list with it unwanted: %+v", list)
+	}
+	if code := s.do(http.MethodDelete, "/api/unwanted/tt0140352", noa, nil, nil); code != http.StatusNoContent {
+		t.Fatalf("want again: %d", code)
+	}
+	s.get("/api/shelves?stars=complete", dana, http.StatusOK, &all)
+	if len(all.Shelves) != 0 {
+		t.Errorf("wanted again, still complete: %+v", all)
+	}
+
+	// The Insider is placed: 4 of 4.
+	e.cloneHeatTMDB("tt0140352", 9008, "The Insider", 1999)
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s.get("/api/shelves", dana, http.StatusOK, &all)
+	if c := all.Shelves[0]; c.Have != 4 || c.Want != 0 || c.Stars != 3 || !c.Complete {
+		t.Errorf("after placing: %+v", c)
 	}
 }

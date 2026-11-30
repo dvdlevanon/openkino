@@ -665,3 +665,30 @@ func TestJourneyRuns(t *testing.T) {
 		t.Errorf("another profile: %v", runs)
 	}
 }
+
+func TestUnwanted(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	if err := s.SetUnwanted(ctx, "tt0140352"); err != nil {
+		t.Fatal(err)
+	}
+	c.set(t0.Add(time.Hour))
+	// Again keeps the first time; a second title.
+	for _, id := range []string{"tt0140352", "tmdb-50001"} {
+		if err := s.SetUnwanted(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.UnwantedTitles(ctx)
+	if err != nil || len(got) != 2 || !got["tt0140352"].Equal(t0) || !got["tmdb-50001"].Equal(t0.Add(time.Hour)) {
+		t.Fatalf("unwanted: %v %v", got, err)
+	}
+	for range 2 { // wanting again twice is no error
+		if err := s.WantAgain(ctx, "tt0140352"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := s.UnwantedTitles(ctx); len(got) != 1 || got["tmdb-50001"].IsZero() {
+		t.Errorf("after want again: %v", got)
+	}
+}

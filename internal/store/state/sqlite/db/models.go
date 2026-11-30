@@ -88,3 +88,8 @@ type SubtitleSync struct {
 	OffsetMs int64
 	Mode     string
 }
+
+type Unwanted struct {
+	TitleID string
+	At      int64
+}

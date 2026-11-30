@@ -219,11 +219,22 @@ type Journeys interface {
 	JourneyRuns(ctx context.Context, profileID int64) (map[string]time.Time, error)
 }
 
+// Unwanted keeps the titles the house said it does not want, for Shelves.
+type Unwanted interface {
+	// SetUnwanted marks a title unwanted (again is no error).
+	SetUnwanted(ctx context.Context, titleID string) error
+	// WantAgain takes the mark back; a title not marked is no error.
+	WantAgain(ctx context.Context, titleID string) error
+	// UnwantedTitles are the marked titles and when each was marked.
+	UnwantedTitles(ctx context.Context) (map[string]time.Time, error)
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
 	Watching
 	Journeys
+	Unwanted
 	Subtitles
 	AccountUsage
 	Lookups

@@ -151,6 +151,10 @@ func (s *Server) getImage(w http.ResponseWriter, r *http.Request) {
 		if c, ok := lib.companies[id]; ok {
 			folder = s.L.Rel(filepath.Join(s.L.Companies(), c.ID))
 		}
+	case imgMissing:
+		if c, ok := lib.shelves.cards[id]; ok {
+			folder = s.L.Rel(filepath.Join(s.L.Missing(), c.CardID))
+		}
 	}
 	if folder == "" {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no %s %q", kind, id))

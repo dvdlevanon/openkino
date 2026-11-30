@@ -1,0 +1,384 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/brain/shelf"
+	"github.com/dvdlevanon/openkino/internal/store/catalog"
+)
+
+// imgMissing is the image kind of a missing title's card.
+const imgMissing = "missing"
+
+// shelfData is what Shelves are made from: everyone with a filmography,
+// and the films it names that the library may lack.
+type shelfData struct {
+	people  []shelf.Person
+	outside map[int64]*catalog.OutsideTitle  // by TMDB id
+	cards   map[string]*catalog.OutsideTitle // by card id (its folder in missing/)
+	byTMDB  map[int64]*catalog.Title         // library titles by TMDB id
+}
+
+func makeShelfData(lib *library, credits []catalog.FilmCredit, outside []catalog.OutsideTitle) shelfData {
+	d := shelfData{outside: map[int64]*catalog.OutsideTitle{}, cards: map[string]*catalog.OutsideTitle{}, byTMDB: map[int64]*catalog.Title{}}
+	for i := range outside {
+		o := &outside[i]
+		d.outside[o.TMDBID] = o
+		if o.CardID != "" {
+			d.cards[o.CardID] = o
+		}
+	}
+	for _, t := range lib.order {
+		if t.TMDBID != 0 && t.Kind == catalog.KindMovie {
+			d.byTMDB[t.TMDBID] = t
+		}
+	}
+	var cur *shelf.Person
+	films := map[int64]int{}
+	for _, c := range credits { // sorted by person, film, job
+		if cur == nil || cur.ID != c.PersonID {
+			name := c.PersonID
+			if p := lib.people[c.PersonID]; p != nil {
+				name = p.Name
+			}
+			d.people = append(d.people, shelf.Person{ID: c.PersonID, Name: name})
+			cur, films = &d.people[len(d.people)-1], map[int64]int{}
+		}
+		i, ok := films[c.TMDBID]
+		if !ok {
+			o := d.outside[c.TMDBID]
+			if o == nil {
+				continue
+			}
+			i = len(cur.Films)
+			films[c.TMDBID] = i
+			cur.Films = append(cur.Films, shelf.Film{
+				TMDB: o.TMDBID, IMDb: o.IMDbID, Title: o.Title, Released: o.Released, Votes: o.Votes, Documentary: o.Documentary,
+			})
+		}
+		f := &cur.Films[i]
+		f.Jobs = append(f.Jobs, c.Job)
+		if c.Billing > 0 {
+			f.Billing = c.Billing
+		}
+	}
+	return d
+}
+
+// localized is the data with the cards' titles and overviews in langs.
+func (d shelfData) localized(langs []string) shelfData {
+	out := d
+	out.outside = make(map[int64]*catalog.OutsideTitle, len(d.outside))
+	out.cards = make(map[string]*catalog.OutsideTitle, len(d.cards))
+	for id, o := range d.outside {
+		c := *o
+		c.Title = pickText(o.Langs, langs, func(x catalog.Local) string { return x.Title }, o.Title)
+		c.Overview = pickText(o.Langs, langs, func(x catalog.Local) string { return x.Overview }, o.Overview)
+		out.outside[id] = &c
+		if c.CardID != "" {
+			out.cards[c.CardID] = &c
+		}
+	}
+	return out
+}
+
+// owned finds a film in the library: by TMDB id, else by IMDb id.
+func (l *library) ownedFilm(f shelf.Film) (*catalog.Title, bool) {
+	if t, ok := l.shelves.byTMDB[f.TMDB]; ok && f.TMDB != 0 {
+		return t, true
+	}
+	if f.IMDb != "" {
+		if t, ok := l.titles[f.IMDb]; ok {
+			return t, true
+		}
+	}
+	return nil, false
+}
+
+// gold: every video encoded, with subtitles in every language in langs.
+func gold(t *catalog.Title, langs []string) bool {
+	if len(t.Videos) == 0 {
+		return false
+	}
+	for _, v := range t.Videos {
+		if v.Codec != "av1" {
+			return false
+		}
+		for _, l := range langs {
+			if !slices.ContainsFunc(v.Subtitles, func(s catalog.Subtitle) bool { return s.Language == l }) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// makeShelves runs the ShelfMaker over the library and the house's
+// unwanted titles.
+func (s *Server) makeShelves(r *http.Request, lib *library) ([]shelf.Shelf, error) {
+	unwanted, err := s.State.UnwantedTitles(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	keys := make(map[string]bool, len(unwanted))
+	for k := range unwanted {
+		keys[k] = true
+	}
+	return shelf.Rules{}.Make(shelf.Input{
+		Today:  s.Now().Format(time.DateOnly),
+		People: lib.shelves.people,
+		Owned: func(f shelf.Film) (shelf.Owned, bool) {
+			t, ok := lib.ownedFilm(f)
+			if !ok {
+				return shelf.Owned{}, false
+			}
+			return shelf.Owned{TitleID: t.ID, Gold: gold(t, s.Cfg.SubtitleLangs)}, true
+		},
+		Unwanted: keys,
+	}), nil
+}
+
+// shelfCard is a shelf as a card.
+type shelfCard struct {
+	ID       string            `json:"id"`
+	Kind     string            `json:"kind"`
+	Label    string            `json:"label"`
+	Args     map[string]string `json:"args,omitempty"`
+	Photo    imageView         `json:"photo,omitempty"`
+	Posters  []imageView       `json:"posters"` // owned titles' first
+	Have     int               `json:"have"`
+	Want     int               `json:"want"`
+	Unwanted int               `json:"unwanted"`
+	Stars    int               `json:"stars"`
+	Gold     bool              `json:"gold"`
+	Complete bool              `json:"complete"`
+}
+
+// missingView is a film a shelf lacks.
+type missingView struct {
+	ID         string    `json:"id"` // its key for "unwanted"
+	TMDBID     int64     `json:"tmdb_id"`
+	IMDbID     string    `json:"imdb_id,omitempty"`
+	Title      string    `json:"title"`
+	Year       int       `json:"year,omitempty"`
+	Overview   string    `json:"overview,omitempty"`
+	RuntimeMin int       `json:"runtime_min,omitempty"`
+	Poster     imageView `json:"poster,omitempty"`
+	Votes      int       `json:"votes"`
+	Rating     float64   `json:"rating,omitempty"`
+}
+
+// shelfItem is one film on a shelf: owned (its title) or missing.
+type shelfItem struct {
+	Owned    bool          `json:"owned"`
+	Gold     bool          `json:"gold"`
+	Unwanted bool          `json:"unwanted"`
+	Title    *titleSummary `json:"title,omitempty"`
+	Missing  *missingView  `json:"missing,omitempty"`
+}
+
+type shelfDetail struct {
+	shelfCard
+	Items []shelfItem `json:"items"`
+}
+
+func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
+	c := shelfCard{
+		ID: sh.ID, Kind: sh.Kind, Label: sh.Name, Args: map[string]string{"person_id": sh.PersonID, "name": sh.Name},
+		Have: sh.Have, Want: sh.Want, Stars: sh.Stars, Gold: sh.Gold, Complete: sh.Complete(), Posters: []imageView{},
+	}
+	if p := l.people[sh.PersonID]; p != nil {
+		c.Photo = picture(imgPerson, p.ID, p.Photo, "photo")
+	}
+	for _, it := range sh.Items {
+		if it.Unwanted {
+			c.Unwanted++
+		}
+		if t := l.titles[it.TitleID]; it.Owned && t != nil && len(c.Posters) < postersIn {
+			if p := summary(t, wt).Poster; p != nil {
+				c.Posters = append(c.Posters, p)
+			}
+		}
+	}
+	return c
+}
+
+func (l *library) missingOf(f shelf.Film, key string) *missingView {
+	m := &missingView{ID: key, TMDBID: f.TMDB, IMDbID: f.IMDb, Title: f.Title, Votes: f.Votes}
+	if len(f.Released) >= 4 {
+		fmt.Sscanf(f.Released[:4], "%d", &m.Year) //nolint:errcheck // a bad date leaves no year
+	}
+	if o := l.shelves.outside[f.TMDB]; o != nil {
+		m.Title, m.Overview, m.RuntimeMin, m.Rating = o.Title, o.Overview, o.RuntimeMin, o.Rating
+		if o.IMDbID != "" {
+			m.IMDbID = o.IMDbID
+		}
+		if o.Year != 0 {
+			m.Year = o.Year
+		}
+		if o.CardID != "" {
+			m.Poster = picture(imgMissing, o.CardID, o.Poster, "poster")
+		}
+	}
+	return m
+}
+
+// getShelves lists the shelves (?kind= narrows to a kind, ?stars=complete
+// to the complete ones), the closest to complete first, with the kinds
+// and their counts.
+func (s *Server) getShelves(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	shelves, err := s.makeShelves(r, lib)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	type kindCount struct {
+		Kind     string `json:"kind"`
+		Count    int    `json:"count"`
+		Complete int    `json:"complete"`
+	}
+	var kinds []kindCount
+	kind, stars := r.URL.Query().Get("kind"), r.URL.Query().Get("stars")
+	out := []shelfCard{}
+	complete := 0
+	for _, sh := range shelves {
+		i := slices.IndexFunc(kinds, func(k kindCount) bool { return k.Kind == sh.Kind })
+		if i < 0 {
+			kinds = append(kinds, kindCount{Kind: sh.Kind})
+			i = len(kinds) - 1
+		}
+		kinds[i].Count++
+		if sh.Complete() {
+			kinds[i].Complete++
+			complete++
+		}
+		if kind != "" && sh.Kind != kind || stars == "complete" && !sh.Complete() {
+			continue
+		}
+		out = append(out, lib.shelfCardOf(sh, wt))
+	}
+	if kinds == nil {
+		kinds = []kindCount{}
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Kinds    []kindCount `json:"kinds"`
+		Complete int         `json:"complete"`
+		Shelves  []shelfCard `json:"shelves"`
+	}{kinds, complete, out})
+}
+
+// getShelf is one shelf with its films in order.
+func (s *Server) getShelf(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	shelves, err := s.makeShelves(r, lib)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	i := slices.IndexFunc(shelves, func(sh shelf.Shelf) bool { return sh.ID == r.PathValue("id") })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, errors.New("no such shelf"))
+		return
+	}
+	wt, _, err := s.watchingOf(r.Context(), profileOf(r))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	sh := shelves[i]
+	d := shelfDetail{shelfCard: lib.shelfCardOf(sh, wt), Items: []shelfItem{}}
+	for _, it := range sh.Items {
+		x := shelfItem{Owned: it.Owned, Gold: it.Gold, Unwanted: it.Unwanted}
+		if t := lib.titles[it.TitleID]; it.Owned && t != nil {
+			ts := summary(t, wt)
+			x.Title = &ts
+		} else {
+			x.Owned = false
+			x.Missing = lib.missingOf(it.Film, it.Key)
+		}
+		d.Items = append(d.Items, x)
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+// getShelvesMissing is the shopping list: every missing film once, by
+// priority, with the shelves it would fill.
+func (s *Server) getShelvesMissing(w http.ResponseWriter, r *http.Request) {
+	lib, ok := s.lib(w, r)
+	if !ok {
+		return
+	}
+	shelves, err := s.makeShelves(r, lib)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	names := map[string]shelf.Shelf{}
+	for _, sh := range shelves {
+		names[sh.ID] = sh
+	}
+	type shelfRef struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Kind  string `json:"kind"`
+		Want  int    `json:"want"` // missing from it, this one included
+	}
+	type wanted struct {
+		Title    *missingView `json:"title"`
+		Priority float64      `json:"priority"`
+		Shelves  []shelfRef   `json:"shelves"`
+	}
+	out := []wanted{}
+	for _, x := range shelf.Wants(shelves) {
+		wn := wanted{Title: lib.missingOf(x.Item.Film, x.Item.Key), Priority: x.Priority}
+		for _, id := range x.Shelves {
+			sh := names[id]
+			wn.Shelves = append(wn.Shelves, shelfRef{ID: id, Label: sh.Name, Kind: sh.Kind, Want: sh.Want})
+		}
+		out = append(out, wn)
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Missing []wanted `json:"missing"`
+	}{out})
+}
+
+// putUnwanted: the house does not want a title (a missing film's key).
+func (s *Server) putUnwanted(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" || len(id) > 64 {
+		writeError(w, http.StatusBadRequest, errors.New("bad title id"))
+		return
+	}
+	if err := s.State.SetUnwanted(r.Context(), id); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	s.Log.Info("unwanted", "title", id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteUnwanted: the house wants the title again.
+func (s *Server) deleteUnwanted(w http.ResponseWriter, r *http.Request) {
+	if err := s.State.WantAgain(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	s.Log.Info("wanted again", "title", r.PathValue("id"))
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -545,3 +545,32 @@ func (s *Store) JourneyRuns(ctx context.Context, profileID int64) (map[string]ti
 	}
 	return out, nil
 }
+
+// SetUnwanted marks a title unwanted.
+func (s *Store) SetUnwanted(ctx context.Context, titleID string) error {
+	if err := s.q.SetUnwanted(ctx, db.SetUnwantedParams{TitleID: titleID, At: s.nowUnix()}); err != nil {
+		return fmt.Errorf("unwanted %s: %w", titleID, err)
+	}
+	return nil
+}
+
+// WantAgain takes the mark back.
+func (s *Store) WantAgain(ctx context.Context, titleID string) error {
+	if err := s.q.DeleteUnwanted(ctx, titleID); err != nil {
+		return fmt.Errorf("want %s again: %w", titleID, err)
+	}
+	return nil
+}
+
+// UnwantedTitles are the titles marked unwanted.
+func (s *Store) UnwantedTitles(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := s.q.ListUnwanted(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("unwanted titles: %w", err)
+	}
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.TitleID] = time.Unix(r.At, 0).UTC()
+	}
+	return out, nil
+}

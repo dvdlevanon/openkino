@@ -38,8 +38,10 @@ type library struct {
 	// indexes them.
 	journeys    []journey.Journey
 	journeyByID map[string]int
-	loadedAt    time.Time
-	store       *catalogsqlite.Store // for search
+	// shelves holds what Shelves are made from (see shelves.go).
+	shelves  shelfData
+	loadedAt time.Time
+	store    *catalogsqlite.Store // for search
 
 	// Views in other language orders (see localized), made on first use.
 	mu    sync.Mutex
@@ -93,6 +95,15 @@ func loadLibrary(ctx context.Context, st *catalogsqlite.Store) (*library, error)
 	}
 	lib := indexLibrary(titles, people, companies)
 	lib.store = st
+	credits, err := st.FilmCredits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	outside, err := st.OutsideTitles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib.shelves = makeShelfData(lib, credits, outside)
 	return lib, nil
 }
 
@@ -197,6 +208,7 @@ func (l *library) localized(langs []string) *library {
 	}
 	v := indexLibrary(titles, people, companies)
 	v.store = l.store
+	v.shelves = l.shelves.localized(langs)
 	if l.views == nil {
 		l.views = map[string]*library{}
 	}
