@@ -43,6 +43,11 @@ func (e *Env) Scan(ctx context.Context, paths []string) Results {
 	if whole {
 		out = append(out, e.stashFailed()...)
 	}
+	// Films that came in parts are joined first; parts still waiting for
+	// the others get no job.
+	joined, wait := e.joinParts(ctx)
+	out = append(out, joined...)
+	e.partsWaiting = wait
 	for _, p := range paths {
 		abs, err := filepath.Abs(p)
 		if err != nil {
@@ -205,7 +210,7 @@ func (e *Env) scanTree(ctx context.Context, root string) Results {
 
 	var out Results
 	for _, dir := range order {
-		videos := dirs[dir]
+		videos := slices.DeleteFunc(dirs[dir], func(v string) bool { return e.partsWaiting[v] })
 		for _, v := range videos {
 			out = append(out, e.scanOne(v, videos, e.extras(dir, v, videos, others)))
 		}

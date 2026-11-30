@@ -59,8 +59,11 @@ type Env struct {
 	// CLI draws it).
 	OnProgress func(jobID string, p StepProgress)
 
-	blob  *local.Store
-	metas metaCache // meta.json files read for the encode queue
+	blob *local.Store
+	// partsWaiting are the parts of films in raw/ still waiting for their
+	// other parts (see joinParts): scan makes no job of them.
+	partsWaiting map[string]bool
+	metas        metaCache // meta.json files read for the encode queue
 
 	mu        sync.Mutex
 	state     *statesqlite.Store

@@ -329,3 +329,36 @@ func lastLine(s string, err error) string {
 	}
 	return s
 }
+
+// Concat joins parts end to end into out, a Matroska file, copying every
+// video, audio and subtitle stream as it is: a film that came on two CDs.
+// The parts must have the same streams (codec, size); nothing is
+// re-encoded. A failed join leaves no out.
+func (e Encoder) Concat(ctx context.Context, parts []string, out string) error {
+	if len(parts) < 2 {
+		return errors.New("concat: needs two parts or more")
+	}
+	var list strings.Builder
+	for _, p := range parts {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&list, "file '%s'\n", strings.ReplaceAll(abs, "'", `'\''`))
+	}
+	listFile := out + ".list"
+	if err := os.WriteFile(listFile, []byte(list.String()), 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(listFile)
+	args := []string{
+		"-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+		"-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", listFile,
+		"-map", "0:v", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-f", "matroska", out,
+	}
+	if err := e.run(ctx, args, 0); err != nil {
+		_ = os.Remove(out)
+		return err
+	}
+	return nil
+}

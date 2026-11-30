@@ -129,6 +129,24 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: films on several CDs are joined (2026-11-30)
+
+- Two films came as `… CD1` and `… CD2` files: CD1 was placed as the whole film (half of it), and
+  CD2 waited as a duplicate of it.
+- `scan` now joins parts first (`internal/ingest/join.go`): a marker `CD`, `Disc`, `Disk` or `DVD`
+  with a digit, between separators (`Movie - 1977 CD2`, `Movie.2001.CD1.XviD-GRP`, `Movie [CD1]`),
+  groups files by the name without it, anywhere in `raw/`. Parts 1 to N each once are joined by
+  `encode.Encoder.Concat` (ffmpeg's concat demuxer, `-c copy`, into Matroska) beside the first,
+  checked (same video codec and size and audio codecs before; the length within 2 s or 1% after),
+  then the parts and any job made of them go to the trash. Incomplete parts get no job.
+- A part whose missing parts are library movies whose source was that part (a `… CD1` file),
+  still the file they came as (not encoded), brings them back with `redo` first. So the next
+  `ingest.sh` fixes the two half films by itself.
+- Tried by hand on the two real pairs (an AVI, an MPEG): the joined lengths match the parts'.
+- Tests: unit `TestPartOf`, `TestConcat` (encode); e2e `TestJoinParts`, `TestJoinPartFromLibrary`.
+- Not covered: a miniseries' `1of2` stays two episodes; parts already encoded cannot be joined
+  (reported).
+
 ### After phase 13: upgrading needs no command (2026-11-30)
 
 - Deploying Shelves took `openkino init` (for `ingest.sh` to run `shelves`) and `openkino build`

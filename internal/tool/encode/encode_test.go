@@ -360,3 +360,30 @@ func TestAudioOrder(t *testing.T) {
 		t.Error("AudioOrder changed its argument")
 	}
 }
+
+func TestConcat(t *testing.T) {
+	src := testkit.Media(t, testkit.MultiAudio)
+	in, _ := probeFile(t, src)
+	dir := t.TempDir()
+	// Two parts, one with a quote in its name.
+	a, b := filepath.Join(dir, "Film CD1.mkv"), filepath.Join(dir, "Film's CD2.mkv")
+	testkit.Copy(t, src, a)
+	testkit.Copy(t, src, b)
+	out := filepath.Join(dir, "Film.mkv")
+	if err := (Encoder{}).Concat(ctx, []string{a, b}, out); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := probeFile(t, out)
+	if d := got.DurationMS - 2*in.DurationMS; d < -200 || d > 200 {
+		t.Errorf("joined %d ms, parts %d ms each", got.DurationMS, in.DurationMS)
+	}
+	if got.Video.Codec != in.Video.Codec || len(got.Audio) != len(in.Audio) {
+		t.Errorf("joined streams: %+v %d audio; parts %+v %d", got.Video.Codec, len(got.Audio), in.Video.Codec, len(in.Audio))
+	}
+	if err := (Encoder{}).Concat(ctx, []string{filepath.Join(dir, "nothing.mkv"), a}, filepath.Join(dir, "bad.mkv")); err == nil {
+		t.Error("a missing part joined")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "bad.mkv")); err == nil {
+		t.Error("a failed join left its file")
+	}
+}
