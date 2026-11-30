@@ -56,6 +56,12 @@
 | 48 | Journeys: Brain `JourneyMaker` (directors, actors, eras) | done | `internal/brain/journey`. Unit: order, groups, thin kinds left out, the same journeys every time |
 | 49 | Journeys: `journey_runs`, the API, progress this time through | done | e2e `TestAPIJourneys`, `TestAPIJourneyGroups` |
 | 50 | Journeys: the UI (Journeys page, a kind, a journey; navigation and tab bar) | done | Browser test `TestUIJourneys` |
+| 53 | Shelves: filmographies and missing cards (`shelves`) | planned | |
+| 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | planned | |
+| 55 | Shelves: the UI (History moves to the profile's page) | planned | |
+| 56 | Shelves: IMDb lists | planned | |
+| 57 | Shelves: producers, franchises, series seasons | planned | |
+| 58 | Shelves: actors | planned | |
 
 **Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 

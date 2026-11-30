@@ -39,8 +39,8 @@ Four layers, each built and tested before the next: primitives → admin CLI →
 
 | Kind | What it is | Examples |
 | --- | --- | --- |
-| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`. TMDB (API v3) implements the first three, OpenSubtitles the last |
-| Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`; later auto-sync |
+| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies, OpenSubtitles the subtitles, IMDb's datasets the lists |
+| Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`; later auto-sync |
 | Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
 | Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
 
@@ -83,6 +83,9 @@ One fixed layout under the drive root; every tool finds everything by convention
     meta.json  photo.jpg
   companies/<id>/
     meta.json  logo.png
+  missing/<tt-id>/               # a title a shelf lacks: a small card, no video
+    meta.json  poster.jpg
+  lists/<list-id>.json           # outside lists (IMDb's datasets), with when they were made
   db/
     catalog.db                   # rebuilt from library/ at any time
     state.db                     # profiles, progress, subtitle choice + sync, style, account usage
@@ -91,7 +94,7 @@ One fixed layout under the drive root; every tool finds everything by convention
 ```
 
 - Each title folder is self-contained: copy it to another openkino drive and `build` picks it up.
-- `people/` and `companies/` are the only shared folders, to avoid storing the same photo hundreds of times.
+- `people/` and `companies/` are the only shared folders, to avoid storing the same photo hundreds of times. `missing/` and `lists/` are not library titles: they only feed Shelves, and `gc` trashes a `missing/` card once its title is in the library or no shelf wants it.
 - `catalog.db` is disposable; `state.db` is the only file that must be backed up.
 - A job moves `raw/` → `work/` → `library/` (or `failed/`); the source is deleted only after the final file is verified.
 
@@ -143,6 +146,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `queue` | The encode queue: library videos waiting for their encode, in order, with estimates and the one encoding now; `--ids` for `encode.sh` |
 | `meta` | Fetch title metadata, poster, backdrop, cast, crew, companies into `meta.json`, in the configured metadata languages |
 | `people` | Fetch missing bios and photos into `people/`, logos into `companies/` |
+| `shelves` | Fetch what Shelves need (see Shelves): the filmographies of the library's directors, producers and leading actors into `people/<nm>/meta.json`, the outside lists into `lists/`, and a card for each title a shelf lacks into `missing/`. Only what is missing or stale (90 days) is fetched; `--dry-run`. `ingest.sh` runs it for the people of the titles it added, `refresh.sh` for everyone |
 | `images` | Make resized JPEG copies |
 | `subs fetch` | Search and download subtitle candidates (see Subtitles) |
 | `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
@@ -247,6 +251,9 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `audio_tracks` | Per video: index, language, label, channels |
 | `subtitles` | Per video: candidates with language, file, source, score |
 | `id_mappings` | `ok-` ids → IMDb ids found later |
+| `filmographies` | Person + title + job (director, producer, actor with billing): from `people/<nm>/meta.json` |
+| `outside_titles` | Titles not in the library: id, kind, title, year, votes, rating, poster; from `missing/` and `lists/` |
+| `lists`, `list_titles` | An outside list and its titles in rank order |
 | `search` | FTS5 index over titles, people and companies |
 | `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
 
@@ -263,6 +270,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `subtitle_account_usage` | OpenSubtitles account, day, downloads used |
 | `encode_queue` | Video id → position, as people ordered the encode queue; titles not in it come after, oldest first |
 | `journey_runs` | Profile + journey id → when it last started it (Start, Start again) |
+| `unwanted` | Title id → when the house said it does not want it (Shelves leave it out; for everyone) |
 | `lookups` | Item (video, title or person) + kind (subtitles, text, bio) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
@@ -287,6 +295,10 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/journeys/{id}` | A journey: its titles in order, each seen this time or watched before, the next one, whether it is the profile's |
 | `POST /api/journeys/{id}/start` | The profile starts it, or starts it again |
 | `DELETE /api/journeys/{id}/start` | The profile leaves it |
+| `GET /api/shelves?kind=&stars=` | The shelves, the closest to complete first: kind, name, picture, owned, missing, stars, gold |
+| `GET /api/shelves/{id}` | A shelf: its titles in order, each owned (with encode and subtitle state) or missing (its card), unwanted ones apart |
+| `GET /api/shelves/missing` | The shopping list: every missing title of every shelf, by priority, with the shelves that want it |
+| `PUT /api/unwanted/{titleId}`, `DELETE …` | The house does not want a title / wants it again |
 | `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres; ordered by the profile's home seed (`?seed=` overrides it: tests, and "Surprise me", which picks afresh each click) |
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
 | `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
@@ -333,9 +345,10 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first |
 | Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
 | Series | Every series in the library. On top, "Your series": the ones the profile is part way through, the latest watched first, each with a ▶ button for its next episode ("S2 E5") that plays it; the poster opens the series page at that season. Then all series as posters with their seasons and episodes in the library and, once started, a bar of the episodes watched. Filters: all, not started, watching, finished; sort: recently added (the default), name, year. All in the URL |
+| Shelves | See Shelves |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
-| Navigation | Home, Browse (movies and series, filtered by type there), Series, Journeys, People, History |
+| Navigation | Home, Browse (movies and series, filtered by type there), Series, Journeys, Shelves, People. History moves to the profile's page (the avatar), so the top bar keeps six sections |
 
 **Behaviour**
 
@@ -397,6 +410,51 @@ Play goes to the player for a movie, to the series' page for a series.
 - `JourneyMaker` is a brain: rules first; another implementation can replace it without touching the API or UI.
 - Journeys are computed from the catalog when it is opened, so they follow every `build`; only the runs are stored.
 
+## Shelves (no ML)
+
+A shelf is a set of titles the house can complete: every film a director made, an IMDb top list, a franchise, the seasons of a series. Each shows what is in the library and what is missing, and earns stars as it fills. It is the collector's side of openkino: what to get next, and the pleasure of a full shelf. Shelves cover titles owned or not; Journeys cover only what is owned.
+
+**Kinds** (each a `ShelfMaker` rule; built in this order)
+
+| Kind | A shelf for | What counts | Example |
+| --- | --- | --- | --- |
+| Directors | Every director with 2 or more library titles | Their feature films as director, released | "Quentin Tarantino", 10 of 10 |
+| Lists | Each outside list with 1 or more library titles | Its titles | "IMDb Top 250", "Best of the 1970s" |
+| Producers | Every producer (the job "Producer", not executive) with 3 or more library titles | Their feature films as producer, released | "Jerry Bruckheimer" |
+| Franchises | Every TMDB collection with a library title | Its released films | "The Godfather Collection", 2 of 3 |
+| Series | Every library series missing a season or an aired episode | Its seasons | "Breaking Bad", 4 of 5 seasons |
+| Actors | Every actor with 3 or more library titles in a lead role (billed in the top three) | Their lead roles in feature films, released | "Al Pacino" |
+
+- A title counts only when it is known enough: 500 or more votes on TMDB (or 5,000 on IMDb). So an unknown short or a TV appearance never keeps a shelf from completing. A title in the library always counts.
+- A shelf over 40 titles keeps the 40 most voted (plus every one owned), so it can still be completed.
+
+**Lists.** Made from IMDb's datasets (`title.basics`, `title.ratings`; free for personal, non-commercial use), downloaded by `shelves` at most once a month. They use IMDb's weighted rating (votes weigh in, 25,000 votes the weight). The lists: Top 250 movies, Top 100 series, and the best 25 movies of each decade from the 1930s. The list file keeps only the ids, ranks, votes and ratings.
+
+**Stars**
+
+| Stars | When |
+| --- | --- |
+| ☆ | Started: at least one title |
+| ★★ | Half or more |
+| ★★★ | Complete |
+| Gold ★★★ | Complete, every title encoded, with subtitles in every configured subtitle language |
+
+A title the house marked as unwanted is left out of the count, so a shelf can complete without it. Unwanted is for the whole house (`unwanted` in `state.db`), and can be taken back.
+
+**Priority** of a missing title, for the shopping list and within a shelf: the share of its best shelf already owned × how known the shelf's person or list is (their titles' votes) × how known the title is (its votes, on a log scale). The one film missing from a nearly complete director comes first; an obscure film of a director with one title comes last.
+
+**Pages** (Shelves sits in the navigation between Journeys and People)
+
+| Page | Shows |
+| --- | --- |
+| Shelves | Tabs per kind and "Complete" (the trophy shelf). Cards with a picture (the person's photo, the list's or franchise's posters), the name, "8 of 10", the stars, the closest to complete first |
+| A shelf | Its name, stars and count; its titles in order (release order, or rank for a list), owned ones as normal posters (gold rim when encoded and subtitled), missing ones as greyed cards with "Missing" and the year; a missing card opens its overview and offers "Don't want" (unwanted ones in a fold at the bottom, with "Want again") |
+| Shopping list | Every missing title by priority, each with the shelves it would fill ("completes Tarantino"); a button copies it as plain text (title, year, IMDb id) |
+
+- `ShelfMaker` is a brain: rules first; another implementation can replace it without touching the API or UI.
+- Shelves are computed from the catalog when it is opened, like journeys, so a title placed by `ingest.sh` fills its shelves at the next `build`, matched by its IMDb id. Only "unwanted" is stored.
+- Nothing here needs the internet while watching: filmographies, lists and cards are fetched by `shelves` (admin) and kept in the drive.
+
 ## Tech stack & build
 
 One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web UI embedded; the drive needs nothing else except `ffmpeg`/`ffprobe` on `PATH` for ingest.
@@ -422,7 +480,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Twelve phases, bottom up (the last seven, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin and Journeys, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Thirteen phases, bottom up (the last eight, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys and Shelves, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -478,6 +536,12 @@ Twelve phases, bottom up (the last seven, Refresh, Deferred encode, Languages, P
 | 50 | Journeys | UI: Journeys in the navigation and tab bar; the Journeys page (continue strip, kinds), a kind's page (groups, cards), a journey page (Start/Continue, titles in order); breadcrumbs; English and Hebrew | Browser test: Journeys › Directors › a director, Start plays the first film, the strip shows it with the next one |
 | 51 | Journeys | Franchises and topics: TMDB collection and keywords in `meta.json` and `catalog.db`, fetched at ingest and backfilled by `refresh`; their journeys | e2e: refresh adds a collection once; a collection journey and a keyword journey appear |
 | 52 | Journeys | Box sets: the `raw/` folder a title came from, recorded at `place`; titles from one folder make a box set | e2e: three series ingested from one folder make a box set in folder order |
+| 53 | Shelves | `FilmographyProvider` (TMDB person credits); `shelves` fetches directors' filmographies into `people/<nm>/meta.json` and a card per missing title into `missing/`; from `ingest.sh` and `refresh.sh`; `filmographies` and `outside_titles` in `catalog.db` | e2e: a second run makes no network calls; a stale one (90 days) fetches again; `gc` trashes a card once its title is placed |
+| 54 | Shelves | Brain: `ShelfMaker` (directors), stars, priority; `unwanted` in `state.db`; `GET /api/shelves` (and `{id}`, `missing`), `PUT`/`DELETE /api/unwanted/{id}` | Unit: thresholds, the 40 cap, stars and gold, priority order; e2e: placing the missing film completes the shelf, unwanted completes it too |
+| 55 | Shelves | UI: Shelves in the navigation and tab bar (History moves to the profile's page); the Shelves page, a shelf, the shopping list with copy; English and Hebrew | Browser test: Shelves › Directors › a director shows a missing card, Don't want moves it down and the stars change |
+| 56 | Shelves | `ListProvider` with IMDb's datasets; the lists in `lists/`, monthly; their shelves | e2e: a small fixture dataset makes the Top 250 and decade lists in the right order; a second run within the month downloads nothing |
+| 57 | Shelves | Producers, franchises (TMDB collection, shared with task 51) and series seasons | e2e: a franchise shelf of 2 of 3; a series missing a season |
+| 58 | Shelves | Actors (lead roles) | Unit and e2e: billing past three does not count |
 
 **Future phases** (not planned in detail yet)
 
@@ -507,6 +571,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-30 | Shelves (phase 13): sets of titles the house can complete (directors, IMDb lists, producers, franchises, series seasons, actors last), with what is owned and what is missing, stars (half, complete, gold when encoded and subtitled) and a shopping list by priority; "don't want" is for the whole house; data fetched by a new admin step `shelves`, kept in `missing/` and `lists/`; History leaves the navigation for the profile's page |
 | 2026-11-30 | Series get their own page in the navigation (next to Browse): the series the profile is watching with a play button for the next episode, then all series with their progress; this takes back the 2026-11-24 decision that left Series out of the navigation |
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
