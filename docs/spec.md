@@ -134,6 +134,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 - Idempotent: running it twice changes nothing the second time. Steps record completion in `job.json`.
 - Finds the root by walking up from the current dir to `openkino.yaml`; no path flags needed.
 - Human-readable output by default, `--json` for scripts. Exit 0 = done, 1 = failed, 2 = needs a human.
+- **Upgrading needs no command.** A new `openkino` is copied over the old one and that is all: no migration step, no one-time command, nothing to read first. Databases bring their schemas up to date when opened; every command brings the managed scripts (`ingest.sh`, `refresh.sh`, `encode.sh`, `subs.sh`, those still carrying the `managed by openkino init` line) up to date with itself, without disturbing one that is running; `serve` builds `catalog.db` itself when an older openkino made it; data a new feature needs (Shelves' filmographies, lists and cards) is fetched by the next `ingest.sh` or `refresh.sh`, since each fetches whatever is missing.
 - Never deletes user data directly; removal goes through `trash/`. The one exception: a source replaced by its verified AV1 encode is deleted at once (see Deferred encode).
 
 **Subcommands**
@@ -282,7 +283,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 
 - No login; the active profile is sent with each request (`X-Profile` header).
 - Listens on the LAN only. Its only outbound calls are subtitle searches and downloads asked for in the UI; everything else works with no internet.
-- Notices when `build` swaps in a new `catalog.db` and reopens it without a restart.
+- Notices when `build` swaps in a new `catalog.db` and reopens it without a restart. At start, a `catalog.db` an older openkino built (an older schema) is built again before serving.
 - Made for a disk drive that encodes and ingests are busy with: it reads `catalog.db` and `state.db` through once, in order, when it opens them; it reads every library `meta.json` once at start in the background and then only those that change (the encode queue); the admin page's folder sizes are measured in the background and kept a minute. Ctrl-C stops it at once: streams stop, and other requests get 2 s.
 - Video, subtitles and images are plain files served with ranges and cache headers; nothing is transcoded.
 
@@ -572,6 +573,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-30 | Upgrading needs no command: every command keeps the managed scripts current, `serve` rebuilds an older catalog, new features fetch what they need in the next `ingest.sh`; no migration guides |
 | 2026-11-30 | Shelves (phase 13): sets of titles the house can complete (directors, IMDb lists, producers, franchises, series seasons, actors last), with what is owned and what is missing, stars (half, complete, gold when encoded and subtitled) and a shopping list by priority; "don't want" is for the whole house; data fetched by a new admin step `shelves`, kept in `missing/` and `lists/`; History leaves the navigation for an icon in the top bar |
 | 2026-11-30 | Series get their own page in the navigation (next to Browse): the series the profile is watching with a play button for the next episode, then all series with their progress; this takes back the 2026-11-24 decision that left Series out of the navigation |
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |

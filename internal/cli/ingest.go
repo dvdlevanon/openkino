@@ -84,6 +84,7 @@ func openEnvWith(stdio *IO, log *slog.Logger) (*ingest.Env, error) {
 		return nil, err
 	}
 	logx.Component(log, "config").Info("config loaded", "root", root, "took", time.Since(start))
+	keepScripts(l, log)
 	env, err := ingest.NewEnv(l, cfg, all.Registry(), log)
 	if err != nil {
 		return nil, err

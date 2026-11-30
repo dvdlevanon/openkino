@@ -129,6 +129,15 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: upgrading needs no command (2026-11-30)
+
+- Deploying Shelves took `openkino init` (for `ingest.sh` to run `shelves`) and `openkino build`
+  (the server refused the older catalog) by hand. Neither is needed any more: every command that
+  opens the root brings the managed scripts up to date (`keepScripts`; renamed into place, so a
+  running script reads on undisturbed; one edited by hand, without the marker, is left alone), and
+  `serve` builds a catalog with an older schema before it serves.
+- e2e `TestUpgradeNeedsNothing`.
+
 ### Task 57, part: producers (2026-11-30)
 
 - A producer (the job "Producer", not executive) with 3 library films they produced gets a shelf

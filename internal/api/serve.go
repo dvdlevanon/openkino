@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/buildinfo"
 	"github.com/dvdlevanon/openkino/internal/cli"
 	"github.com/dvdlevanon/openkino/internal/logx"
+	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 	"github.com/dvdlevanon/openkino/internal/store/sqlitedb"
 )
 
@@ -74,7 +76,21 @@ func runServe(ctx context.Context, stdio *cli.IO, args []string, ui fs.FS) error
 	if ui == nil {
 		sl.Warn("no web UI in this build: the API only")
 	}
-	if _, err := s.catalog.get(ctx); err != nil {
+	_, err = s.catalog.get(ctx)
+	if errors.Is(err, catalogsqlite.ErrStale) {
+		// A new openkino reads a newer catalog: make it now from the
+		// library (it is derived, so nothing is lost), instead of asking
+		// for a build after an upgrade.
+		sl.Info("catalog.db is from an older openkino: building it", "err", err)
+		if rep, berr := env.Build(ctx); berr != nil {
+			sl.Error("cannot build the catalog", "err", berr)
+		} else {
+			sl.Info("catalog built", "movies", rep.Movies, "series", rep.Series, "problems", len(rep.Problems))
+			s.catalog.invalidate()
+			_, err = s.catalog.get(ctx)
+		}
+	}
+	if err != nil {
 		// Serve anyway (profiles, state); the catalog may come with the next build.
 		sl.Warn("catalog not loaded; serving without it until the next build", "err", err)
 	}

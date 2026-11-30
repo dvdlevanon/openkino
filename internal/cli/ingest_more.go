@@ -7,12 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/ingest"
+	"github.com/dvdlevanon/openkino/internal/layout"
+	"github.com/dvdlevanon/openkino/internal/logx"
 )
 
 // The scripts init writes into the root.
@@ -53,6 +57,26 @@ func writeScript(path string, data []byte) (bool, error) {
 		return false, err
 	}
 	return true, os.Rename(tmp, path)
+}
+
+// keepScripts brings the root's managed scripts up to date with this
+// openkino, so a new version's ingest.sh (say) runs without "init". A
+// running script is not disturbed: the new file is renamed into place and
+// bash keeps reading the old one. Failures are only logged.
+func keepScripts(l layout.Layout, log *slog.Logger) {
+	for _, s := range scripts {
+		path := filepath.Join(l.Root, s.name)
+		if _, err := os.Stat(path); err != nil {
+			continue // not there: init makes it
+		}
+		wrote, err := writeScript(path, s.data)
+		switch {
+		case err != nil:
+			logx.Component(log, "scripts").Warn("cannot update a script", "file", s.name, "err", err)
+		case wrote:
+			logx.Component(log, "scripts").Info("script updated for this openkino", "file", s.name)
+		}
+	}
 }
 
 func moreCommands() []command {
