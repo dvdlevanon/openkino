@@ -44,6 +44,7 @@ type owned struct {
 	tmdb     map[int64]bool
 	imdb     map[string]bool
 	directed map[string]int
+	produced map[string]int
 }
 
 func (o owned) has(f shelf.Film) bool {
@@ -52,7 +53,7 @@ func (o owned) has(f shelf.Film) bool {
 
 // shelfLibrary reads the library's titles.
 func (e *Env) shelfLibrary() (owned, error) {
-	o := owned{tmdb: map[int64]bool{}, imdb: map[string]bool{}, directed: map[string]int{}}
+	o := owned{tmdb: map[int64]bool{}, imdb: map[string]bool{}, directed: map[string]int{}, produced: map[string]int{}}
 	dirs, err := subdirs(e.L.Movies())
 	if err != nil {
 		return o, err
@@ -71,9 +72,14 @@ func (e *Env) shelfLibrary() (owned, error) {
 		}
 		seen := map[string]bool{}
 		for _, c := range m.Credits {
-			if c.Role == meta.RoleDirector && !seen[c.Person] {
-				seen[c.Person] = true
-				o.directed[c.Person]++
+			if k := c.Role + " " + c.Person; !seen[k] {
+				seen[k] = true
+				switch c.Role {
+				case meta.RoleDirector:
+					o.directed[c.Person]++
+				case meta.RoleProducer:
+					o.produced[c.Person]++
+				}
 			}
 		}
 	}
@@ -92,11 +98,17 @@ func (e *Env) shelfLibrary() (owned, error) {
 	return o, nil
 }
 
-// shelfPeople are the people with a shelf, sorted.
+// shelfPeople are the people who may have a shelf, by the library's
+// credits, sorted: their filmographies are fetched.
 func (o owned) shelfPeople() []string {
 	var out []string
 	for p, n := range o.directed {
 		if n >= shelf.MinDirected {
+			out = append(out, p)
+		}
+	}
+	for p, n := range o.produced {
+		if n >= shelf.MinProduced && o.directed[p] < shelf.MinDirected {
 			out = append(out, p)
 		}
 	}
@@ -181,20 +193,17 @@ func ShelfList(l outside.ListFile) shelf.List {
 }
 
 // missingFilms are the films the shelves lack, from what is on the drive
-// (no network): each director's shelf, and each list the library has a
-// title of.
+// (no network): the ShelfMaker's shelves over the filmographies and
+// lists, as the server makes them, unwanted films included.
 func (e *Env) missingFilms(lib owned) ([]shelf.Film, error) {
-	today := e.Now().Format(time.DateOnly)
-	var out []shelf.Film
+	in := shelf.Input{
+		Today: e.Now().Format(time.DateOnly),
+		Owned: func(f shelf.Film) (shelf.Owned, bool) { return shelf.Owned{}, lib.has(f) },
+	}
 	for _, person := range lib.shelfPeople() {
 		var fg outside.Filmography
-		if err := outside.Load(e.filmographyPath(person), &fg); err != nil {
-			continue
-		}
-		for _, f := range shelf.Pick(shelfFilms(fg), meta.RoleDirector, today, lib.has) {
-			if !lib.has(f) {
-				out = append(out, f)
-			}
+		if err := outside.Load(e.filmographyPath(person), &fg); err == nil {
+			in.People = append(in.People, shelf.Person{ID: person, Films: shelfFilms(fg)})
 		}
 	}
 	lists, err := e.loadLists()
@@ -202,18 +211,14 @@ func (e *Env) missingFilms(lib owned) ([]shelf.Film, error) {
 		return nil, err
 	}
 	for _, l := range lists {
-		var miss []shelf.Film
-		have := false
-		for _, x := range l.Entries {
-			f := shelf.Film{IMDb: x.IMDb, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes}
-			if lib.has(f) {
-				have = true
-			} else {
-				miss = append(miss, f)
+		in.Lists = append(in.Lists, ShelfList(l))
+	}
+	var out []shelf.Film
+	for _, s := range (shelf.Rules{}).Make(in) {
+		for _, it := range s.Items {
+			if !it.Owned {
+				out = append(out, it.Film)
 			}
-		}
-		if have {
-			out = append(out, miss...)
 		}
 	}
 	return out, nil

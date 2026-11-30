@@ -3,6 +3,8 @@ package shelf
 import (
 	"slices"
 	"testing"
+
+	"github.com/dvdlevanon/openkino/internal/meta"
 )
 
 func TestMake(t *testing.T) {
@@ -79,5 +81,26 @@ func TestWants(t *testing.T) {
 	// best first.
 	if !slices.Equal(keys, []string{"tt1", "tt2", "tt3"}) || !slices.Equal(got[0].Shelves, []string{"director-a", "director-b"}) {
 		t.Errorf("wants: %v %+v", keys, got[0])
+	}
+}
+
+func TestProducers(t *testing.T) {
+	produced := func(id int64, votes int) Film {
+		return Film{TMDB: id, Released: "2000-01-01", Jobs: []string{meta.RoleProducer}, Votes: votes}
+	}
+	both := Film{TMDB: 5, Released: "2001-01-01", Jobs: []string{meta.RoleDirector, meta.RoleProducer}, Votes: 900}
+	p := Person{ID: "nm2", Name: "Producer", Films: []Film{produced(1, 900), produced(2, 900), produced(3, 900), produced(4, 900), both}}
+	have := map[int64]bool{1: true, 2: true, 5: true}
+	in := Input{Today: today, People: []Person{p}, Owned: func(f Film) (Owned, bool) { return Owned{}, have[f.TMDB] }}
+	// Three produced owned (one also directed, but only one directed): a
+	// producer's shelf, no director's.
+	got := Rules{}.Make(in)
+	if len(got) != 1 || got[0].ID != "producer-nm2" || got[0].Kind != KindProducer || got[0].Have != 3 || got[0].Want != 2 {
+		t.Fatalf("shelves: %+v", got)
+	}
+	// Two produced owned: none.
+	delete(have, 5)
+	if got := (Rules{}).Make(in); len(got) != 0 {
+		t.Errorf("two produced: %+v", got)
 	}
 }

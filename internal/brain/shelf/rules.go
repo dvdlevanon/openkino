@@ -17,8 +17,10 @@ const (
 	// MaxTitles caps a shelf (plus every title owned), so it can still be
 	// completed.
 	MaxTitles = 40
-	// MinDirected is how many library films make a director a shelf.
+	// MinDirected is how many library films make a director a shelf;
+	// MinProduced a producer (producers have many more films).
 	MinDirected = 2
+	MinProduced = 3
 )
 
 // Film is one film a person made.

@@ -60,10 +60,10 @@
 | 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | done | See below. e2e `TestAPIShelves`; unit `TestMake`, `TestStars`, `TestWants` (shelf), `TestUnwanted` (state) |
 | 55 | Shelves: the UI (History becomes a top-bar icon) | done | See below. Browser test `TestUIShelves`; `TestUIHistory` clicks the icon |
 | 56 | Shelves: IMDb lists | done | See below. e2e `TestShelvesLists`; unit `TestRated` (imdb), `TestMakeLists`, `TestMakeListShelves` (shelf) |
-| 57 | Shelves: producers, franchises, series seasons | planned | |
+| 57 | Shelves: producers, franchises, series seasons | partly done | Producers done (unit `TestProducers`); franchises and series seasons wait for feedback |
 | 58 | Shelves: actors | planned | |
 
-**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
+**Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phase 13 (Shelves) tasks 53-56 and producers are done; franchises, series seasons (57) and actors (58) wait for feedback. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 
 ### Task 33: refresh
 
@@ -128,6 +128,17 @@
   theme drawer, which opens towards the start of the line from its button, went off the screen
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
+
+### Task 57, part: producers (2026-11-30)
+
+- A producer (the job "Producer", not executive) with 3 library films they produced gets a shelf
+  (`producer-nm…`), like a director's; someone can have both. Their filmography is fetched when
+  the library credits them so.
+- `shelves` now asks the ShelfMaker itself which films are missing (the same shelves the server
+  makes), so it makes cards only for real shelves: a director who produced one library film gets
+  no producer cards.
+- Deferred, waiting for feedback on the first version: franchises (with journeys task 51's
+  collection data) and series missing seasons; actors (task 58).
 
 ### Task 56: IMDb lists (2026-11-30)
 

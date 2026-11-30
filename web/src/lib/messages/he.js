@@ -624,4 +624,6 @@ export default {
   "shelves.reason.top": '250 הסרטים המדורגים ביותר ב־IMDb, לפי דירוג משוקלל',
   "shelves.reason.series": '100 הסדרות המדורגות ביותר ב־IMDb, לפי דירוג משוקלל',
   "shelves.reason.decade": ({ decade }) => `הסרטים המדורגים ביותר של שנות ה־${String(decade).slice(2)} ב־IMDb`,
+  "shelves.tab.producer": 'מפיקים',
+  "shelves.reason.producer": ({ name }) => `סרטים בהפקת ${name}`,
 };

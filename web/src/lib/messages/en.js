@@ -626,4 +626,6 @@ export default {
   "shelves.reason.top": 'The 250 best-rated films on IMDb, by weighted rating',
   "shelves.reason.series": 'The 100 best-rated series on IMDb, by weighted rating',
   "shelves.reason.decade": ({ decade }) => `The best-rated films of the ${decade}s on IMDb`,
+  "shelves.tab.producer": 'Producers',
+  "shelves.reason.producer": ({ name }) => `Films produced by ${name}`,
 };
