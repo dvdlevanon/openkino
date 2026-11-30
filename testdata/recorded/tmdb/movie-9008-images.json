@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30); The Insider's pictures",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/9008/images"
+  },
+  "response": {
+    "body": {
+      "id": 9008,
+      "posters": [
+        {
+          "file_path": "/insider-poster.jpg",
+          "iso_639_1": "en",
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.5
+        }
+      ],
+      "backdrops": [],
+      "logos": []
+    }
+  }
+}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -585,3 +586,79 @@ func notFound(err error, what, id string) error {
 
 func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 func nullInt(n int64) sql.NullInt64      { return sql.NullInt64{Int64: n, Valid: n != 0} }
+
+// PutFilmography adds a person's film credits.
+func (s *Store) PutFilmography(ctx context.Context, credits []catalog.FilmCredit) error {
+	return s.inTx(ctx, func(q *db.Queries) error {
+		for _, c := range credits {
+			if err := q.InsertFilmCredit(ctx, db.InsertFilmCreditParams{
+				PersonID: c.PersonID, TmdbID: c.TMDBID, Job: c.Job, Billing: int64(c.Billing),
+			}); err != nil {
+				return fmt.Errorf("filmography %s %d: %w", c.PersonID, c.TMDBID, err)
+			}
+		}
+		return nil
+	})
+}
+
+// PutOutsideTitle adds or replaces a film a filmography names.
+func (s *Store) PutOutsideTitle(ctx context.Context, t catalog.OutsideTitle) error {
+	texts, err := json.Marshal(t.Langs)
+	if err != nil {
+		return err
+	}
+	if t.Langs == nil {
+		texts = []byte("{}")
+	}
+	return s.inTx(ctx, func(q *db.Queries) error {
+		return q.UpsertOutsideTitle(ctx, db.UpsertOutsideTitleParams{
+			TmdbID: t.TMDBID, ImdbID: t.IMDbID, Kind: t.Kind, Title: t.Title, OriginalTitle: t.OriginalTitle,
+			Released: t.Released, Year: int64(t.Year), Votes: int64(t.Votes), Rating: t.Rating, Documentary: boolInt(t.Documentary),
+			CardID: t.CardID, Overview: t.Overview, RuntimeMin: int64(t.RuntimeMin), Poster: t.Poster, Texts: string(texts),
+		})
+	})
+}
+
+// FilmCredits lists every filmography's credits.
+func (s *Store) FilmCredits(ctx context.Context) ([]catalog.FilmCredit, error) {
+	rows, err := s.q.ListFilmCredits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.FilmCredit, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, catalog.FilmCredit{PersonID: r.PersonID, TMDBID: r.TmdbID, Job: r.Job, Billing: int(r.Billing)})
+	}
+	return out, nil
+}
+
+// OutsideTitles lists every film the filmographies name.
+func (s *Store) OutsideTitles(ctx context.Context) ([]catalog.OutsideTitle, error) {
+	rows, err := s.q.ListOutsideTitles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.OutsideTitle, 0, len(rows))
+	for _, r := range rows {
+		t := catalog.OutsideTitle{
+			TMDBID: r.TmdbID, IMDbID: r.ImdbID, Kind: r.Kind, Title: r.Title, OriginalTitle: r.OriginalTitle,
+			Released: r.Released, Year: int(r.Year), Votes: int(r.Votes), Rating: r.Rating, Documentary: r.Documentary != 0,
+			CardID: r.CardID, Overview: r.Overview, RuntimeMin: int(r.RuntimeMin), Poster: r.Poster,
+		}
+		if err := json.Unmarshal([]byte(r.Texts), &t.Langs); err != nil {
+			return nil, fmt.Errorf("outside title %d: texts: %w", r.TmdbID, err)
+		}
+		if len(t.Langs) == 0 {
+			t.Langs = nil
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}

@@ -56,7 +56,7 @@
 | 48 | Journeys: Brain `JourneyMaker` (directors, actors, eras) | done | `internal/brain/journey`. Unit: order, groups, thin kinds left out, the same journeys every time |
 | 49 | Journeys: `journey_runs`, the API, progress this time through | done | e2e `TestAPIJourneys`, `TestAPIJourneyGroups` |
 | 50 | Journeys: the UI (Journeys page, a kind, a journey; navigation and tab bar) | done | Browser test `TestUIJourneys` |
-| 53 | Shelves: filmographies and missing cards (`shelves`) | planned | |
+| 53 | Shelves: filmographies and missing cards (`shelves`) | done | See below. e2e `TestShelvesFetch`; unit `TestFilmography` (tmdb), `TestCounts`, `TestPick` (shelf) |
 | 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | planned | |
 | 55 | Shelves: the UI (History moves to the profile's page) | planned | |
 | 56 | Shelves: IMDb lists | planned | |
@@ -128,6 +128,26 @@
   theme drawer, which opens towards the start of the line from its button, went off the screen
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
+
+### Task 53: filmographies and missing cards (2026-11-30)
+
+- `provider.FilmographyProvider`: TMDB's `/person/{id}/movie_credits`, one entry per film with
+  every job (director, producer, not executive producer; actor with billing), votes, rating,
+  release date, documentary. Asked through the people chain (a people provider that has it), so
+  no new config entry.
+- `internal/outside`: `people/<nm>/filmography.json` and `missing/<id>/card.json`, plain JSON
+  beside `meta.json` (whose reader refuses unknown fields, so an older openkino would have refused
+  people's files).
+- `internal/brain/shelf`: the rules so far: a film counts when released and with 500 votes or
+  more; a shelf keeps the 40 most voted plus every one owned; directors of 2 library films.
+- `openkino shelves` (`--dry-run`, `--json`): filmographies when missing or 90 days old; a card
+  (title and text per metadata language, poster resized) for each film a shelf lacks, matched to
+  the library by TMDB id, else by the IMDb id the card lookup finds (kept in the filmography).
+  `ingest.sh` and `refresh.sh` run it before `build`. `missing/` is made when first needed (not a
+  layout folder, so older roots need no `init`).
+- `catalog.db` migration 4: `filmographies`, `outside_titles` (every film named, the card's
+  details when there is one). The server refuses an older catalog until `build` runs.
+- `gc` trashes a card once its film is in the library, or when no shelf wants it.
 
 ### After phase 10: a Hebrew title spelt another way (2026-11-30)
 

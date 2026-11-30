@@ -55,6 +55,13 @@ type EpisodeLang struct {
 	Overview  string
 }
 
+type Filmography struct {
+	PersonID string
+	TmdbID   int64
+	Job      string
+	Billing  int64
+}
+
 type Genre struct {
 	ID   string
 	Name string
@@ -63,6 +70,24 @@ type Genre struct {
 type IDMapping struct {
 	OkID   string
 	ImdbID string
+}
+
+type OutsideTitle struct {
+	TmdbID        int64
+	ImdbID        string
+	Kind          string
+	Title         string
+	OriginalTitle string
+	Released      string
+	Year          int64
+	Votes         int64
+	Rating        float64
+	Documentary   int64
+	CardID        string
+	Overview      string
+	RuntimeMin    int64
+	Poster        string
+	Texts         string
 }
 
 type Person struct {

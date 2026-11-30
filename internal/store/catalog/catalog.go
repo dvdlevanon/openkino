@@ -201,6 +201,34 @@ type SearchHit struct {
 	Name string
 }
 
+// FilmCredit is one job a person had in a film of their filmography.
+type FilmCredit struct {
+	PersonID string
+	TMDBID   int64
+	Job      string // RoleDirector, RoleProducer, RoleActor
+	Billing  int    // as an actor: 1 for the top-billed
+}
+
+// OutsideTitle is a film a filmography names, in the library or not; with
+// a card (CardID, its folder in missing/) when a shelf lacks it.
+type OutsideTitle struct {
+	TMDBID        int64
+	IMDbID        string
+	Kind          string
+	Title         string
+	OriginalTitle string
+	Released      string // YYYY-MM-DD
+	Year          int
+	Votes         int
+	Rating        float64
+	Documentary   bool
+	CardID        string
+	Overview      string
+	RuntimeMin    int
+	Poster        string           // file in missing/<CardID>/
+	Langs         map[string]Local // title and overview per language
+}
+
 // Reader reads the catalog.
 type Reader interface {
 	// Title returns a title with everything that belongs to it.
@@ -217,6 +245,9 @@ type Reader interface {
 	TitleIDs(ctx context.Context) ([]string, error)
 	People(ctx context.Context) ([]Person, error)
 	Companies(ctx context.Context) ([]Company, error)
+	// FilmCredits and OutsideTitles list the filmographies, for Shelves.
+	FilmCredits(ctx context.Context) ([]FilmCredit, error)
+	OutsideTitles(ctx context.Context) ([]OutsideTitle, error)
 }
 
 // Writer changes the catalog. People, companies and genres are shared, so
@@ -231,6 +262,10 @@ type Writer interface {
 	PutSubtitles(ctx context.Context, videoID string, subs []Subtitle) error
 	// PutIDMapping records that an IMDb id turned up for an ok- id.
 	PutIDMapping(ctx context.Context, okID, imdbID string) error
+	// PutFilmography adds a person's film credits; PutOutsideTitle adds
+	// or replaces a film they name.
+	PutFilmography(ctx context.Context, credits []FilmCredit) error
+	PutOutsideTitle(ctx context.Context, t OutsideTitle) error
 }
 
 // Store is the CatalogStore.

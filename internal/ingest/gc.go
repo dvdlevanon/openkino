@@ -13,6 +13,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/job"
 	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/outside"
 	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
@@ -147,6 +148,28 @@ func (e *Env) GC(ctx context.Context, opts GCOptions) ([]GCAction, error) {
 			if !x.used[filepath.Base(d)] {
 				add(d, "trash", "no title credits this "+x.what)
 			}
+		}
+	}
+
+	// Cards of titles no shelf lacks any more: placed, or off every shelf.
+	wanted, lib, err := e.wantedCards()
+	if err != nil {
+		return nil, err
+	}
+	cards, err := subdirs(e.L.Missing())
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range cards {
+		var c outside.Card
+		if err := outside.Load(filepath.Join(d, outside.CardFile), &c); err != nil {
+			continue
+		}
+		switch {
+		case lib.tmdb[c.IDs.TMDB] || c.IDs.IMDb != "" && lib.imdb[c.IDs.IMDb]:
+			add(d, "trash", "a missing title's card; the title is in the library now")
+		case !wanted[c.IDs.TMDB]:
+			add(d, "trash", "a missing title's card no shelf wants")
 		}
 	}
 

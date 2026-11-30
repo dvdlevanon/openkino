@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -506,4 +507,32 @@ func TestErrors(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 	})
+}
+
+func TestFilmography(t *testing.T) {
+	c, _, _ := newClient(t)
+	got, err := c.Filmography(ctx, meta.IDs{TMDB: 638})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[int64]provider.Film{}
+	for _, f := range got {
+		by[f.IDs.TMDB] = f
+	}
+	if len(got) != 8 {
+		t.Errorf("%d films, want 8 (one per film): %+v", len(got), got)
+	}
+	heat := by[949]
+	if !reflect.DeepEqual(heat.Jobs, []string{meta.RoleDirector, meta.RoleProducer}) || heat.Released != "1995-12-15" || heat.Votes != 7800 || heat.Billing != 0 {
+		t.Errorf("Heat: %+v", heat)
+	}
+	if a := by[2567]; !reflect.DeepEqual(a.Jobs, []string{meta.RoleProducer}) {
+		t.Errorf("The Aviator: executive producer is not producer: %+v", a)
+	}
+	if d := by[50003]; !d.Documentary || d.Billing != 1 || !slices.Contains(d.Jobs, meta.RoleActor) {
+		t.Errorf("documentary: %+v", d)
+	}
+	if h := by[50002]; h.Released != "" {
+		t.Errorf("unreleased: %+v", h)
+	}
 }

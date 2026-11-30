@@ -169,6 +169,28 @@ func (q *Queries) InsertEpisodeLang(ctx context.Context, arg InsertEpisodeLangPa
 	return err
 }
 
+const insertFilmCredit = `-- name: InsertFilmCredit :exec
+INSERT OR REPLACE INTO filmographies (person_id, tmdb_id, job, billing)
+VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertFilmCreditParams struct {
+	PersonID string
+	TmdbID   int64
+	Job      string
+	Billing  int64
+}
+
+func (q *Queries) InsertFilmCredit(ctx context.Context, arg InsertFilmCreditParams) error {
+	_, err := q.db.ExecContext(ctx, insertFilmCredit,
+		arg.PersonID,
+		arg.TmdbID,
+		arg.Job,
+		arg.Billing,
+	)
+	return err
+}
+
 const insertPersonBio = `-- name: InsertPersonBio :exec
 INSERT INTO person_bios (person_id, language, bio) VALUES (?1, ?2, ?3)
 `
@@ -396,6 +418,53 @@ type UpsertIDMappingParams struct {
 
 func (q *Queries) UpsertIDMapping(ctx context.Context, arg UpsertIDMappingParams) error {
 	_, err := q.db.ExecContext(ctx, upsertIDMapping, arg.OkID, arg.ImdbID)
+	return err
+}
+
+const upsertOutsideTitle = `-- name: UpsertOutsideTitle :exec
+INSERT OR REPLACE INTO outside_titles (tmdb_id, imdb_id, kind, title, original_title, released, year, votes, rating,
+    documentary, card_id, overview, runtime_min, poster, texts)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+    ?7, ?8, ?9, ?10, ?11, ?12,
+    ?13, ?14, ?15)
+`
+
+type UpsertOutsideTitleParams struct {
+	TmdbID        int64
+	ImdbID        string
+	Kind          string
+	Title         string
+	OriginalTitle string
+	Released      string
+	Year          int64
+	Votes         int64
+	Rating        float64
+	Documentary   int64
+	CardID        string
+	Overview      string
+	RuntimeMin    int64
+	Poster        string
+	Texts         string
+}
+
+func (q *Queries) UpsertOutsideTitle(ctx context.Context, arg UpsertOutsideTitleParams) error {
+	_, err := q.db.ExecContext(ctx, upsertOutsideTitle,
+		arg.TmdbID,
+		arg.ImdbID,
+		arg.Kind,
+		arg.Title,
+		arg.OriginalTitle,
+		arg.Released,
+		arg.Year,
+		arg.Votes,
+		arg.Rating,
+		arg.Documentary,
+		arg.CardID,
+		arg.Overview,
+		arg.RuntimeMin,
+		arg.Poster,
+		arg.Texts,
+	)
 	return err
 }
 

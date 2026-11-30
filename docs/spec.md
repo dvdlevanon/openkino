@@ -39,7 +39,7 @@ Four layers, each built and tested before the next: primitives → admin CLI →
 
 | Kind | What it is | Examples |
 | --- | --- | --- |
-| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies, OpenSubtitles the subtitles, IMDb's datasets the lists |
+| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists |
 | Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`; later auto-sync |
 | Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
 | Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
@@ -81,10 +81,11 @@ One fixed layout under the drive root; every tool finds everything by convention
       s01/e01/video.mp4  meta.json  subs/
   people/<nm-id>/                # shared by all titles
     meta.json  photo.jpg
+    filmography.json             # for Shelves: their films, when fetched
   companies/<id>/
     meta.json  logo.png
-  missing/<tt-id>/               # a title a shelf lacks: a small card, no video
-    meta.json  poster.jpg
+  missing/<tt-id>/               # a title a shelf lacks: a small card, no video (made when first needed)
+    card.json  poster.jpg  img/
   lists/<list-id>.json           # outside lists (IMDb's datasets), with when they were made
   db/
     catalog.db                   # rebuilt from library/ at any time
@@ -146,7 +147,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `queue` | The encode queue: library videos waiting for their encode, in order, with estimates and the one encoding now; `--ids` for `encode.sh` |
 | `meta` | Fetch title metadata, poster, backdrop, cast, crew, companies into `meta.json`, in the configured metadata languages |
 | `people` | Fetch missing bios and photos into `people/`, logos into `companies/` |
-| `shelves` | Fetch what Shelves need (see Shelves): the filmographies of the library's directors, producers and leading actors into `people/<nm>/meta.json`, the outside lists into `lists/`, and a card for each title a shelf lacks into `missing/`. Only what is missing or stale (90 days) is fetched; `--dry-run`. `ingest.sh` runs it for the people of the titles it added, `refresh.sh` for everyone |
+| `shelves` | Fetch what Shelves need (see Shelves): the filmographies of the people with a shelf into `people/<nm>/filmography.json`, the outside lists into `lists/`, and a card for each title a shelf lacks into `missing/<id>/card.json` (with its poster). Only what is missing or stale (a filmography 90 days old) is fetched, so a second run makes no network calls; `--dry-run` counts. `ingest.sh` and `refresh.sh` run it before their `build`; a failure (no internet) leaves the shelves as they were |
 | `images` | Make resized JPEG copies |
 | `subs fetch` | Search and download subtitle candidates (see Subtitles) |
 | `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
@@ -251,8 +252,8 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `audio_tracks` | Per video: index, language, label, channels |
 | `subtitles` | Per video: candidates with language, file, source, score |
 | `id_mappings` | `ok-` ids → IMDb ids found later |
-| `filmographies` | Person + title + job (director, producer, actor with billing): from `people/<nm>/meta.json` |
-| `outside_titles` | Titles not in the library: id, kind, title, year, votes, rating, poster; from `missing/` and `lists/` |
+| `filmographies` | Person + film (TMDB id) + job (director, producer, actor with billing): from `people/<nm>/filmography.json` |
+| `outside_titles` | Every film a filmography or list names, owned or not: TMDB and IMDb id, kind, title, release date, votes, rating; with its card (overview, poster, texts per language) when a shelf lacks it |
 | `lists`, `list_titles` | An outside list and its titles in rank order |
 | `search` | FTS5 index over titles, people and companies |
 | `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
@@ -536,7 +537,7 @@ Thirteen phases, bottom up (the last eight, Refresh, Deferred encode, Languages,
 | 50 | Journeys | UI: Journeys in the navigation and tab bar; the Journeys page (continue strip, kinds), a kind's page (groups, cards), a journey page (Start/Continue, titles in order); breadcrumbs; English and Hebrew | Browser test: Journeys › Directors › a director, Start plays the first film, the strip shows it with the next one |
 | 51 | Journeys | Franchises and topics: TMDB collection and keywords in `meta.json` and `catalog.db`, fetched at ingest and backfilled by `refresh`; their journeys | e2e: refresh adds a collection once; a collection journey and a keyword journey appear |
 | 52 | Journeys | Box sets: the `raw/` folder a title came from, recorded at `place`; titles from one folder make a box set | e2e: three series ingested from one folder make a box set in folder order |
-| 53 | Shelves | `FilmographyProvider` (TMDB person credits); `shelves` fetches directors' filmographies into `people/<nm>/meta.json` and a card per missing title into `missing/`; from `ingest.sh` and `refresh.sh`; `filmographies` and `outside_titles` in `catalog.db` | e2e: a second run makes no network calls; a stale one (90 days) fetches again; `gc` trashes a card once its title is placed |
+| 53 | Shelves | `FilmographyProvider` (TMDB person credits); `shelves` fetches directors' filmographies into `people/<nm>/filmography.json` and a card per missing title into `missing/`; from `ingest.sh` and `refresh.sh`; `filmographies` and `outside_titles` in `catalog.db` | e2e: a second run makes no network calls; a stale one (90 days) fetches again; `gc` trashes a card once its title is placed |
 | 54 | Shelves | Brain: `ShelfMaker` (directors), stars, priority; `unwanted` in `state.db`; `GET /api/shelves` (and `{id}`, `missing`), `PUT`/`DELETE /api/unwanted/{id}` | Unit: thresholds, the 40 cap, stars and gold, priority order; e2e: placing the missing film completes the shelf, unwanted completes it too |
 | 55 | Shelves | UI: Shelves in the navigation and tab bar (History moves to the profile's page); the Shelves page, a shelf, the shopping list with copy; English and Hebrew | Browser test: Shelves › Directors › a director shows a missing card, Don't want moves it down and the stars change |
 | 56 | Shelves | `ListProvider` with IMDb's datasets; the lists in `lists/`, monthly; their shelves | e2e: a small fixture dataset makes the Top 250 and decade lists in the right order; a second run within the month downloads nothing |

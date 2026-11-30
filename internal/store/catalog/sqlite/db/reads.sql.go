@@ -279,6 +279,81 @@ func (q *Queries) ListEpisodes(ctx context.Context, seriesID string) ([]Episode,
 	return items, nil
 }
 
+const listFilmCredits = `-- name: ListFilmCredits :many
+SELECT person_id, tmdb_id, job, billing FROM filmographies ORDER BY person_id, tmdb_id, job
+`
+
+func (q *Queries) ListFilmCredits(ctx context.Context) ([]Filmography, error) {
+	rows, err := q.db.QueryContext(ctx, listFilmCredits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Filmography
+	for rows.Next() {
+		var i Filmography
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.TmdbID,
+			&i.Job,
+			&i.Billing,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutsideTitles = `-- name: ListOutsideTitles :many
+SELECT tmdb_id, imdb_id, kind, title, original_title, released, year, votes, rating, documentary, card_id, overview, runtime_min, poster, texts FROM outside_titles ORDER BY tmdb_id
+`
+
+func (q *Queries) ListOutsideTitles(ctx context.Context) ([]OutsideTitle, error) {
+	rows, err := q.db.QueryContext(ctx, listOutsideTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OutsideTitle
+	for rows.Next() {
+		var i OutsideTitle
+		if err := rows.Scan(
+			&i.TmdbID,
+			&i.ImdbID,
+			&i.Kind,
+			&i.Title,
+			&i.OriginalTitle,
+			&i.Released,
+			&i.Year,
+			&i.Votes,
+			&i.Rating,
+			&i.Documentary,
+			&i.CardID,
+			&i.Overview,
+			&i.RuntimeMin,
+			&i.Poster,
+			&i.Texts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPeople = `-- name: ListPeople :many
 SELECT id, name, bio, photo, tmdb_id FROM people ORDER BY id
 `

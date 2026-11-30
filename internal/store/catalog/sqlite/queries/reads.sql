@@ -77,3 +77,9 @@ SELECT person_id, language, bio FROM person_bios ORDER BY person_id, language;
 
 -- name: ListBiosOf :many
 SELECT language, bio FROM person_bios WHERE person_id = sqlc.arg(person_id) ORDER BY language;
+
+-- name: ListFilmCredits :many
+SELECT * FROM filmographies ORDER BY person_id, tmdb_id, job;
+
+-- name: ListOutsideTitles :many
+SELECT * FROM outside_titles ORDER BY tmdb_id;

@@ -1,0 +1,54 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30); a film Michael Mann directed",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/9008",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 9008,
+      "imdb_id": "tt0140352",
+      "title": "The Insider",
+      "original_title": "The Insider",
+      "original_language": "en",
+      "release_date": "1999-11-05",
+      "runtime": 157,
+      "status": "Released",
+      "tagline": "",
+      "overview": "A research chemist comes under personal and professional attack when he decides to appear in a 60 Minutes exposé on Big Tobacco.",
+      "genres": [
+        {
+          "id": 18,
+          "name": "Drama"
+        }
+      ],
+      "production_companies": [],
+      "poster_path": "/insider-poster.jpg",
+      "backdrop_path": null,
+      "popularity": 45.1,
+      "vote_average": 7.4,
+      "vote_count": 2600,
+      "credits": {
+        "cast": [],
+        "crew": [
+          {
+            "id": 638,
+            "name": "Michael Mann",
+            "job": "Director",
+            "department": "Directing",
+            "profile_path": null
+          }
+        ]
+      },
+      "external_ids": {
+        "imdb_id": "tt0140352"
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

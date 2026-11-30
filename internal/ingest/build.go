@@ -1,17 +1,23 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/ids"
 	"github.com/dvdlevanon/openkino/internal/logx"
 	"github.com/dvdlevanon/openkino/internal/meta"
+	"github.com/dvdlevanon/openkino/internal/outside"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	catalogsqlite "github.com/dvdlevanon/openkino/internal/store/catalog/sqlite"
 )
@@ -136,6 +142,9 @@ func (b *builder) all() error {
 		b.people[p.ID] = true
 		b.rep.People++
 	}
+	if err := b.shelves(dirs); err != nil {
+		return err
+	}
 	if dirs, err = subdirs(b.e.L.Companies()); err != nil {
 		return err
 	}
@@ -218,6 +227,76 @@ func (b *builder) all() error {
 			return err
 		}
 		b.rep.Series++
+	}
+	return nil
+}
+
+// shelves adds the filmographies of the people in dirs and the films they
+// name, with the cards in missing/.
+func (b *builder) shelves(people []string) error {
+	films := map[int64]*catalog.OutsideTitle{}
+	for _, d := range people {
+		var fg outside.Filmography
+		err := outside.Load(filepath.Join(d, outside.FilmographyFile), &fg)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			b.problem(filepath.Join(d, outside.FilmographyFile), err)
+			continue
+		}
+		var credits []catalog.FilmCredit
+		for _, f := range fg.Films {
+			for _, job := range f.Jobs {
+				c := catalog.FilmCredit{PersonID: filepath.Base(d), TMDBID: f.TMDB, Job: job}
+				if job == meta.RoleActor {
+					c.Billing = f.Billing
+				}
+				credits = append(credits, c)
+			}
+			if films[f.TMDB] == nil {
+				year := 0
+				if len(f.Released) >= 4 {
+					year, _ = strconv.Atoi(f.Released[:4])
+				}
+				films[f.TMDB] = &catalog.OutsideTitle{
+					TMDBID: f.TMDB, IMDbID: f.IMDb, Kind: meta.KindMovie, Title: f.Title, OriginalTitle: f.OriginalTitle,
+					Released: f.Released, Year: year, Votes: f.Votes, Rating: f.Rating, Documentary: f.Documentary,
+				}
+			}
+		}
+		if err := b.st.PutFilmography(b.ctx, credits); err != nil {
+			return err
+		}
+	}
+	cards, err := subdirs(b.e.L.Missing())
+	if err != nil {
+		return err
+	}
+	langs := b.e.Cfg.MetadataLangs
+	for _, d := range cards {
+		var c outside.Card
+		if err := outside.Load(filepath.Join(d, outside.CardFile), &c); err != nil {
+			b.problem(d, err)
+			continue
+		}
+		t := films[c.IDs.TMDB]
+		if t == nil {
+			t = &catalog.OutsideTitle{TMDBID: c.IDs.TMDB, Kind: c.Kind, Title: c.Title, OriginalTitle: c.OriginalTitle, Year: c.Year}
+			films[c.IDs.TMDB] = t
+		}
+		text := meta.PickText(c.Text, langs)
+		t.CardID, t.IMDbID, t.Poster, t.RuntimeMin = filepath.Base(d), c.IDs.IMDb, c.Poster, c.RuntimeMin
+		t.Title, t.Overview = cmp.Or(text.Title, t.Title), text.Overview
+		if c.Year != 0 {
+			t.Year = c.Year
+		}
+		t.Langs = locals(c.Text, nil)
+	}
+	for _, id := range slices.Sorted(maps.Keys(films)) {
+		if err := b.st.PutOutsideTitle(b.ctx, *films[id]); err != nil {
+			return err
+		}
 	}
 	return nil
 }

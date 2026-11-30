@@ -32,6 +32,9 @@ for a in "$@"; do
 	[ "$a" = --dry-run ] && exit "$status"
 done
 
+say "shelves: filmographies and missing titles' cards"
+"$ok" shelves # a failure (no internet) leaves the shelves as they were
+
 say "catalog"
 "$ok" build || exit 1
 exit "$status"

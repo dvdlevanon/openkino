@@ -87,3 +87,14 @@ DELETE FROM person_bios WHERE person_id = sqlc.arg(person_id);
 
 -- name: InsertPersonBio :exec
 INSERT INTO person_bios (person_id, language, bio) VALUES (sqlc.arg(person_id), sqlc.arg(language), sqlc.arg(bio));
+
+-- name: InsertFilmCredit :exec
+INSERT OR REPLACE INTO filmographies (person_id, tmdb_id, job, billing)
+VALUES (sqlc.arg(person_id), sqlc.arg(tmdb_id), sqlc.arg(job), sqlc.arg(billing));
+
+-- name: UpsertOutsideTitle :exec
+INSERT OR REPLACE INTO outside_titles (tmdb_id, imdb_id, kind, title, original_title, released, year, votes, rating,
+    documentary, card_id, overview, runtime_min, poster, texts)
+VALUES (sqlc.arg(tmdb_id), sqlc.arg(imdb_id), sqlc.arg(kind), sqlc.arg(title), sqlc.arg(original_title), sqlc.arg(released),
+    sqlc.arg(year), sqlc.arg(votes), sqlc.arg(rating), sqlc.arg(documentary), sqlc.arg(card_id), sqlc.arg(overview),
+    sqlc.arg(runtime_min), sqlc.arg(poster), sqlc.arg(texts));

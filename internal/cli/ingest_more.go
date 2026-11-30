@@ -61,6 +61,7 @@ func moreCommands() []command {
 		{name: "gc", summary: "clean up into trash/ (--purge deletes old trash; --dry-run)", run: runGC},
 		{name: "queue", summary: "list library videos waiting for their encode (encode.sh encodes them)", run: runQueue},
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
+		{name: "shelves", summary: "fetch what Shelves need: filmographies and missing titles' cards (--dry-run)", run: runShelves},
 		{name: "redo", summary: "put a library video back into raw/ and erase its traces, for ingest.sh: redo <address | id> (--dry-run)", run: runRedo},
 		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}
@@ -295,6 +296,42 @@ func runGC(ctx context.Context, stdio *IO, args []string) error {
 			verb = "would do (dry run)"
 		}
 		fmt.Fprintf(stdio.Stdout, "gc: %d thing(s) %s\n", len(acts), verb)
+	}
+	return err
+}
+
+// runShelves fetches the filmographies and cards Shelves need.
+func runShelves(ctx context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "shelves")
+	dry := fs.Bool("dry-run", false, "count what would be fetched, change nothing")
+	verbose := fs.Bool("verbose", false, "log progress to stderr")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected arguments: %v", pos)
+	}
+	env, err := openEnv(stdio, *verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	rep, err := env.Shelves(ctx, *dry)
+	if *asJSON {
+		if werr := writeJSON(stdio.Stdout, rep); werr != nil {
+			return werr
+		}
+	} else {
+		for _, p := range rep.Problems {
+			fmt.Fprintf(stdio.Stdout, "problem     %s\n", p)
+		}
+		verb := "fetched"
+		if *dry {
+			verb = "to fetch (dry run)"
+		}
+		fmt.Fprintf(stdio.Stdout, "shelves: %d people with a shelf, %d filmographies and %d cards %s, %d titles missing\n",
+			rep.People, rep.Filmographies, rep.Cards, verb, rep.Missing)
 	}
 	return err
 }

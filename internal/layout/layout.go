@@ -53,6 +53,10 @@ func (l Layout) People() string { return filepath.Join(l.Root, "people") }
 // Companies holds one directory per company, shared by all titles.
 func (l Layout) Companies() string { return filepath.Join(l.Root, "companies") }
 
+// Missing holds a card per title a shelf lacks (not a library title).
+// Made when first needed, so it is not one of Dirs.
+func (l Layout) Missing() string { return filepath.Join(l.Root, "missing") }
+
 // DB holds both databases.
 func (l Layout) DB() string { return filepath.Join(l.Root, "db") }
 

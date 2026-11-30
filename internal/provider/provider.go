@@ -217,6 +217,29 @@ type PeopleProvider interface {
 	Company(ctx context.Context, ids meta.IDs) (Company, error)
 }
 
+// Film is one film in a person's filmography: what they did in it and how
+// known it is.
+type Film struct {
+	IDs           meta.IDs // the provider's id; IMDb when it knows it
+	Title         string
+	OriginalTitle string
+	Released      string   // YYYY-MM-DD; "" when not released or unknown
+	Jobs          []string // meta.RoleDirector, RoleProducer, RoleActor
+	Billing       int      // as an actor: 1 for the top-billed; 0 when not acting
+	Votes         int
+	Rating        float64 // 0-10
+	Documentary   bool
+}
+
+// FilmographyProvider lists the films a person made. People providers
+// that can implement it too; the people chain asks those.
+type FilmographyProvider interface {
+	Provider
+	// Filmography lists the person's films as director, producer (not
+	// executive) and actor; none is ErrNotFound.
+	Filmography(ctx context.Context, person meta.IDs) ([]Film, error)
+}
+
 // SubtitleProvider searches and downloads subtitles.
 type SubtitleProvider interface {
 	Provider

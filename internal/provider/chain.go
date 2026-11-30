@@ -218,6 +218,21 @@ func (c *PeopleChain) Fetch(ctx context.Context, img Image) (io.ReadCloser, erro
 	return p.Fetch(ctx, img)
 }
 
+// Filmography implements FilmographyProvider over the people providers
+// that have it.
+func (c *PeopleChain) Filmography(ctx context.Context, ids meta.IDs) ([]Film, error) {
+	var with chain[FilmographyProvider]
+	with.cap, with.log = c.cap, c.log
+	for _, p := range c.list {
+		if f, ok := p.(FilmographyProvider); ok {
+			with.list = append(with.list, f)
+		}
+	}
+	return try(ctx, &with, "filmography", never, func(p FilmographyProvider) ([]Film, error) {
+		return p.Filmography(ctx, ids)
+	})
+}
+
 // SubtitleChain is a SubtitleProvider over several, in priority order.
 type SubtitleChain struct{ chain[SubtitleProvider] }
 
