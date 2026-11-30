@@ -135,6 +135,24 @@ func shelfFilms(fg outside.Filmography) []shelf.Film {
 type cards struct {
 	tmdb map[int64]bool
 	imdb map[string]bool
+	// byTMDB and byIMDb link a card's two ids.
+	byTMDB map[int64]string
+	byIMDb map[string]int64
+}
+
+func newCards() cards {
+	return cards{tmdb: map[int64]bool{}, imdb: map[string]bool{}, byTMDB: map[int64]string{}, byIMDb: map[string]int64{}}
+}
+
+// both fills in a film's other id from the cards.
+func (c cards) both(f shelf.Film) shelf.Film {
+	if f.IMDb == "" {
+		f.IMDb = c.byTMDB[f.TMDB]
+	}
+	if f.TMDB == 0 && f.IMDb != "" {
+		f.TMDB = c.byIMDb[f.IMDb]
+	}
+	return f
 }
 
 func (c cards) has(f shelf.Film) bool {
@@ -148,10 +166,13 @@ func (c cards) add(card outside.Card) {
 	if card.IDs.IMDb != "" {
 		c.imdb[card.IDs.IMDb] = true
 	}
+	if card.IDs.TMDB != 0 && card.IDs.IMDb != "" {
+		c.byTMDB[card.IDs.TMDB], c.byIMDb[card.IDs.IMDb] = card.IDs.IMDb, card.IDs.TMDB
+	}
 }
 
 func (e *Env) cardIndex() (cards, error) {
-	out := cards{tmdb: map[int64]bool{}, imdb: map[string]bool{}}
+	out := newCards()
 	dirs, err := subdirs(e.L.Missing())
 	if err != nil {
 		return out, err
@@ -230,23 +251,30 @@ func (e *Env) missingFilms(lib owned) ([]shelf.Film, error) {
 // ListsAge; and a card for each film the shelves lack. Nothing is fetched
 // twice, and a title no provider knows is looked up again only after
 // LookupWait; a dry run only counts.
-func (e *Env) Shelves(ctx context.Context, dryRun bool) (ShelvesReport, error) {
+func (e *Env) Shelves(ctx context.Context, dryRun bool, say func(string)) (ShelvesReport, error) {
 	rep := ShelvesReport{DryRun: dryRun}
+	if say == nil {
+		say = func(string) {}
+	}
 	lib, err := e.shelfLibrary()
 	if err != nil {
 		return rep, err
 	}
 	people := lib.shelfPeople()
 	rep.People = len(people)
-	for _, person := range people {
+	tick := e.ticker(say)
+	for i, person := range people {
 		if err := ctx.Err(); err != nil {
 			return rep, err
 		}
 		if err := e.shelfFilmography(ctx, person, dryRun, &rep); err != nil {
 			return rep, err
 		}
+		tick(i+1 == len(people), func() string {
+			return fmt.Sprintf("filmographies: %d of %d people checked, %d fetched", i+1, len(people), rep.Filmographies)
+		})
 	}
-	if err := e.shelfLists(ctx, dryRun, &rep); err != nil {
+	if err := e.shelfLists(ctx, dryRun, &rep, say); err != nil {
 		return rep, err
 	}
 
@@ -258,15 +286,27 @@ func (e *Env) Shelves(ctx context.Context, dryRun bool) (ShelvesReport, error) {
 	if err != nil {
 		return rep, err
 	}
-	seen := cards{tmdb: map[int64]bool{}, imdb: map[string]bool{}}
+	// Each missing film once (it may be on a director's shelf and a list),
+	// and those without a card yet.
+	seen := newCards()
+	var todo []shelf.Film
 	for _, f := range missing {
+		f = idx.both(f)
 		if seen.has(f) {
-			continue // on two shelves (a director's and a list)
+			continue
 		}
 		seen.add(outside.Card{IDs: meta.IDs{TMDB: f.TMDB, IMDb: f.IMDb}})
-		rep.Missing++
+		if !idx.has(f) {
+			todo = append(todo, f)
+		}
+	}
+	if len(todo) > 0 && !dryRun {
+		say(fmt.Sprintf("cards: up to %d missing titles have none yet; making them (a lookup and a poster each)", len(todo)))
+	}
+	start := e.Now()
+	for i, f := range todo {
 		if idx.has(f) {
-			continue
+			continue // a card made for it under its other id
 		}
 		if err := ctx.Err(); err != nil {
 			return rep, err
@@ -278,15 +318,29 @@ func (e *Env) Shelves(ctx context.Context, dryRun bool) (ShelvesReport, error) {
 				break
 			}
 			rep.Problems = append(rep.Problems, fmt.Sprintf("%s: %v", f.Title, err))
-			continue
 		}
-		if card == nil {
-			continue
+		if card != nil {
+			idx.add(*card)
 		}
-		idx.add(*card)
-		seen.add(*card)
-		if lib.imdb[card.IDs.IMDb] {
-			rep.Missing-- // the library has it under its IMDb id
+		if !dryRun {
+			done := i + 1
+			tick(done == len(todo), func() string {
+				line := fmt.Sprintf("cards: %d of %d, %d made", done, len(todo), rep.Cards)
+				if el := e.Now().Sub(start); done < len(todo) && el > 0 {
+					left := time.Duration(float64(el) / float64(done) * float64(len(todo)-done))
+					line += ", about " + left.Round(time.Minute).String() + " left"
+				}
+				return line
+			})
+		}
+	}
+	// What is missing, each film once now that its cards link its ids;
+	// one a card found in the library under its IMDb id is not.
+	counted := newCards()
+	for _, f := range missing {
+		if f = idx.both(f); !counted.has(f) && !lib.has(f) {
+			counted.add(outside.Card{IDs: meta.IDs{TMDB: f.TMDB, IMDb: f.IMDb}})
+			rep.Missing++
 		}
 	}
 	return rep, nil
@@ -325,7 +379,7 @@ func (e *Env) shelfFilmography(ctx context.Context, person string, dryRun bool, 
 
 // shelfLists makes the outside lists again from fresh ratings when they
 // are older than ListsAge. A failure (no internet) keeps the old lists.
-func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport) error {
+func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, say func(string)) error {
 	lists, err := e.loadLists()
 	if err != nil {
 		return err
@@ -344,6 +398,7 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport) e
 		}
 		return err
 	}
+	say("lists: downloading IMDb's ratings (some 200 MB; takes a while)")
 	rated, err := set.Lists.Rated(ctx, shelf.MinDecadeVotes)
 	if errors.Is(err, provider.ErrNotFound) {
 		return nil // the source has no ratings: no lists
@@ -372,6 +427,7 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport) e
 		keep[l.ID+".json"] = true
 		rep.Lists++
 	}
+	say(fmt.Sprintf("lists: %d made from %d rated titles", rep.Lists, len(rated)))
 	// A list the new ratings no longer make goes (a decade emptied out).
 	old, _ := filepath.Glob(filepath.Join(e.L.Lists(), "*.json"))
 	for _, f := range old {
@@ -566,7 +622,7 @@ func (e *Env) cardPoster(ctx context.Context, c outside.Card, dir string) (strin
 // wantedCards are the films the shelves lack, by TMDB and IMDb id, from
 // what is on the drive (no network), for gc.
 func (e *Env) wantedCards() (cards, owned, error) {
-	want := cards{tmdb: map[int64]bool{}, imdb: map[string]bool{}}
+	want := newCards()
 	lib, err := e.shelfLibrary()
 	if err != nil {
 		return want, lib, err
@@ -584,4 +640,16 @@ func (e *Env) wantedCards() (cards, owned, error) {
 		}
 	}
 	return want, lib, nil
+}
+
+// ticker says a progress line at most every 10 seconds, and always the
+// last one.
+func (e *Env) ticker(say func(string)) func(last bool, line func() string) {
+	var at time.Time
+	return func(last bool, line func() string) {
+		if now := time.Now(); last || now.Sub(at) >= 10*time.Second {
+			at = now
+			say(line())
+		}
+	}
 }

@@ -342,7 +342,7 @@ func runShelves(ctx context.Context, stdio *IO, args []string) error {
 		return err
 	}
 	defer env.Close()
-	rep, err := env.Shelves(ctx, *dry)
+	rep, err := env.Shelves(ctx, *dry, func(line string) { fmt.Fprintln(stdio.Stderr, "shelves: "+line) })
 	if *asJSON {
 		if werr := writeJSON(stdio.Stdout, rep); werr != nil {
 			return werr

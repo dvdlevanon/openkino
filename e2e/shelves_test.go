@@ -337,6 +337,13 @@ func TestShelvesLists(t *testing.T) {
 	if rep.Lists != 6 || rep.Cards != 2 || rep.Missing != 3 || len(rep.Problems) > 0 {
 		t.Fatalf("shelves: %+v", rep)
 	}
+	// It says how it goes, on stderr (ingest.sh shows it).
+	for _, want := range []string{"shelves: filmographies: 1 of 1 people checked, 1 fetched", "shelves: lists: downloading IMDb's ratings",
+		"shelves: lists: 6 made", "shelves: cards: up to 4 missing titles have none yet", "shelves: cards: 4 of 4, 2 made"} {
+		if !strings.Contains(r.Stderr, want) {
+			t.Errorf("progress lacks %q:\n%s", want, r.Stderr)
+		}
+	}
 	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1990s.json"} {
 		if !e.Exists("lists", f) {
 			t.Errorf("no lists/%s", f)

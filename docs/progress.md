@@ -129,6 +129,15 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: shelves says how it goes (2026-11-30)
+
+- The first `shelves` on a real library (487 people, some 2,000 cards) ran for half an hour
+  printing nothing: it only had its summary at the end. It now writes progress to stderr, at
+  most every 10 seconds: filmographies checked and fetched, the lists' download and how many were
+  made, cards made of how many with about how long is left. `ingest.sh` shows it as it runs.
+- The missing count is made after the cards, which link a film's TMDB and IMDb ids, so a film on
+  a director's shelf and a list counts once.
+
 ### After phase 13: films on several CDs are joined (2026-11-30)
 
 - Two films came as `… CD1` and `… CD2` files: CD1 was placed as the whole film (half of it), and
