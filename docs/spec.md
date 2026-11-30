@@ -254,7 +254,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `id_mappings` | `ok-` ids → IMDb ids found later |
 | `filmographies` | Person + film (TMDB id) + job (director, producer, actor with billing): from `people/<nm>/filmography.json` |
 | `outside_titles` | Every film a filmography or list names, owned or not: TMDB and IMDb id, kind, title, release date, votes, rating; with its card (overview, poster, texts per language) when a shelf lacks it |
-| `lists`, `list_titles` | An outside list and its titles in rank order |
+| `lists`, `list_titles` | An outside list (from `lists/<id>.json`) and its titles in rank order: IMDb id, kind, title, year, votes, rating |
 | `search` | FTS5 index over titles, people and companies |
 | `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
 
@@ -272,7 +272,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `encode_queue` | Video id → position, as people ordered the encode queue; titles not in it come after, oldest first |
 | `journey_runs` | Profile + journey id → when it last started it (Start, Start again) |
 | `unwanted` | Title id → when the house said it does not want it (Shelves leave it out; for everyone) |
-| `lookups` | Item (video, title or person) + kind (subtitles, text, bio) + language → when it was last searched and whether anything was found |
+| `lookups` | Item (video, title or person) + kind (subtitles, text, bio, poster, card: a missing title found by its IMDb id) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
 
@@ -420,7 +420,7 @@ A shelf is a set of titles the house can complete: every film a director made, a
 | Kind | A shelf for | What counts | Example |
 | --- | --- | --- | --- |
 | Directors | Every director with 2 or more library titles | Their feature films as director, released | "Quentin Tarantino", 10 of 10 |
-| Lists | Each outside list with 1 or more library titles | Its titles | "IMDb Top 250", "Best of the 1970s" |
+| Lists | Each outside list with 1 or more library titles | Its titles, best first | "IMDb Top 250", "Best of the 1970s" |
 | Producers | Every producer (the job "Producer", not executive) with 3 or more library titles | Their feature films as producer, released | "Jerry Bruckheimer" |
 | Franchises | Every TMDB collection with a library title | Its released films | "The Godfather Collection", 2 of 3 |
 | Series | Every library series missing a season or an aired episode | Its seasons | "Breaking Bad", 4 of 5 seasons |
@@ -429,7 +429,7 @@ A shelf is a set of titles the house can complete: every film a director made, a
 - A title counts only when it is known enough: 500 or more votes on TMDB (or 5,000 on IMDb). So an unknown short or a TV appearance never keeps a shelf from completing. A title in the library always counts.
 - A shelf over 40 titles keeps the 40 most voted (plus every one owned), so it can still be completed.
 
-**Lists.** Made from IMDb's datasets (`title.basics`, `title.ratings`; free for personal, non-commercial use), downloaded by `shelves` at most once a month. They use IMDb's weighted rating (votes weigh in, 25,000 votes the weight). The lists: Top 250 movies, Top 100 series, and the best 25 movies of each decade from the 1930s. The list file keeps only the ids, ranks, votes and ratings.
+**Lists.** Made from IMDb's datasets (`title.basics`, `title.ratings`; free for personal, non-commercial use; the `imdb` provider, configured for `lists` by default, no key), downloaded by `shelves` at most once a month (a source with no files means no lists). They use IMDb's weighted rating (votes weigh in, 25,000 votes the weight; few votes pull a title to the average). The lists: Top 250 movies (25,000 votes or more), Top 100 series (10,000), and the best 25 movies of each decade from the 1930s (5,000). Each list file keeps the ids, titles, years, votes and ratings, best first. A list is a shelf once the library has one of its titles; only then are cards made for what it lacks, each found on TMDB by its IMDb id (one TMDB does not know is looked up again after 30 days).
 
 **Stars**
 

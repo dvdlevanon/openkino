@@ -58,3 +58,13 @@ func mustJSON(v any) json.RawMessage {
 	}
 	return b
 }
+
+// IMDb starts a fake of IMDb's datasets host: gzipped TSV files, no key.
+func IMDb(t testing.TB) *Server {
+	t.Helper()
+	return New(t, Provider{
+		Name:       "imdb",
+		Authorized: func(*http.Request) bool { return true },
+		NotFound:   Response{Status: http.StatusNotFound},
+	})
+}

@@ -232,7 +232,7 @@ func (b *builder) all() error {
 }
 
 // shelves adds the filmographies of the people in dirs and the films they
-// name, with the cards in missing/.
+// name, with the cards in missing/, and the outside lists.
 func (b *builder) shelves(people []string) error {
 	films := map[int64]*catalog.OutsideTitle{}
 	for _, d := range people {
@@ -295,6 +295,20 @@ func (b *builder) shelves(people []string) error {
 	}
 	for _, id := range slices.Sorted(maps.Keys(films)) {
 		if err := b.st.PutOutsideTitle(b.ctx, *films[id]); err != nil {
+			return err
+		}
+	}
+	lists, err := b.e.loadLists()
+	if err != nil {
+		b.problem(b.e.L.Lists(), err)
+		return nil
+	}
+	for _, l := range lists {
+		cl := catalog.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Made: l.Made}
+		for _, x := range l.Entries {
+			cl.Entries = append(cl.Entries, catalog.ListEntry{IMDbID: x.IMDb, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes, Rating: x.Rating})
+		}
+		if err := b.st.PutList(b.ctx, cl); err != nil {
 			return err
 		}
 	}

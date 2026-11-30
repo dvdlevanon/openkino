@@ -168,7 +168,7 @@ func (e *Env) GC(ctx context.Context, opts GCOptions) ([]GCAction, error) {
 		switch {
 		case lib.tmdb[c.IDs.TMDB] || c.IDs.IMDb != "" && lib.imdb[c.IDs.IMDb]:
 			add(d, "trash", "a missing title's card; the title is in the library now")
-		case !wanted[c.IDs.TMDB]:
+		case !wanted.tmdb[c.IDs.TMDB] && !wanted.imdb[c.IDs.IMDb]:
 			add(d, "trash", "a missing title's card no shelf wants")
 		}
 	}

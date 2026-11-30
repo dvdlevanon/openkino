@@ -229,6 +229,25 @@ type OutsideTitle struct {
 	Langs         map[string]Local // title and overview per language
 }
 
+// List is an outside list, its titles best first.
+type List struct {
+	ID      string
+	Kind    string // top, series, decade
+	Decade  int
+	Made    time.Time
+	Entries []ListEntry
+}
+
+// ListEntry is one title of a list.
+type ListEntry struct {
+	IMDbID string
+	Kind   string
+	Title  string
+	Year   int
+	Votes  int
+	Rating float64
+}
+
 // Reader reads the catalog.
 type Reader interface {
 	// Title returns a title with everything that belongs to it.
@@ -248,6 +267,8 @@ type Reader interface {
 	// FilmCredits and OutsideTitles list the filmographies, for Shelves.
 	FilmCredits(ctx context.Context) ([]FilmCredit, error)
 	OutsideTitles(ctx context.Context) ([]OutsideTitle, error)
+	// Lists are the outside lists.
+	Lists(ctx context.Context) ([]List, error)
 }
 
 // Writer changes the catalog. People, companies and genres are shared, so
@@ -266,6 +287,8 @@ type Writer interface {
 	// or replaces a film they name.
 	PutFilmography(ctx context.Context, credits []FilmCredit) error
 	PutOutsideTitle(ctx context.Context, t OutsideTitle) error
+	// PutList adds an outside list.
+	PutList(ctx context.Context, l List) error
 }
 
 // Store is the CatalogStore.

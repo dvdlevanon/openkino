@@ -26,10 +26,11 @@ const (
 	CapArtwork   = "artwork"
 	CapPeople    = "people"
 	CapSubtitles = "subtitles"
+	CapLists     = "lists"
 )
 
 // Capabilities lists every capability in config order.
-var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles}
+var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists}
 
 // Errors a provider returns; anything else is treated as unavailable too.
 var (
@@ -238,6 +239,23 @@ type FilmographyProvider interface {
 	// Filmography lists the person's films as director, producer (not
 	// executive) and actor; none is ErrNotFound.
 	Filmography(ctx context.Context, person meta.IDs) ([]Film, error)
+}
+
+// Rated is a title with its rating, as an outside list source knows it.
+type Rated struct {
+	IMDb   string
+	Kind   string // meta.KindMovie or meta.KindSeries
+	Title  string
+	Year   int
+	Votes  int
+	Rating float64 // 0-10
+}
+
+// ListProvider gives the rated titles outside lists are made from.
+type ListProvider interface {
+	Provider
+	// Rated lists every movie and series with at least minVotes votes.
+	Rated(ctx context.Context, minVotes int) ([]Rated, error)
 }
 
 // SubtitleProvider searches and downloads subtitles.

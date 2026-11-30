@@ -1,0 +1,26 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30)",
+  "request": {
+    "method": "GET",
+    "path": "/3/find/tt0068646",
+    "query": {
+      "external_source": "imdb_id"
+    }
+  },
+  "response": {
+    "body": {
+      "movie_results": [
+        {
+          "id": 238,
+          "title": "The Godfather",
+          "original_title": "The Godfather",
+          "release_date": "1972-03-14",
+          "overview": "",
+          "popularity": 90.0
+        }
+      ],
+      "tv_results": [],
+      "person_results": []
+    }
+  }
+}

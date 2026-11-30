@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,19 +19,27 @@ const imgMissing = "missing"
 // and the films it names that the library may lack.
 type shelfData struct {
 	people  []shelf.Person
-	outside map[int64]*catalog.OutsideTitle  // by TMDB id
+	lists   []shelf.List
+	outside map[int64]*catalog.OutsideTitle // by TMDB id
+	byIMDb  map[string]*catalog.OutsideTitle
 	cards   map[string]*catalog.OutsideTitle // by card id (its folder in missing/)
 	byTMDB  map[int64]*catalog.Title         // library titles by TMDB id
 }
 
-func makeShelfData(lib *library, credits []catalog.FilmCredit, outside []catalog.OutsideTitle) shelfData {
-	d := shelfData{outside: map[int64]*catalog.OutsideTitle{}, cards: map[string]*catalog.OutsideTitle{}, byTMDB: map[int64]*catalog.Title{}}
+func makeShelfData(lib *library, credits []catalog.FilmCredit, outside []catalog.OutsideTitle, lists []catalog.List) shelfData {
+	d := shelfData{
+		outside: map[int64]*catalog.OutsideTitle{}, byIMDb: map[string]*catalog.OutsideTitle{},
+		cards: map[string]*catalog.OutsideTitle{}, byTMDB: map[int64]*catalog.Title{},
+	}
 	for i := range outside {
-		o := &outside[i]
-		d.outside[o.TMDBID] = o
-		if o.CardID != "" {
-			d.cards[o.CardID] = o
+		d.index(&outside[i])
+	}
+	for _, l := range lists {
+		sl := shelf.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade}
+		for _, x := range l.Entries {
+			sl.Entries = append(sl.Entries, shelf.Rated{IMDb: x.IMDbID, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes, Rating: x.Rating})
 		}
+		d.lists = append(d.lists, sl)
 	}
 	for _, t := range lib.order {
 		if t.TMDBID != 0 && t.Kind == catalog.KindMovie {
@@ -69,19 +78,28 @@ func makeShelfData(lib *library, credits []catalog.FilmCredit, outside []catalog
 	return d
 }
 
+// index adds a film the filmographies or lists name.
+func (d *shelfData) index(o *catalog.OutsideTitle) {
+	d.outside[o.TMDBID] = o
+	if o.IMDbID != "" {
+		d.byIMDb[o.IMDbID] = o
+	}
+	if o.CardID != "" {
+		d.cards[o.CardID] = o
+	}
+}
+
 // localized is the data with the cards' titles and overviews in langs.
 func (d shelfData) localized(langs []string) shelfData {
 	out := d
 	out.outside = make(map[int64]*catalog.OutsideTitle, len(d.outside))
+	out.byIMDb = make(map[string]*catalog.OutsideTitle, len(d.byIMDb))
 	out.cards = make(map[string]*catalog.OutsideTitle, len(d.cards))
-	for id, o := range d.outside {
+	for _, o := range d.outside {
 		c := *o
 		c.Title = pickText(o.Langs, langs, func(x catalog.Local) string { return x.Title }, o.Title)
 		c.Overview = pickText(o.Langs, langs, func(x catalog.Local) string { return x.Overview }, o.Overview)
-		out.outside[id] = &c
-		if c.CardID != "" {
-			out.cards[c.CardID] = &c
-		}
+		out.index(&c)
 	}
 	return out
 }
@@ -139,6 +157,7 @@ func (s *Server) makeShelves(r *http.Request, lib *library) ([]shelf.Shelf, erro
 			return shelf.Owned{TitleID: t.ID, Gold: gold(t, s.Cfg.SubtitleLangs)}, true
 		},
 		Unwanted: keys,
+		Lists:    lib.shelves.lists,
 	}), nil
 }
 
@@ -161,6 +180,7 @@ type shelfCard struct {
 // missingView is a film a shelf lacks.
 type missingView struct {
 	ID         string    `json:"id"` // its key for "unwanted"
+	Kind       string    `json:"kind"`
 	TMDBID     int64     `json:"tmdb_id"`
 	IMDbID     string    `json:"imdb_id,omitempty"`
 	Title      string    `json:"title"`
@@ -191,6 +211,12 @@ func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
 		ID: sh.ID, Kind: sh.Kind, Label: sh.Name, Args: map[string]string{"person_id": sh.PersonID, "name": sh.Name},
 		Have: sh.Have, Want: sh.Want, Stars: sh.Stars, Gold: sh.Gold, Complete: sh.Complete(), Posters: []imageView{},
 	}
+	if sh.Kind == shelf.KindList {
+		c.Args = map[string]string{"list": sh.List.Kind, "count": fmt.Sprint(len(sh.Items))}
+		if sh.List.Decade != 0 {
+			c.Args["decade"] = fmt.Sprint(sh.List.Decade)
+		}
+	}
 	if p := l.people[sh.PersonID]; p != nil {
 		c.Photo = picture(imgPerson, p.ID, p.Photo, "photo")
 	}
@@ -208,11 +234,16 @@ func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
 }
 
 func (l *library) missingOf(f shelf.Film, key string) *missingView {
-	m := &missingView{ID: key, TMDBID: f.TMDB, IMDbID: f.IMDb, Title: f.Title, Votes: f.Votes}
+	m := &missingView{ID: key, Kind: cmp.Or(f.Kind, catalog.KindMovie), TMDBID: f.TMDB, IMDbID: f.IMDb, Title: f.Title, Year: f.Year, Votes: f.Votes}
 	if len(f.Released) >= 4 {
 		fmt.Sscanf(f.Released[:4], "%d", &m.Year) //nolint:errcheck // a bad date leaves no year
 	}
-	if o := l.shelves.outside[f.TMDB]; o != nil {
+	o := l.shelves.outside[f.TMDB]
+	if f.TMDB == 0 && f.IMDb != "" {
+		o = l.shelves.byIMDb[f.IMDb]
+	}
+	if o != nil {
+		m.TMDBID = o.TMDBID
 		m.Title, m.Overview, m.RuntimeMin, m.Rating = o.Title, o.Overview, o.RuntimeMin, o.Rating
 		if o.IMDbID != "" {
 			m.IMDbID = o.IMDbID
@@ -334,10 +365,11 @@ func (s *Server) getShelvesMissing(w http.ResponseWriter, r *http.Request) {
 		names[sh.ID] = sh
 	}
 	type shelfRef struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-		Kind  string `json:"kind"`
-		Want  int    `json:"want"` // missing from it, this one included
+		ID    string            `json:"id"`
+		Label string            `json:"label"`
+		Kind  string            `json:"kind"`
+		Args  map[string]string `json:"args,omitempty"`
+		Want  int               `json:"want"` // missing from it, this one included
 	}
 	type wanted struct {
 		Title    *missingView `json:"title"`
@@ -349,7 +381,7 @@ func (s *Server) getShelvesMissing(w http.ResponseWriter, r *http.Request) {
 		wn := wanted{Title: lib.missingOf(x.Item.Film, x.Item.Key), Priority: x.Priority}
 		for _, id := range x.Shelves {
 			sh := names[id]
-			wn.Shelves = append(wn.Shelves, shelfRef{ID: id, Label: sh.Name, Kind: sh.Kind, Want: sh.Want})
+			wn.Shelves = append(wn.Shelves, shelfRef{ID: id, Label: sh.Name, Kind: sh.Kind, Args: lib.shelfCardOf(sh, nil).Args, Want: sh.Want})
 		}
 		out = append(out, wn)
 	}

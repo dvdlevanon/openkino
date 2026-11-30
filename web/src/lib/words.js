@@ -55,3 +55,15 @@ export function upNextReason(it) {
 
 // kindName is "Series" for a series (movies say nothing).
 export const kindName = (kind) => (kind === 'series' ? t('kind.series') : '');
+
+// shelfLabel names a shelf: a list by its kind, a person by their name.
+export function shelfLabel(s) {
+  const list = s.args?.list;
+  if (s.kind === 'list' && list && has('shelves.list.' + list)) return t('shelves.list.' + list, { decade: Number(s.args.decade) });
+  return s.label;
+}
+// shelfReason says what a shelf holds.
+export function shelfReason(s) {
+  const key = s.kind === 'list' ? 'shelves.reason.' + s.args?.list : 'shelves.reason.' + s.kind;
+  return has(key) ? t(key, { name: s.label, decade: Number(s.args?.decade) }) : '';
+}

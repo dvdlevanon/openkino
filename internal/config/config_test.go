@@ -28,6 +28,7 @@ func TestParseDefaults(t *testing.T) {
 			CapArtwork:   {"tmdb"},
 			CapPeople:    {"tmdb"},
 			CapSubtitles: {"opensubtitles"},
+			CapLists:     {"imdb"},
 		},
 		ProviderSettings: map[string]Settings{},
 		TrashDays:        DefaultTrashDays,

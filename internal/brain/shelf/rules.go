@@ -25,7 +25,9 @@ const (
 type Film struct {
 	TMDB        int64
 	IMDb        string
+	Kind        string // "" for a movie of a filmography
 	Title       string
+	Year        int    // when there is no release date (lists)
 	Released    string // YYYY-MM-DD; "" when not released
 	Jobs        []string
 	Billing     int

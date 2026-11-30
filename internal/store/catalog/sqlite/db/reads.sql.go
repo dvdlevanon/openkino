@@ -311,6 +311,74 @@ func (q *Queries) ListFilmCredits(ctx context.Context) ([]Filmography, error) {
 	return items, nil
 }
 
+const listListTitles = `-- name: ListListTitles :many
+SELECT list_id, rank, imdb_id, kind, title, year, votes, rating FROM list_titles ORDER BY list_id, rank
+`
+
+func (q *Queries) ListListTitles(ctx context.Context) ([]ListTitle, error) {
+	rows, err := q.db.QueryContext(ctx, listListTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTitle
+	for rows.Next() {
+		var i ListTitle
+		if err := rows.Scan(
+			&i.ListID,
+			&i.Rank,
+			&i.ImdbID,
+			&i.Kind,
+			&i.Title,
+			&i.Year,
+			&i.Votes,
+			&i.Rating,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLists = `-- name: ListLists :many
+SELECT id, kind, decade, made FROM lists ORDER BY id
+`
+
+func (q *Queries) ListLists(ctx context.Context) ([]List, error) {
+	rows, err := q.db.QueryContext(ctx, listLists)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []List
+	for rows.Next() {
+		var i List
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Decade,
+			&i.Made,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutsideTitles = `-- name: ListOutsideTitles :many
 SELECT tmdb_id, imdb_id, kind, title, original_title, released, year, votes, rating, documentary, card_id, overview, runtime_min, poster, texts FROM outside_titles ORDER BY tmdb_id
 `

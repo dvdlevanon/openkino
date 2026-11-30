@@ -98,3 +98,10 @@ INSERT OR REPLACE INTO outside_titles (tmdb_id, imdb_id, kind, title, original_t
 VALUES (sqlc.arg(tmdb_id), sqlc.arg(imdb_id), sqlc.arg(kind), sqlc.arg(title), sqlc.arg(original_title), sqlc.arg(released),
     sqlc.arg(year), sqlc.arg(votes), sqlc.arg(rating), sqlc.arg(documentary), sqlc.arg(card_id), sqlc.arg(overview),
     sqlc.arg(runtime_min), sqlc.arg(poster), sqlc.arg(texts));
+
+-- name: InsertList :exec
+INSERT INTO lists (id, kind, decade, made) VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(decade), sqlc.arg(made));
+
+-- name: InsertListTitle :exec
+INSERT INTO list_titles (list_id, rank, imdb_id, kind, title, year, votes, rating)
+VALUES (sqlc.arg(list_id), sqlc.arg(rank), sqlc.arg(imdb_id), sqlc.arg(kind), sqlc.arg(title), sqlc.arg(year), sqlc.arg(votes), sqlc.arg(rating));

@@ -1,0 +1,46 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30); The Godfather",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/238",
+    "query": {
+      "append_to_response": "credits,external_ids,translations"
+    }
+  },
+  "response": {
+    "body": {
+      "id": 238,
+      "imdb_id": "tt0068646",
+      "title": "The Godfather",
+      "original_title": "The Godfather",
+      "original_language": "en",
+      "release_date": "1972-03-14",
+      "runtime": 175,
+      "status": "Released",
+      "tagline": "",
+      "overview": "Spanning the years 1945 to 1955, a chronicle of the fictional Italian-American Corleone crime family.",
+      "genres": [
+        {
+          "id": 18,
+          "name": "Drama"
+        }
+      ],
+      "production_companies": [],
+      "poster_path": "/godfather-poster.jpg",
+      "backdrop_path": null,
+      "popularity": 45.1,
+      "vote_average": 7.4,
+      "vote_count": 2600,
+      "credits": {
+        "cast": [],
+        "crew": []
+      },
+      "external_ids": {
+        "imdb_id": "tt0068646"
+      },
+      "translations": {
+        "translations": []
+      }
+    }
+  }
+}

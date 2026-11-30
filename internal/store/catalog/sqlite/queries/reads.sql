@@ -83,3 +83,9 @@ SELECT * FROM filmographies ORDER BY person_id, tmdb_id, job;
 
 -- name: ListOutsideTitles :many
 SELECT * FROM outside_titles ORDER BY tmdb_id;
+
+-- name: ListLists :many
+SELECT * FROM lists ORDER BY id;
+
+-- name: ListListTitles :many
+SELECT * FROM list_titles ORDER BY list_id, rank;

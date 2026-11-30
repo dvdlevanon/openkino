@@ -113,6 +113,7 @@ const (
 	LookupText      = "text"      // a title's or an episode's title, overview and tagline
 	LookupBio       = "bio"       // a person's bio
 	LookupPoster    = "poster"    // a title's poster in a language (or none: xx)
+	LookupCard      = "card"      // a missing title (Shelves) by its IMDb id
 )
 
 // Lookup is the last search for something in one language.

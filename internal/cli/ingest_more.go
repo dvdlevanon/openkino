@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -330,8 +331,12 @@ func runShelves(ctx context.Context, stdio *IO, args []string) error {
 		if *dry {
 			verb = "to fetch (dry run)"
 		}
-		fmt.Fprintf(stdio.Stdout, "shelves: %d people with a shelf, %d filmographies and %d cards %s, %d titles missing\n",
-			rep.People, rep.Filmographies, rep.Cards, verb, rep.Missing)
+		lists := strconv.Itoa(rep.Lists)
+		if rep.Lists < 0 {
+			lists = "the"
+		}
+		fmt.Fprintf(stdio.Stdout, "shelves: %d people with a shelf; %d filmographies, %s lists and %d cards %s; %d titles missing\n",
+			rep.People, rep.Filmographies, lists, rep.Cards, verb, rep.Missing)
 	}
 	return err
 }

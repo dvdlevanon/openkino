@@ -4,6 +4,7 @@ package all
 
 import (
 	"github.com/dvdlevanon/openkino/internal/provider"
+	"github.com/dvdlevanon/openkino/internal/provider/imdb"
 	"github.com/dvdlevanon/openkino/internal/provider/opensubtitles"
 	"github.com/dvdlevanon/openkino/internal/provider/tmdb"
 )
@@ -13,6 +14,7 @@ func Factories() []provider.Factory {
 	return []provider.Factory{
 		tmdb.Factory,
 		opensubtitles.Factory,
+		imdb.Factory,
 	}
 }
 

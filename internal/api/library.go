@@ -103,7 +103,11 @@ func loadLibrary(ctx context.Context, st *catalogsqlite.Store) (*library, error)
 	if err != nil {
 		return nil, err
 	}
-	lib.shelves = makeShelfData(lib, credits, outside)
+	lists, err := st.Lists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib.shelves = makeShelfData(lib, credits, outside, lists)
 	return lib, nil
 }
 

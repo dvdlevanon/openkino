@@ -164,7 +164,7 @@ func (w *world) takeCalls() []string {
 }
 
 func TestCapabilitiesMatchConfig(t *testing.T) {
-	want := []string{config.CapMetadata, config.CapArtwork, config.CapPeople, config.CapSubtitles}
+	want := []string{config.CapMetadata, config.CapArtwork, config.CapPeople, config.CapSubtitles, config.CapLists}
 	if !slices.Equal(Capabilities, want) {
 		t.Errorf("Capabilities = %v, config has %v", Capabilities, want)
 	}

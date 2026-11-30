@@ -191,6 +191,57 @@ func (q *Queries) InsertFilmCredit(ctx context.Context, arg InsertFilmCreditPara
 	return err
 }
 
+const insertList = `-- name: InsertList :exec
+INSERT INTO lists (id, kind, decade, made) VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertListParams struct {
+	ID     string
+	Kind   string
+	Decade int64
+	Made   int64
+}
+
+func (q *Queries) InsertList(ctx context.Context, arg InsertListParams) error {
+	_, err := q.db.ExecContext(ctx, insertList,
+		arg.ID,
+		arg.Kind,
+		arg.Decade,
+		arg.Made,
+	)
+	return err
+}
+
+const insertListTitle = `-- name: InsertListTitle :exec
+INSERT INTO list_titles (list_id, rank, imdb_id, kind, title, year, votes, rating)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+`
+
+type InsertListTitleParams struct {
+	ListID string
+	Rank   int64
+	ImdbID string
+	Kind   string
+	Title  string
+	Year   int64
+	Votes  int64
+	Rating float64
+}
+
+func (q *Queries) InsertListTitle(ctx context.Context, arg InsertListTitleParams) error {
+	_, err := q.db.ExecContext(ctx, insertListTitle,
+		arg.ListID,
+		arg.Rank,
+		arg.ImdbID,
+		arg.Kind,
+		arg.Title,
+		arg.Year,
+		arg.Votes,
+		arg.Rating,
+	)
+	return err
+}
+
 const insertPersonBio = `-- name: InsertPersonBio :exec
 INSERT INTO person_bios (person_id, language, bio) VALUES (?1, ?2, ?3)
 `

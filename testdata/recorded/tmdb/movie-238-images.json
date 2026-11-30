@@ -1,0 +1,23 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30); The Godfather's pictures",
+  "request": {
+    "method": "GET",
+    "path": "/3/movie/238/images"
+  },
+  "response": {
+    "body": {
+      "id": 238,
+      "posters": [
+        {
+          "file_path": "/godfather-poster.jpg",
+          "iso_639_1": "en",
+          "width": 2000,
+          "height": 3000,
+          "vote_average": 5.5
+        }
+      ],
+      "backdrops": [],
+      "logos": []
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "note": "a tiny IMDb dataset (2026-11-30): the Shelves lists' fixtures",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/title.basics.tsv.gz"
+  },
+  "response": {
+    "body_file": "files/title.basics.tsv.gz"
+  }
+}

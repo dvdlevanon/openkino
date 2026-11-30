@@ -72,6 +72,24 @@ type IDMapping struct {
 	ImdbID string
 }
 
+type List struct {
+	ID     string
+	Kind   string
+	Decade int64
+	Made   int64
+}
+
+type ListTitle struct {
+	ListID string
+	Rank   int64
+	ImdbID string
+	Kind   string
+	Title  string
+	Year   int64
+	Votes  int64
+	Rating float64
+}
+
 type OutsideTitle struct {
 	TmdbID        int64
 	ImdbID        string

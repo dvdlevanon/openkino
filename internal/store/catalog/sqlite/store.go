@@ -662,3 +662,49 @@ func boolInt(b bool) int64 {
 	}
 	return 0
 }
+
+// PutList adds an outside list with its titles.
+func (s *Store) PutList(ctx context.Context, l catalog.List) error {
+	return s.inTx(ctx, func(q *db.Queries) error {
+		if err := q.InsertList(ctx, db.InsertListParams{ID: l.ID, Kind: l.Kind, Decade: int64(l.Decade), Made: l.Made.Unix()}); err != nil {
+			return fmt.Errorf("list %s: %w", l.ID, err)
+		}
+		for i, e := range l.Entries {
+			if err := q.InsertListTitle(ctx, db.InsertListTitleParams{
+				ListID: l.ID, Rank: int64(i + 1), ImdbID: e.IMDbID, Kind: e.Kind, Title: e.Title,
+				Year: int64(e.Year), Votes: int64(e.Votes), Rating: e.Rating,
+			}); err != nil {
+				return fmt.Errorf("list %s #%d: %w", l.ID, i+1, err)
+			}
+		}
+		return nil
+	})
+}
+
+// Lists lists the outside lists, each with its titles in rank order.
+func (s *Store) Lists(ctx context.Context) ([]catalog.List, error) {
+	rows, err := s.q.ListLists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	titles, err := s.q.ListListTitles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalog.List, 0, len(rows))
+	at := map[string]int{}
+	for _, r := range rows {
+		at[r.ID] = len(out)
+		out = append(out, catalog.List{ID: r.ID, Kind: r.Kind, Decade: int(r.Decade), Made: time.Unix(r.Made, 0).UTC()})
+	}
+	for _, t := range titles {
+		i, ok := at[t.ListID]
+		if !ok {
+			continue
+		}
+		out[i].Entries = append(out[i].Entries, catalog.ListEntry{
+			IMDbID: t.ImdbID, Kind: t.Kind, Title: t.Title, Year: int(t.Year), Votes: int(t.Votes), Rating: t.Rating,
+		})
+	}
+	return out, nil
+}

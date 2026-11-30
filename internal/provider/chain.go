@@ -281,3 +281,13 @@ var (
 	_ SubtitleProvider = (*SubtitleChain)(nil)
 	_ DownloadChecker  = (*SubtitleChain)(nil)
 )
+
+// ListChain is a ListProvider over several, in priority order.
+type ListChain struct{ chain[ListProvider] }
+
+// Rated implements ListProvider.
+func (c *ListChain) Rated(ctx context.Context, minVotes int) ([]Rated, error) {
+	return try(ctx, &c.chain, "rated", func(r []Rated) bool { return len(r) == 0 }, func(p ListProvider) ([]Rated, error) {
+		return p.Rated(ctx, minVotes)
+	})
+}

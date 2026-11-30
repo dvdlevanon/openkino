@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,6 +19,17 @@ type env struct {
 	Root string
 	TMDB *fakes.Server
 	Subs *fakes.Server
+	IMDb *fakes.Server
+	// ListsURL is where the config sends the IMDb provider: a server that
+	// has nothing, or the IMDb fake (useLists).
+	ListsURL string
+}
+
+// useLists points the IMDb provider at its fake, so shelves makes the
+// outside lists.
+func (e *env) useLists() {
+	e.ListsURL = e.IMDb.URL()
+	e.WriteConfig(e.Config())
 }
 
 // newEnv starts the fakes, runs `openkino init` on a fresh root and writes a
@@ -28,7 +41,13 @@ func newEnv(t *testing.T) *env {
 		Root: filepath.Join(t.TempDir(), "kino"),
 		TMDB: fakes.TMDB(t),
 		Subs: fakes.OpenSubtitles(t),
+		IMDb: fakes.IMDb(t),
 	}
+	// Outside lists stay out of the way (404) unless a test asks for them
+	// (useLists): every ingest.sh runs shelves.
+	none := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(none.Close)
+	e.ListsURL = none.URL
 	if r := openkino(t, t.TempDir(), "init", e.Root); r.Code != 0 {
 		t.Fatalf("init: exit %d: %s", r.Code, r.Stderr)
 	}
@@ -50,7 +69,9 @@ provider_settings:
     base_url: %s
     accounts:
       - {api_key: %s, username: user1, password: pass1, daily_limit: 20}
-`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey)
+  imdb:
+    base_url: %s
+`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL)
 }
 
 // WriteConfig replaces the root's openkino.yaml.

@@ -619,4 +619,11 @@ export default {
   "shelves.details": 'Details',
   "shelves.close": 'Close',
   "shelves.not-found": 'No such shelf.',
+  "shelves.tab.list": 'Lists',
+  "shelves.list.top": 'IMDb Top 250',
+  "shelves.list.series": 'IMDb Top 100 series',
+  "shelves.list.decade": ({ decade }) => `Best of the ${decade}s`,
+  "shelves.reason.top": 'The 250 best-rated films on IMDb, by weighted rating',
+  "shelves.reason.series": 'The 100 best-rated series on IMDb, by weighted rating',
+  "shelves.reason.decade": ({ decade }) => `The best-rated films of the ${decade}s on IMDb`,
 };

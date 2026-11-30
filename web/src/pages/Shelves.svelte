@@ -9,6 +9,7 @@
   import { router } from '../lib/router.svelte.js';
   import { t, has } from '../lib/i18n.js';
   import { copyText } from '../lib/format.js';
+  import { shelfLabel } from '../lib/words.js';
 
   const tab = $derived(router.query.get('tab') || '');
 
@@ -44,7 +45,10 @@
   }
   // why: the shelves a missing film fills, the one it completes worded so.
   function why(w) {
-    return w.shelves.map((s) => (s.want === 1 ? t('shelves.completes', { name: s.label }) : t('shelves.on', { name: s.label, n: s.want }))).join(' · ');
+    return w.shelves.map((s) => {
+      const name = shelfLabel(s);
+      return s.want === 1 ? t('shelves.completes', { name }) : t('shelves.on', { name, n: s.want });
+    }).join(' · ');
   }
 </script>
 

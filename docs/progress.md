@@ -59,7 +59,7 @@
 | 53 | Shelves: filmographies and missing cards (`shelves`) | done | See below. e2e `TestShelvesFetch`; unit `TestFilmography` (tmdb), `TestCounts`, `TestPick` (shelf) |
 | 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | done | See below. e2e `TestAPIShelves`; unit `TestMake`, `TestStars`, `TestWants` (shelf), `TestUnwanted` (state) |
 | 55 | Shelves: the UI (History becomes a top-bar icon) | done | See below. Browser test `TestUIShelves`; `TestUIHistory` clicks the icon |
-| 56 | Shelves: IMDb lists | planned | |
+| 56 | Shelves: IMDb lists | done | See below. e2e `TestShelvesLists`; unit `TestRated` (imdb), `TestMakeLists`, `TestMakeListShelves` (shelf) |
 | 57 | Shelves: producers, franchises, series seasons | planned | |
 | 58 | Shelves: actors | planned | |
 
@@ -128,6 +128,23 @@
   theme drawer, which opens towards the start of the line from its button, went off the screen
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
+
+### Task 56: IMDb lists (2026-11-30)
+
+- A new capability, `lists`, and provider, `imdb` (`internal/provider/imdb`): IMDb's free datasets
+  (`title.ratings`, `title.basics`, gzipped TSV, streamed: `basics` is some 200 MB), the movies
+  and series with enough votes, not adult. `lists` defaults to `[imdb]`, so a config needs no edit.
+- `shelf.MakeLists`: IMDb Top 250 (25,000 votes), Top 100 series (10,000), the best 25 of each
+  decade from the 1930s (5,000), by IMDb's weighted rating (25,000 votes weigh as much as the
+  average). `shelves` makes them at most monthly into `lists/<id>.json`; a list the new ratings no
+  longer make is removed; a source with nothing (404) means no lists.
+- A list with a library title is a shelf (kind `list`), its films best first; cards for what it
+  lacks, found on TMDB by IMDb id; one TMDB does not know is recorded in `lookups` (kind `card`,
+  state migration 13) and waits 30 days. Missing films are counted once when on two shelves.
+- `catalog.db` migration 5: `lists`, `list_titles`. The server words list shelves in the UI
+  ("IMDb Top 250", "Best of the 1990s", in Hebrew too).
+- e2e: every scenario's IMDb provider points at a server with nothing, so `ingest.sh` (which runs
+  `shelves`) makes no lists; `useLists` points it at the fake datasets.
 
 ### Task 55: the Shelves UI (2026-11-30)
 

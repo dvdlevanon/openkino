@@ -313,3 +313,96 @@ func TestUIShelves(t *testing.T) {
 	p.wait(`!!document.querySelector('[data-shelf="director-nm0000520"]')`)
 	p.shot("phone")
 }
+
+type shelvesListsReport struct {
+	shelvesReport
+	Lists int `json:"lists"`
+}
+
+// TestShelvesLists: shelves makes IMDb lists from the datasets (a tiny
+// one here), monthly; a list with a library title is a shelf, its
+// missing films get cards (The Godfather, found on TMDB by its IMDb id;
+// The Shawshank Redemption is not, and is not looked up again for 30
+// days). The top list is in weighted-rating order.
+func TestShelvesLists(t *testing.T) {
+	e := shelvesEnv(t)
+	e.useLists()
+	r := e.Run("shelves", "--json")
+	var rep shelvesListsReport
+	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || r.Code != 0 {
+		t.Fatalf("shelves: %v %s%s", err, r.Stdout, r.Stderr)
+	}
+	// Lists: top 250, top series, the 1970s, 1980s, 1990s, 2000s. Cards:
+	// The Insider (Mann's) and The Godfather; Shawshank has none.
+	if rep.Lists != 6 || rep.Cards != 2 || rep.Missing != 3 || len(rep.Problems) > 0 {
+		t.Fatalf("shelves: %+v", rep)
+	}
+	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1990s.json"} {
+		if !e.Exists("lists", f) {
+			t.Errorf("no lists/%s", f)
+		}
+	}
+	if !e.Exists("missing", "tt0068646", "card.json") || e.Exists("missing", "tt0111161") {
+		t.Error("cards: want The Godfather's, not Shawshank's")
+	}
+	tmdb, imdb := e.requests(), len(e.IMDb.Requests())
+	if rep := e.shelves(); rep.Cards != 0 || rep.Missing != 3 || e.requests() != tmdb || len(e.IMDb.Requests()) != imdb {
+		t.Errorf("second run: %+v, %d TMDB and %d IMDb requests", rep, e.requests()-tmdb, len(e.IMDb.Requests())-imdb)
+	}
+	if r := e.Run("gc", "--dry-run"); strings.Contains(r.Stdout, "missing") {
+		t.Errorf("gc trashes cards a list wants: %s", r.Stdout)
+	}
+
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s := e.serve()
+	dana := s.newProfile("Dana")
+	var all shelvesJSON
+	s.get("/api/shelves?kind=list", dana, http.StatusOK, &all)
+	got := map[string]shelfCardJSON{}
+	for _, c := range all.Shelves {
+		got[c.ID] = c
+	}
+	// The 1970s list has no library title: no shelf.
+	if len(got) != 5 || got["list-imdb-top-series"].Stars != 3 || got["list-imdb-1980s"].Stars != 3 || got["list-imdb-1990s"].Have != 1 ||
+		got["list-imdb-top-250"].Have != 3 || got["list-imdb-top-250"].Want != 3 || got["list-imdb-top-250"].Stars != 2 {
+		t.Fatalf("list shelves: %+v", got)
+	}
+	var d shelfDetailJSON
+	s.get("/api/shelves/list-imdb-top-250", dana, http.StatusOK, &d)
+	var order []string
+	for _, it := range d.Items {
+		if it.Title != nil {
+			order = append(order, it.Title.ID)
+		} else {
+			order = append(order, it.Missing.ID)
+		}
+	}
+	if strings.Join(order, " ") != "tt0111161 tt0068646 tt0113277 tt0140352 tt0083190 tt0369339" {
+		t.Errorf("top 250 order: %v", order)
+	}
+	if gf := d.Items[1].Missing; gf == nil || gf.Title != "The Godfather" || gf.Year != 1972 || gf.Poster["200"] == "" || gf.TMDBID != 238 {
+		t.Errorf("The Godfather: %+v", gf)
+	}
+	if sh := d.Items[0].Missing; sh == nil || sh.Title != "The Shawshank Redemption" || sh.Year != 1994 || sh.Poster != nil {
+		t.Errorf("Shawshank: %+v", sh)
+	}
+
+	// A month on, the lists are made again from fresh ratings.
+	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1980s.json", "imdb-1990s.json", "imdb-2000s.json"} {
+		var l outside.ListFile
+		if err := outside.Load(e.Path("lists", f), &l); err != nil {
+			t.Fatal(err)
+		}
+		l.Made = l.Made.Add(-31 * 24 * time.Hour)
+		if err := outside.Save(e.Path("lists", f), l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	imdb = len(e.IMDb.Requests())
+	r = e.Run("shelves", "--json")
+	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || rep.Lists != 6 || len(e.IMDb.Requests()) != imdb+2 {
+		t.Errorf("a month on: %+v, %d IMDb requests", rep, len(e.IMDb.Requests())-imdb)
+	}
+}

@@ -70,6 +70,7 @@ type Set struct {
 	Artwork   ArtworkProvider
 	People    PeopleProvider
 	Subtitles SubtitleProvider
+	Lists     ListProvider
 }
 
 // Build creates the providers named in a "providers:" config, each once even
@@ -101,6 +102,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	var art []ArtworkProvider
 	var people []PeopleProvider
 	var subs []SubtitleProvider
+	var lists []ListProvider
 	for _, c := range Capabilities {
 		for _, name := range providers[c] {
 			p, gerr := get(name)
@@ -116,6 +118,8 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 				people, err = appendAs(people, p, c)
 			case CapSubtitles:
 				subs, err = appendAs(subs, p, c)
+			case CapLists:
+				lists, err = appendAs(lists, p, c)
 			}
 			if err != nil {
 				return nil, err
@@ -126,6 +130,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	set.Artwork = &ArtworkChain{chain[ArtworkProvider]{list: art, cap: CapArtwork, log: logger}}
 	set.People = &PeopleChain{chain[PeopleProvider]{list: people, cap: CapPeople, log: logger}}
 	set.Subtitles = &SubtitleChain{chain[SubtitleProvider]{list: subs, cap: CapSubtitles, log: logger}}
+	set.Lists = &ListChain{chain[ListProvider]{list: lists, cap: CapLists, log: logger}}
 	return &set, nil
 }
 

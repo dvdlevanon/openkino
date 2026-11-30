@@ -57,6 +57,10 @@ func (l Layout) Companies() string { return filepath.Join(l.Root, "companies") }
 // Made when first needed, so it is not one of Dirs.
 func (l Layout) Missing() string { return filepath.Join(l.Root, "missing") }
 
+// Lists holds the outside lists Shelves use, one file each. Made when
+// first needed.
+func (l Layout) Lists() string { return filepath.Join(l.Root, "lists") }
+
 // DB holds both databases.
 func (l Layout) DB() string { return filepath.Join(l.Root, "db") }
 

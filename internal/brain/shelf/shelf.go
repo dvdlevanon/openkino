@@ -12,6 +12,7 @@ import (
 // Kinds of shelves.
 const (
 	KindDirector = "director"
+	KindList     = "list"
 )
 
 // Person is someone with a filmography.
@@ -35,6 +36,8 @@ type Input struct {
 	Owned func(Film) (Owned, bool)
 	// Unwanted are the films the house does not want, by Key.
 	Unwanted map[string]bool
+	// Lists are the outside lists.
+	Lists []List
 }
 
 // Item is one film on a shelf.
@@ -51,7 +54,8 @@ type Item struct {
 type Shelf struct {
 	ID       string // director-nm0000520
 	Kind     string
-	PersonID string
+	PersonID string // director shelves
+	List     List   // list shelves (its entries left out)
 	Name     string
 	Items    []Item // in release order
 	Have     int    // owned
@@ -88,24 +92,23 @@ func (Rules) Make(in Input) []Shelf {
 		films := Pick(p.Films, meta.RoleDirector, in.Today, owned)
 		s := Shelf{ID: KindDirector + "-" + p.ID, Kind: KindDirector, PersonID: p.ID, Name: p.Name}
 		for _, f := range films {
-			it := Item{Film: f, Key: Key(f)}
-			if o, ok := in.Owned(f); ok {
-				it.Owned, it.TitleID, it.Gold = true, o.TitleID, o.Gold
-				s.Have++
-			} else if in.Unwanted[it.Key] {
-				it.Unwanted = true
-			} else {
-				s.Want++
-			}
-			s.Votes += f.Votes
-			s.Items = append(s.Items, it)
+			s.add(in, f)
 		}
 		if s.Have < MinDirected {
 			continue
 		}
-		s.Stars = stars(s.Have, s.Want)
-		s.Gold = s.Stars == 3 && !slices.ContainsFunc(s.Items, func(it Item) bool { return it.Owned && !it.Gold })
-		out = append(out, s)
+		out = append(out, s.rate())
+	}
+	for _, l := range in.Lists {
+		s := Shelf{ID: KindList + "-" + l.ID, Kind: KindList, List: List{ID: l.ID, Kind: l.Kind, Decade: l.Decade}, Name: l.Name()}
+		for _, r := range l.Entries {
+			f := Film{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes}
+			s.add(in, f)
+		}
+		if s.Have == 0 {
+			continue
+		}
+		out = append(out, s.rate())
 	}
 	slices.SortStableFunc(out, func(a, b Shelf) int {
 		return cmp.Or(
@@ -117,6 +120,28 @@ func (Rules) Make(in Input) []Shelf {
 		)
 	})
 	return out
+}
+
+// add puts a film on the shelf, owned, unwanted or wanted.
+func (s *Shelf) add(in Input, f Film) {
+	it := Item{Film: f, Key: Key(f)}
+	if o, ok := in.Owned(f); ok {
+		it.Owned, it.TitleID, it.Gold = true, o.TitleID, o.Gold
+		s.Have++
+	} else if in.Unwanted[it.Key] {
+		it.Unwanted = true
+	} else {
+		s.Want++
+	}
+	s.Votes += f.Votes
+	s.Items = append(s.Items, it)
+}
+
+// rate sets the stars and gold.
+func (s Shelf) rate() Shelf {
+	s.Stars = stars(s.Have, s.Want)
+	s.Gold = s.Stars == 3 && !slices.ContainsFunc(s.Items, func(it Item) bool { return it.Owned && !it.Gold })
+	return s
 }
 
 func stars(have, want int) int {

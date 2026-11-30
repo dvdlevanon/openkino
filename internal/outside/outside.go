@@ -40,6 +40,25 @@ type Film struct {
 	Documentary   bool     `json:"documentary,omitempty"`
 }
 
+// ListFile is lists/<id>.json: an outside list, best first.
+type ListFile struct {
+	ID      string      `json:"id"`
+	Kind    string      `json:"kind"` // top, series, decade
+	Decade  int         `json:"decade,omitempty"`
+	Made    time.Time   `json:"made"`
+	Entries []ListEntry `json:"entries"`
+}
+
+// ListEntry is one title of a list.
+type ListEntry struct {
+	IMDb   string  `json:"imdb"`
+	Kind   string  `json:"kind"`
+	Title  string  `json:"title"`
+	Year   int     `json:"year,omitempty"`
+	Votes  int     `json:"votes"`
+	Rating float64 `json:"rating"`
+}
+
 // Card is a title a shelf lacks: enough to show it and to find it.
 type Card struct {
 	ID            string               `json:"id"` // tt… or tmdb-<n>

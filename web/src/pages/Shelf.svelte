@@ -10,6 +10,7 @@
   import { links } from '../lib/paths.js';
   import { t, has } from '../lib/i18n.js';
   import { runtime } from '../lib/format.js';
+  import { shelfLabel, shelfReason } from '../lib/words.js';
 
   let { id } = $props();
   let sh = $state(null);
@@ -28,12 +29,13 @@
   });
 
   const kindName = $derived(sh && has('shelves.tab.' + sh.kind) ? t('shelves.tab.' + sh.kind) : sh?.kind);
-  const reason = $derived(sh && has('shelves.reason.' + sh.kind) ? t('shelves.reason.' + sh.kind, { name: sh.label }) : '');
+  const reason = $derived(sh ? shelfReason(sh) : '');
+  const label = $derived(sh ? shelfLabel(sh) : '');
   const items = $derived(sh ? sh.items.filter((it) => !it.unwanted) : []);
   const unwanted = $derived(sh ? sh.items.filter((it) => it.unwanted) : []);
   const crumbs = $derived([
     { label: t('shelves.title'), href: links.shelves() },
-    ...(sh ? [{ label: kindName, href: links.shelves(sh.kind) }, { label: sh.label }] : []),
+    ...(sh ? [{ label: kindName, href: links.shelves(sh.kind) }, { label }] : []),
   ]);
 
   async function mark(m, want) {
@@ -57,9 +59,9 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if sh}
     <header class="top">
-      <div class="pic"><Collage posters={sh.posters} photo={sh.photo} label={sh.label} portrait /></div>
+      <div class="pic"><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></div>
       <div class="words">
-        <h1 dir="auto">{sh.label}</h1>
+        <h1 dir="auto">{label}</h1>
         {#if reason}<p class="muted">{reason}</p>{/if}
         <p class="state">
           <Stars stars={sh.stars} gold={sh.gold} size={26} />

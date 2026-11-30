@@ -1,0 +1,17 @@
+{
+  "note": "hand-written from the TMDB API v3 docs (2026-11-30); TMDB does not know it here",
+  "request": {
+    "method": "GET",
+    "path": "/3/find/tt0111161",
+    "query": {
+      "external_source": "imdb_id"
+    }
+  },
+  "response": {
+    "body": {
+      "movie_results": [],
+      "tv_results": [],
+      "person_results": []
+    }
+  }
+}

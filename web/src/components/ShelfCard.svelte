@@ -3,14 +3,16 @@
   import Stars from './Stars.svelte';
   import { links } from '../lib/paths.js';
   import { t } from '../lib/i18n.js';
+  import { shelfLabel } from '../lib/words.js';
   // A shelf as a card: the person's photo (else posters), name, how full
   // it is and its stars.
   let { shelf } = $props();
+  const label = $derived(shelfLabel(shelf));
 </script>
 
 <a class="card" class:complete={shelf.complete} class:gold={shelf.gold} href={links.shelf(shelf.id)} data-shelf={shelf.id}>
-  <Collage posters={shelf.posters} photo={shelf.photo} label={shelf.label} portrait />
-  <span class="name" dir="auto">{shelf.label}</span>
+  <Collage posters={shelf.posters} photo={shelf.photo} {label} portrait />
+  <span class="name" dir="auto">{label}</span>
   <span class="row">
     <Stars stars={shelf.stars} gold={shelf.gold} size={16} />
     <span class="count">{t('shelves.have', { have: shelf.have, total: shelf.have + shelf.want })}</span>
