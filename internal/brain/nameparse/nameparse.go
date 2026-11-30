@@ -44,6 +44,9 @@ type Result struct {
 	// Of is how many episodes the name says the series has ("1of6",
 	// "Part 2 of 3"), else 0.
 	Of int
+	// SeasonFromFolder: the season is the season folder's ("Season 00/
+	// 10.mp4"), not the file name's ("S00E10").
+	SeasonFromFolder bool
 	// Hard hints: when set, they decide the match.
 	IMDb string
 	TMDB int64
@@ -322,6 +325,7 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 	var at, end int
 	var confidence float64
 	var reason string
+	fromFolder := false
 	if m := reSxE.FindStringSubmatchIndex(clean); m != nil {
 		r.Season = atoi(clean[m[2]:m[3]])
 		r.Episode = atoi(clean[m[4]:m[5]])
@@ -338,12 +342,15 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 	} else if m := reOfN.FindStringSubmatchIndex(clean); m != nil && atoi(clean[m[2]:m[3]]) <= atoi(clean[m[4]:m[5]]) && atoi(clean[m[4]:m[5]]) > 1 {
 		r.Season, r.Episode, r.Of = season, atoi(clean[m[2]:m[3]]), atoi(clean[m[4]:m[5]])
 		at, end, confidence, reason = m[0], m[1], 0.85, fmt.Sprintf("episode %d of %d in the name", r.Episode, r.Of)
+		fromFolder = seasonDir >= 0
 	} else if m := reEpOnly.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || seriesDir != "") {
 		r.Season, r.Episode = season, atoi(clean[m[2]:m[3]])
 		at, end, confidence, reason = m[0], m[1], 0.8, "episode number in the name, season from the folder"
+		fromFolder = seasonDir >= 0
 	} else if m := reLeadNum.FindStringSubmatchIndex(clean); m != nil && (seasonDir >= 0 || siblings > 1) && seriesDir != "" && !reWordYear.MatchString(clean[m[1]:]) {
 		r.Season, r.Episode = season, atoi(clean[m[2]:m[3]])
 		at, end, confidence, reason = m[0], m[1], 0.6, "a bare number among several files read as the episode"
+		fromFolder = seasonDir >= 0
 	} else {
 		return false
 	}
@@ -356,7 +363,7 @@ func parseEpisode(r *Result, base string, seasonDir int, seriesDir string, sibli
 	if seasonDir < 0 && reason == "episode number in the name, season from the folder" {
 		reason = "episode number in the name; files right under the series folder are season 1"
 	}
-	r.Confidence, r.Reason = confidence, reason
+	r.Confidence, r.Reason, r.SeasonFromFolder = confidence, reason, fromFolder
 	// Before the marker: the series name; after it: the episode title.
 	if t, y := titleYear(clean[:at]); t != "" {
 		r.Title, r.Year = t, y

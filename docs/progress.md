@@ -101,6 +101,19 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: a Season 00 folder of a series without specials (2026-11-30)
+
+- A show's episodes came in `Show/Season 00/2.mp4 … 12.mp4`: read as specials S00E02–S00E12 of a
+  series that has none (TMDB: four seasons, no season 0), so they would have been placed under
+  episodes that do not exist.
+- `nameparse.Result.SeasonFromFolder` says the season is the folder's, not the file name's. When
+  identify takes a series (by a hint, by itself or from a person) for a file whose season 0 came
+  from its folder, and the series has no episodes in season 0, it is season 1; the reason says so.
+  The other files of the show that get the person's choice get the same season. `S00E10` in the
+  file name keeps season 0; a series TMDB does not know keeps the folder's.
+- Tests: `TestSeasonFromFolder` (nameparse); e2e `TestSeasonZeroFolder` (two files, one question,
+  both S01; Breaking Bad's `Season 00` stays season 0, as it has specials).
+
 ### Tasks 48-50: journeys (2026-11-29)
 
 - **Brain** (`internal/brain/journey`): directors of 3+ titles, the two top-billed actors of 3+,

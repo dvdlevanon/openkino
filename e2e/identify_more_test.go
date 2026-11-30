@@ -381,3 +381,40 @@ func TestWaitingJobTriedByNewBinary(t *testing.T) {
 		t.Errorf("tried again a second time: %d requests, then %d", again, n)
 	}
 }
+
+// TestSeasonZeroFolder: a "Season 00" folder of bare numbers is season 1
+// when the series chosen has no specials, for every file of it (one
+// question); a series with specials keeps it as season 0.
+func TestSeasonZeroFolder(t *testing.T) {
+	e := newEnv(t)
+	e.AddRaw(testkit.Media(t, testkit.H264AAC), "hebrew-series/Sisters/Season 00/2.mp4")
+	e.AddRaw(testkit.Media(t, testkit.AV1AAC), "hebrew-series/Sisters/Season 00/3.mp4")
+	e.AddRaw(testkit.Media(t, testkit.AV1Opus), "Breaking Bad/Season 00/1.mkv")
+	if r := e.step(0, "scan"); len(r.Results) != 3 {
+		t.Fatalf("scan: %+v", r.Results)
+	}
+	e.TMDB.AllowUnmatched() // the loose searches of an unclear name
+	a := e.Answer("1\n", "identify", "--json")
+	if n := strings.Count(a.Stderr, "Which title is"); n != 1 {
+		t.Fatalf("asked %d times, want 1:\n%s", n, a.Stderr)
+	}
+	var out struct {
+		Results []struct{ Status, Message string }
+	}
+	if err := json.Unmarshal([]byte(a.Stdout), &out); err != nil {
+		t.Fatalf("%v: %s", err, a.Stdout)
+	}
+	joined := ""
+	for _, r := range out.Results {
+		if r.Status != "done" {
+			t.Errorf("not identified: %+v", r)
+		}
+		joined += r.Message + "\n"
+	}
+	for _, want := range []string{"Sisters S01E02 tt6674356-s01e02", "Sisters S01E03 tt6674356-s01e03",
+		"the series has no specials, so the Season 00 folder is season 1", "Breaking Bad S00E01"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("no %q in:\n%s", want, joined)
+		}
+	}
+}

@@ -144,6 +144,22 @@ func TestSeries(t *testing.T) {
 	}
 }
 
+// TestSeasonFromFolder: whether the season is the folder's or the name's.
+func TestSeasonFromFolder(t *testing.T) {
+	for p, want := range map[string]bool{
+		"Sisters/Season 00/10.mp4":                                   true,
+		"Planet Earth/Specials/E03.mkv":                              true,
+		"Sherlock/Specials/Sherlock.S00E01.The.Abominable.Bride.mkv": false,
+		"Breaking Bad/Season 01/Breaking.Bad.S01E04.mkv":             false,
+		"Planet Earth/Planet.Earth.E03.Caves.mkv":                    false, // no season folder: season 1 by default
+	} {
+		got := Rules{}.Parse(Input{Path: p, Siblings: 11})
+		if got.Episode < 1 || got.SeasonFromFolder != want {
+			t.Errorf("%q: season %d from the folder %v, want %v", p, got.Season, got.SeasonFromFolder, want)
+		}
+	}
+}
+
 func TestNotEpisodes(t *testing.T) {
 	// Numbers that are not episode markers.
 	for _, p := range []string{

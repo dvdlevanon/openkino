@@ -113,7 +113,8 @@ func showKey(j *job.Job, p nameparse.Result) string {
 // as chosen by a person: identify then takes them without asking. A job
 // another process holds is left alone. It returns how many it gave.
 func (e *Env) shareSeries(j *job.Job, m *job.Match) (int, error) {
-	key := showKey(j, e.parse(j))
+	jp := e.parse(j)
+	key := showKey(j, jp)
 	if key == "" {
 		return 0, nil
 	}
@@ -138,6 +139,9 @@ func (e *Env) shareSeries(j *job.Job, m *job.Match) (int, error) {
 		if err == nil && waitsForMatch(o) {
 			om := *m
 			om.Season, om.Episode, om.Replace = p.Season, p.Episode, false
+			if p.SeasonFromFolder && jp.SeasonFromFolder && p.Season == jp.Season {
+				om.Season = m.Season // the folder's season, as read for j ("Season 00" as 1)
+			}
 			om.Reason = "a person chose the series for " + j.Source.Path
 			o.Match, o.Status = &om, job.StatusActive
 			if err = o.Save(); err == nil {
@@ -490,8 +494,36 @@ func (e *Env) accept(ctx context.Context, md provider.MetadataProvider, c provid
 		if m.Episode < 1 {
 			return nil, fmt.Errorf("%s is a series, but the name has no episode number: %w", c.Title, ErrFatal)
 		}
+		if p.Season == 0 && p.SeasonFromFolder {
+			specials, err := hasSpecials(ctx, md, c.IDs)
+			if err != nil {
+				return nil, err
+			}
+			if !specials {
+				m.Season = 1
+				m.Reason += "; the series has no specials, so the Season 00 folder is season 1"
+			}
+		}
 	}
 	return m, nil
+}
+
+// hasSpecials reports whether a series has episodes in season 0. One the
+// provider does not know is taken to have them (the folder is kept).
+func hasSpecials(ctx context.Context, md provider.MetadataProvider, series meta.IDs) (bool, error) {
+	t, err := md.Title(ctx, series, meta.KindSeries, nil)
+	if errors.Is(err, provider.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, s := range t.Seasons {
+		if s.Number == 0 && s.Episodes > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // reIMDbID finds an IMDb title id in an answer: "tt0065462", or a link
