@@ -123,6 +123,18 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 10: a Hebrew title spelt another way (2026-11-30)
+
+- A 1974 Israeli film named in Hebrew, spelt fuller than TMDB has it (an extra א), was asked
+  about with only a wrong candidate: the whole title finds nothing, and of its two words only
+  the one that matches the wrong film was looked up alone; the other has four letters, under
+  the five-letter floor for single words.
+- Hebrew and Arabic are written mostly without vowels, so their words are shorter: a word in
+  those scripts is looked up alone from four letters. The matcher reads a Hebrew geresh (׳) as
+  an apostrophe. The film's original title is then 0.9 alike with the year matching: taken.
+- Tests: `TestSearchLoosely` ("short Hebrew word"), `TestMatch` ("Hebrew spelt fuller"),
+  `TestSimilarity`.
+
 ### After phase 10: a Season 00 folder of a series without specials (2026-11-30)
 
 - A show's episodes came in `Show/Season 00/2.mp4 … 12.mp4`: read as specials S00E02–S00E12 of a

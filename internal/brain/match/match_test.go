@@ -49,6 +49,9 @@ func TestMatch(t *testing.T) {
 		{"wrong year only", Query{Title: "Heat", Year: 2020, Kind: meta.KindMovie}, []provider.Candidate{heat95, heat86}, 949, 0, 0.6, "fit about equally"},
 		{"punctuation and ampersand", Query{Title: "Fast and Furious 6", Year: 2013, Kind: ""}, []provider.Candidate{movie(82992, "Fast & Furious 6", 2013, 50)}, 82992, 0.99, 1, "the title matches"},
 		{"apostrophes", Query{Title: "Oceans Eleven", Year: 2001, Kind: ""}, []provider.Candidate{movie(161, "Ocean's Eleven", 2001, 50)}, 161, 0.99, 1, "the title matches"},
+		{"Hebrew spelt fuller", Query{Title: "צ'ארלי וחצי", Year: 1974, Kind: meta.KindMovie},
+			[]provider.Candidate{{IDs: meta.IDs{TMDB: 13521}, Kind: meta.KindMovie, Title: "Charlie And A Half", OriginalTitle: "צ'רלי וחצי", Year: 1974},
+				movie(27331, "Charley Varrick", 1973, 10)}, 13521, AutoAccept, 1, "the title is close"},
 		{"none", Query{Title: "Heat", Year: 1995, Kind: ""}, nil, 0, 0, 0, "no candidates"},
 		// Only one has the title and the year exactly: clear, though the
 		// runner-up is close.
@@ -111,6 +114,8 @@ func TestSimilarity(t *testing.T) {
 		{"The Matrix", "The Matrix Reloaded", 0.6, 0.7},
 		{"Heat", "Something Else", 0, 0.3},
 		{"היט", "היט", 1, 1},
+		{"צ'רלי וחצי", "צ׳רלי וחצי", 1, 1},        // apostrophe or geresh
+		{"צ'ארלי וחצי", "צ'רלי וחצי", 0.85, 0.95}, // spelt fuller
 		{"", "Heat", 0, 0},
 	}
 	for _, tt := range tests {

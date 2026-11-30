@@ -46,6 +46,8 @@ func TestSearchLoosely(t *testing.T) {
 	liaisons := movieCand(859, "Dangerous Liaisons", 1988)
 	betrayed := movieCand(598439, "Betrayed", 2020)
 	betrayed.OriginalTitle = "Den største forbrytelsen"
+	charlie := movieCand(13521, "Charlie And A Half", 1974)
+	charlie.OriginalTitle = "צ'רלי וחצי"
 	tests := []struct {
 		name   string
 		p      nameparse.Result
@@ -84,6 +86,14 @@ func TestSearchLoosely(t *testing.T) {
 			found:  map[string][]provider.Candidate{"Forbrytelsen|2020|": {betrayed}},
 			want:   []int64{598439},
 			lastAt: "Forbrytelsen|2020|",
+		},
+		{
+			// Hebrew spelt fuller than TMDB has it; its words are short.
+			name:   "short Hebrew word",
+			p:      nameparse.Result{Kind: meta.KindMovie, Title: "צ'ארלי וחצי", Year: 1974},
+			found:  map[string][]provider.Candidate{"וחצי|1974|": {charlie}},
+			want:   []int64{13521},
+			lastAt: "וחצי|1974|",
 		},
 		{
 			// Without a year a single word finds too much: not looked up.

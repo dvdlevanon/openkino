@@ -303,8 +303,9 @@ func normalize(s string) string {
 		switch {
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
 			b.WriteRune(r)
-		case r == '\'' || r == '’':
-			// "Ocean's" and "Oceans" are the same word.
+		case r == '\'' || r == '’' || r == '׳':
+			// "Ocean's" and "Oceans" are the same word; so are "צ'רלי"
+			// and "צ׳רלי" (a Hebrew geresh).
 		default:
 			b.WriteByte(' ')
 		}

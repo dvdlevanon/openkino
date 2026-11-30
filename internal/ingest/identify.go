@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dvdlevanon/openkino/internal/brain/match"
@@ -388,8 +389,21 @@ func betterThan(ranked []match.Scored, c provider.Candidate) bool {
 
 var reDigitLetter = regexp.MustCompile(`(\d)(\pL)`)
 
-// minWord is the shortest word search looks up on its own.
-const minWord = 5
+// minWord is the shortest word search looks up on its own. Hebrew and
+// Arabic are written mostly without vowels, so their words are shorter:
+// "וחצי" (four letters) is as telling as "Dangerous".
+const minWord, minWordAbjad = 5, 4
+
+func longWord(w string) bool {
+	n := minWord
+	for _, r := range w {
+		if unicode.In(r, unicode.Hebrew, unicode.Arabic) {
+			n = minWordAbjad
+			break
+		}
+	}
+	return utf8.RuneCountInString(w) >= n
+}
 
 // search finds candidates for a parsed name, more loosely until one is
 // clear: the name as parsed; without its year (sometimes an upload's or a
@@ -434,7 +448,7 @@ func search(ctx context.Context, md provider.MetadataProvider, p nameparse.Resul
 	// finds it. Short words ("the", "den") find too much.
 	if p.Year != 0 && len(words) > 1 {
 		for _, w := range words {
-			if utf8.RuneCountInString(w) >= minWord {
+			if longWord(w) {
 				queries = append(queries, provider.Query{Title: w, Year: p.Year, Kind: loose})
 			}
 		}
