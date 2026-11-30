@@ -347,3 +347,73 @@ func TestUIJourneyPortraits(t *testing.T) {
 	pb.wait(tall(`a.card .collage`))
 	pb.noHorizontalScroll()
 }
+
+// TestSeriesPage: the API's series with the profile's place in them, and
+// the page: in the header, "Your series" with a button that plays the next
+// episode, the filters and sort in the URL.
+func TestSeriesPage(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	type card struct {
+		Title    summaryJSON `json:"title"`
+		Seasons  int         `json:"seasons"`
+		Episodes int         `json:"episodes"`
+		Watched  int         `json:"watched"`
+		Status   string      `json:"status"`
+		Next     *struct {
+			VideoID string `json:"video_id"`
+			Season  int    `json:"season"`
+			Number  int    `json:"number"`
+		} `json:"next"`
+	}
+	read := func() card {
+		t.Helper()
+		var out struct {
+			Series []card `json:"series"`
+		}
+		s.get("/api/series", dana, http.StatusOK, &out)
+		if len(out.Series) != 1 || out.Series[0].Title.ID != "tt0903747" {
+			t.Fatalf("series: %+v", out.Series)
+		}
+		return out.Series[0]
+	}
+	if c := read(); c.Status != "not-started" || c.Seasons != 1 || c.Episodes != 1 || c.Watched != 0 || c.Next == nil || c.Next.VideoID != "tt0903747-s01e04" {
+		t.Errorf("not started: %+v", c)
+	}
+	s.do(http.MethodPut, "/api/progress/tt0903747-s01e04", dana, map[string]int64{"position_ms": 500, "duration_ms": 2000}, nil)
+	if c := read(); c.Status != "watching" || c.Next == nil || c.Next.Season != 1 || c.Next.Number != 4 {
+		t.Errorf("part way: %+v", c)
+	}
+
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.click(`header nav a[href="/series"]`)
+	b.wait(`location.pathname === "/series"`)
+	b.see("Your series")
+	b.wait(`!!document.querySelector('[aria-labelledby="series-yours"] a.card[href="/title/tt0903747?season=1"]')`)
+	b.see("S1 E4")
+	b.wait(`!!document.querySelector('a[data-series="tt0903747"]')`)
+	b.click(`a.pill[href="/series?status=finished"]`)
+	b.wait(`location.search === "?status=finished" && !document.querySelector('a[data-series]')`)
+	b.see("No series here.")
+	b.click(`a.pill[href="/series?status=watching"]`)
+	b.wait(`!!document.querySelector('a[data-series="tt0903747"]')`)
+	b.open("/series")
+	b.click(`a[data-next="tt0903747-s01e04"]`)
+	b.wait(`location.pathname === "/watch/tt0903747-s01e04"`)
+
+	// Watched to the end: finished, no longer in "Your series".
+	s.do(http.MethodPut, "/api/progress/tt0903747-s01e04", dana, map[string]int64{"position_ms": 1990, "duration_ms": 2000}, nil)
+	if c := read(); c.Status != "finished" || c.Next != nil || c.Watched != 1 {
+		t.Errorf("finished: %+v", c)
+	}
+	b.open("/series")
+	b.wait(`!!document.querySelector('a[data-series="tt0903747"]') && !document.querySelector('#series-yours')`)
+
+	pb := s.browser(phone)
+	pb.as("Dana")
+	pb.click(`.tabbar a[href="/series"]`)
+	pb.wait(`location.pathname === "/series"`)
+	pb.wait(`!!document.querySelector('a[data-series="tt0903747"]')`)
+	pb.noHorizontalScroll()
+}

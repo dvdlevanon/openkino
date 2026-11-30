@@ -101,6 +101,28 @@
 - The server serves a waiting video with its own content type (`video/x-matroska`, …); the
   browser plays it or shows its error.
 
+### After phase 10: a Series page (2026-11-30)
+
+- Series in the navigation between Browse and Journeys (and the phone tab bar, now six tabs),
+  taking back the 2026-11-24 decision that left it out.
+- `GET /api/series`: every series with its seasons and episodes in the library, episodes
+  watched, status (not started, watching, finished), the next episode (`nextEpisode`, as the
+  series page's "Play") and the latest activity; watching first, latest first, then most
+  recently added.
+- `/series`: "Your series" (watching), each poster opening the series page at the next
+  episode's season and a ▶ "S2 E5" button that plays it (posters still never play). Then all
+  series as posters with their size and, once started, a bar and "3 of 12 watched". Filters
+  (all, not started, watching, finished) and sort (recently added, name, year) are links, in the
+  URL. English and Hebrew.
+- A layout trap found on the way: the app's global `.bar` (the progress bar, 4 px and clipped)
+  hid a row of filter links that a page had also called `bar`.
+- Tests: e2e `TestSeriesPage` (the API through not started, part way and finished; the header
+  link, the next-episode button, the filters; the phone's tab).
+- With six sections the top bar wraps at the Large size, and the icons wrapped one by one: the
+  theme drawer, which opens towards the start of the line from its button, went off the screen
+  (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
+  keep to the end of their line.
+
 ### After phase 10: a Season 00 folder of a series without specials (2026-11-30)
 
 - A show's episodes came in `Show/Season 00/2.mp4 … 12.mp4`: read as specials S00E02–S00E12 of a

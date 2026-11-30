@@ -12,6 +12,7 @@
   import Queue from './pages/Queue.svelte';
   import Admin from './pages/Admin.svelte';
   import People from './pages/People.svelte';
+  import SeriesList from './pages/SeriesList.svelte';
   import Journeys from './pages/Journeys.svelte';
   import JourneyKind from './pages/JourneyKind.svelte';
   import Journey from './pages/Journey.svelte';
@@ -35,6 +36,7 @@
     ['/queue', Queue],
     ['/admin', Admin],
     ['/people', People],
+    ['/series', SeriesList],
     ['/journeys', Journeys],
     ['/journeys/:kind', JourneyKind],
     ['/journeys/:kind/:group', JourneyKind],

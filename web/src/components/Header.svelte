@@ -13,6 +13,7 @@
   const nav = [
     { label: t('nav.home'), href: links.home(), on: () => router.path === '/' },
     { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' },
+    { label: t('nav.series'), href: links.series(), on: () => router.path === '/series' },
     { label: t('nav.journeys'), href: links.journeys(), on: () => router.path.startsWith('/journey') },
     { label: t('nav.people'), href: links.people(), on: () => router.path === '/people' },
     { label: t('nav.history'), href: links.history(), on: () => router.path === '/history' },
@@ -56,20 +57,22 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
     <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
   </form>
-  <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
-  </button>
-  <LangMenu />
-  <ThemeMenu />
-  <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
-  </a>
-  <a class="queue" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
-  </a>
-  <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
-    <Avatar profile={session.profile} size={40} />
-  </a>
+  <div class="tools">
+    <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+    </button>
+    <LangMenu />
+    <ThemeMenu />
+    <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
+    </a>
+    <a class="queue" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
+    </a>
+    <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
+      <Avatar profile={session.profile} size={40} />
+    </a>
+  </div>
 </header>
 
 <style>
@@ -82,10 +85,14 @@
   nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
   nav a.on { color: var(--accent); }
   .grow { flex: 1 1 40px; }
+  /* The search box gives way first, so the bar stays on one line; when
+     it still wraps (a large UI size), the icons move together and keep to
+     the end of their line, where their drawers open towards the start. */
   form {
-    display: flex; align-items: center; gap: 8px; height: 44px; width: 280px; max-width: 100%;
+    display: flex; align-items: center; gap: 8px; height: 44px; flex: 0 1 280px; min-width: 150px; max-width: 100%;
     padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
   }
+  .tools { display: flex; align-items: center; gap: 32px; margin-inline-start: auto; flex-shrink: 0; }
   input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; }
   .queue {
     display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
@@ -107,6 +114,7 @@
     .find { display: inline-flex; }
     .logo { font-size: 20px; }
     .queue, .find, .me { flex-shrink: 0; }
+    .tools { gap: 6px; }
   }
   /* Narrow phones: six icons fill the bar; the tab bar's Home is the way
      home, and Home has its own shuffle button. */

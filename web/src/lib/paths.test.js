@@ -22,6 +22,8 @@ test('query and links', () => {
   assert.equal(links.watch('tt1-s01e04', 65), '/watch/tt1-s01e04?t=65');
   assert.equal(links.watch('tt1'), '/watch/tt1');
   assert.equal(links.browse({ genre: 'crime', decade: 1990 }), '/browse?genre=crime&decade=1990');
+  assert.equal(links.series(), '/series');
+  assert.equal(links.series('watching', 'name'), '/series?status=watching&sort=name');
   assert.equal(links.journeys(), '/journeys');
   assert.equal(links.journeys('era'), '/journeys/era');
   assert.equal(links.journeys('era', '1990'), '/journeys/era/1990');

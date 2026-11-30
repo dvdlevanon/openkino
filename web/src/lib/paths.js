@@ -47,6 +47,8 @@ export const links = {
   person: (id) => '/person/' + seg(id),
   company: (id) => '/company/' + seg(id),
   browse: (params = {}) => '/browse' + query(params),
+  // series: the Series page; status filters it, sort orders it.
+  series: (status, sort) => '/series' + query({ status, sort }),
   // people is the people browser; role is actor (the default), director,
   // writer or producer.
   people: (role) => '/people' + query({ role: role === 'actor' ? '' : role }),

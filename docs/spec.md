@@ -281,6 +281,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | --- | --- |
 | `GET /api/profiles` | Profiles for the picker |
 | `PUT /api/profiles/{id}/subtitle-style` | Save size, colour, outline, font |
+| `GET /api/series` | Every series: seasons and episodes in the library, episodes watched, not started / watching / finished, the next episode, the latest activity |
 | `GET /api/journeys` | The profile's unfinished journeys with their next title, and the kinds with their counts and posters |
 | `GET /api/journeys?kind=` | A kind's groups (eras, topics) and journeys, with the profile's progress; `&group=` narrows to one group |
 | `GET /api/journeys/{id}` | A journey: its titles in order, each seen this time or watched before, the next one, whether it is the profile's |
@@ -331,9 +332,10 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
 | Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first |
 | Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
+| Series | Every series in the library. On top, "Your series": the ones the profile is part way through, the latest watched first, each with a ▶ button for its next episode ("S2 E5") that plays it; the poster opens the series page at that season. Then all series as posters with their seasons and episodes in the library and, once started, a bar of the episodes watched. Filters: all, not started, watching, finished; sort: recently added (the default), name, year. All in the URL |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
-| Navigation | Home, Browse (movies and series, filtered by type there), Journeys, People, History; no separate Movies and Series entries |
+| Navigation | Home, Browse (movies and series, filtered by type there), Series, Journeys, People, History |
 
 **Behaviour**
 
@@ -505,6 +507,7 @@ None right now.
 | 2026-11-23 | Phase 1 review: HLG is kept as HLG (like HDR10); Dolby Vision 8.1/7 keep their HDR10 base layer; sync anchor times are in the subtitle's own timeline |
 | 2026-11-23 | Phase 2 review: extra subcommands `jobs` (lists jobs; feeds ingest.sh and its summary) and `subs requests` (runs queued subtitle searches) |
 | 2026-11-25 | After phase 10: `scan` sweeps raw/ folders left behind after placing (no job, no video) into trash/ |
+| 2026-11-30 | Series get their own page in the navigation (next to Browse): the series the profile is watching with a play button for the next episode, then all series with their progress; this takes back the 2026-11-24 decision that left Series out of the navigation |
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
