@@ -57,6 +57,10 @@ export const links = {
   // journeys: the kinds; a kind (with a group for eras); one journey.
   journeys: (kind, group) => '/journeys' + (kind ? '/' + seg(kind) + (group ? '/' + seg(group) : '') : ''),
   journey: (id) => '/journey/' + seg(id),
+  // shelves: the Shelves page; tab is a kind, "complete" or "missing" (the
+  // shopping list). shelf: one shelf.
+  shelves: (tab) => '/shelves' + query({ tab }),
+  shelf: (id) => '/shelf/' + seg(id),
   // play is where a journey's title plays: a movie in the player, a
   // series on its page (which offers its next episode).
   play: (title) => (title.kind === 'series' ? links.title(title.id) : links.watch(title.id)),

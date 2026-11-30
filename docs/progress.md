@@ -58,7 +58,7 @@
 | 50 | Journeys: the UI (Journeys page, a kind, a journey; navigation and tab bar) | done | Browser test `TestUIJourneys` |
 | 53 | Shelves: filmographies and missing cards (`shelves`) | done | See below. e2e `TestShelvesFetch`; unit `TestFilmography` (tmdb), `TestCounts`, `TestPick` (shelf) |
 | 54 | Shelves: `ShelfMaker` (directors), stars, unwanted, the API | done | See below. e2e `TestAPIShelves`; unit `TestMake`, `TestStars`, `TestWants` (shelf), `TestUnwanted` (state) |
-| 55 | Shelves: the UI (History moves to the profile's page) | planned | |
+| 55 | Shelves: the UI (History becomes a top-bar icon) | done | See below. Browser test `TestUIShelves`; `TestUIHistory` clicks the icon |
 | 56 | Shelves: IMDb lists | planned | |
 | 57 | Shelves: producers, franchises, series seasons | planned | |
 | 58 | Shelves: actors | planned | |
@@ -128,6 +128,19 @@
   theme drawer, which opens towards the start of the line from its button, went off the screen
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
+
+### Task 55: the Shelves UI (2026-11-30)
+
+- Shelves in the navigation (between Journeys and People) and the phone's tab bar; History is
+  an icon in the top bar (on a narrow phone it takes the admin icon's place).
+- `/shelves` (`?tab=` a kind, `complete`, `missing`): cards with the person's photo (else a poster),
+  stars (`Stars.svelte`; gold ones glow), "3 of 4" and how many are missing; the shopping list:
+  every missing film by priority, "Completes Michael Mann" or "Michael Mann: 3 missing", its IMDb
+  id, and "Copy the list" (the Clipboard API where allowed, else a selected textarea, which works
+  on a plain-HTTP LAN address).
+- `/shelf/{id}`: the films in order; owned ones as posters (a gold rim when gold), missing ones
+  greyed with a "Missing" badge; a missing one opens its details (runtime, rating, IMDb id,
+  overview) with "Don't want"; unwanted ones in a fold with "Want again". English and Hebrew.
 
 ### Task 54: ShelfMaker, stars, unwanted, the API (2026-11-30)
 

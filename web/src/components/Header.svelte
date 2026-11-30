@@ -15,8 +15,8 @@
     { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' },
     { label: t('nav.series'), href: links.series(), on: () => router.path === '/series' },
     { label: t('nav.journeys'), href: links.journeys(), on: () => router.path.startsWith('/journey') },
+    { label: t('nav.shelves'), href: links.shelves(), on: () => router.path.startsWith('/shel') },
     { label: t('nav.people'), href: links.people(), on: () => router.path === '/people' },
-    { label: t('nav.history'), href: links.history(), on: () => router.path === '/history' },
   ];
 
   // Results follow the typing; the search page replaces itself as it goes.
@@ -63,10 +63,13 @@
     </button>
     <LangMenu />
     <ThemeMenu />
+    <a class="queue history" class:on={router.path === '/history'} href={links.history()} aria-label={t('nav.history')} title={t('nav.history')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4"></path></svg>
+    </a>
     <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
     </a>
-    <a class="queue" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
+    <a class="queue admin" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
     </a>
     <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
@@ -117,8 +120,9 @@
     .tools { gap: 6px; }
   }
   /* Narrow phones: six icons fill the bar; the tab bar's Home is the way
-     home, and Home has its own shuffle button. */
+     home, Home has its own shuffle button, and the admin page is for a
+     bigger screen. */
   @media (max-width: 480px) {
-    .logo, .shuffle { display: none; }
+    .logo, .shuffle, .admin { display: none; }
   }
 </style>

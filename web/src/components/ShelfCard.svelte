@@ -1,0 +1,32 @@
+<script>
+  import Collage from './Collage.svelte';
+  import Stars from './Stars.svelte';
+  import { links } from '../lib/paths.js';
+  import { t } from '../lib/i18n.js';
+  // A shelf as a card: the person's photo (else posters), name, how full
+  // it is and its stars.
+  let { shelf } = $props();
+</script>
+
+<a class="card" class:complete={shelf.complete} class:gold={shelf.gold} href={links.shelf(shelf.id)} data-shelf={shelf.id}>
+  <Collage posters={shelf.posters} photo={shelf.photo} label={shelf.label} portrait />
+  <span class="name" dir="auto">{shelf.label}</span>
+  <span class="row">
+    <Stars stars={shelf.stars} gold={shelf.gold} size={16} />
+    <span class="count">{t('shelves.have', { have: shelf.have, total: shelf.have + shelf.want })}</span>
+  </span>
+  <span class="sub">{shelf.complete ? t('shelves.complete') : t('shelves.missing-n', { n: shelf.want })}</span>
+</a>
+
+<style>
+  .card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .card :global(.collage) { transition: transform 0.15s; }
+  .card:hover :global(.collage) { transform: scale(1.02); }
+  .card.gold :global(.collage) { box-shadow: 0 0 0 3px #e8b93c; }
+  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card:hover .name { color: var(--accent); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .count { font-size: 13px; font-weight: 600; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .complete .sub { color: var(--accent); font-weight: 600; }
+</style>

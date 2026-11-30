@@ -8,8 +8,8 @@
     { label: t('nav.browse'), href: links.browse(), on: router.path === '/browse', icon: 'M4 6h16M4 12h16M4 18h10' },
     { label: t('nav.series'), href: links.series(), on: router.path === '/series', icon: 'M3 7h18v12H3zM8 3l4 4 4-4' },
     { label: t('nav.journeys'), href: links.journeys(), on: router.path.startsWith('/journey'), icon: 'M3 18c3 0 4-3 6-6s3-6 6-6h6M17 2l4 4-4 4M3 6h3M9 18h12' },
+    { label: t('nav.shelves'), href: links.shelves(), on: router.path.startsWith('/shel'), icon: 'M3 4h18M3 12h18M3 20h18M6 4v8M10 4v8M15 12v8M19 12v8' },
     { label: t('nav.people'), href: links.people(), on: router.path === '/people', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M16 3.5a4 4 0 0 1 0 7M18 14a6 6 0 0 1 4 6v1' },
-    { label: t('nav.history'), href: links.history(), on: router.path === '/history', icon: 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4' },
   ]);
 </script>
 

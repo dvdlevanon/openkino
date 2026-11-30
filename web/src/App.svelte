@@ -16,6 +16,8 @@
   import Journeys from './pages/Journeys.svelte';
   import JourneyKind from './pages/JourneyKind.svelte';
   import Journey from './pages/Journey.svelte';
+  import Shelves from './pages/Shelves.svelte';
+  import Shelf from './pages/Shelf.svelte';
   import Watch from './pages/Watch.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
@@ -41,6 +43,8 @@
     ['/journeys/:kind', JourneyKind],
     ['/journeys/:kind/:group', JourneyKind],
     ['/journey/:id', Journey],
+    ['/shelves', Shelves],
+    ['/shelf/:id', Shelf],
     ['/watch/:videoId', Watch],
   ];
 

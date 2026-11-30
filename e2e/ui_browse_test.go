@@ -132,7 +132,7 @@ func TestUIHistory(t *testing.T) {
 	s.do(http.MethodPut, "/api/progress/tt0903747-s01e04", dana, map[string]int64{"position_ms": 500, "duration_ms": 2000}, nil)
 	b := s.browser(desktop)
 	b.as("Dana")
-	b.clickText("History")
+	b.click(`header a[href="/history"]`) // an icon beside the profile
 	b.wait(`location.pathname === "/history"`)
 	b.see("Breaking Bad")
 	b.see("S1 E4: Cancer Man")

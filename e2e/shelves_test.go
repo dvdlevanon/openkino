@@ -265,3 +265,51 @@ func TestAPIShelves(t *testing.T) {
 		t.Errorf("after placing: %+v", c)
 	}
 }
+
+// TestUIShelves: Shelves in the navigation; Mann's card (2 stars, 3 of
+// 4); his shelf with The Insider greyed; its details and "Don't want"
+// complete the shelf (3 stars), "Want again" from the fold takes it back;
+// the shopping list says it completes Mann. On a phone, the tab bar.
+func TestUIShelves(t *testing.T) {
+	e := shelvesEnv(t)
+	e.shelves()
+	if r := e.Run("build"); r.Code != 0 {
+		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
+	}
+	s := e.serve()
+	s.newProfile("Dana")
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.click(`header nav a[href="/shelves"]`)
+	b.wait(`location.pathname === "/shelves"`)
+	b.wait(`document.querySelector('[data-shelf="director-nm0000520"] [data-stars]')?.dataset.stars === "2"`)
+	b.see("Michael Mann")
+	b.see("3 of 4")
+	b.shot("shelves")
+	b.click(`[data-shelf="director-nm0000520"]`)
+	b.wait(`location.pathname === "/shelf/director-nm0000520"`)
+	b.wait(`document.querySelectorAll('[data-owned]').length === 3 && !!document.querySelector('[data-missing="tt0140352"]')`)
+	b.see("Films directed by Michael Mann")
+
+	b.click(`[data-missing="tt0140352"]`)
+	b.wait(`!!document.querySelector('[data-details="tt0140352"]')`)
+	b.see("A research chemist")
+	b.shot("shelf")
+	b.clickText("Don't want")
+	b.wait(`document.querySelector('h1 + p + p [data-stars], .state [data-stars]')?.dataset.stars === "3" && !document.querySelector('[data-missing]')`)
+	b.see("Not wanted (1)")
+	b.click(`.fold summary`)
+	b.clickText("Want again")
+	b.wait(`!!document.querySelector('[data-missing="tt0140352"]') && document.querySelector('.state [data-stars]').dataset.stars === "2"`)
+
+	b.open("/shelves?tab=missing")
+	b.wait(`!!document.querySelector('[data-want="tt0140352"]')`)
+	b.see("Completes Michael Mann")
+	b.shot("list")
+
+	p := s.browser(phone)
+	p.as("Dana")
+	p.click(`.tabbar a[href="/shelves"]`)
+	p.wait(`!!document.querySelector('[data-shelf="director-nm0000520"]')`)
+	p.shot("phone")
+}

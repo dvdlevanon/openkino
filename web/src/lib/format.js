@@ -100,3 +100,31 @@ export function initials(name) {
   const last = words.length > 1 ? Array.from(words.at(-1))[0] : '';
   return (first + last).toUpperCase();
 }
+
+// copyText puts text on the clipboard: the Clipboard API where the page may
+// use it (HTTPS, localhost), else the older way through a selected
+// textarea, which works on a plain-HTTP LAN address too.
+export async function copyText(text) {
+  if (globalThis.navigator?.clipboard && globalThis.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through
+    }
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } finally {
+    area.remove();
+  }
+  return ok;
+}
