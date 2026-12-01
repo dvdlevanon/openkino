@@ -589,6 +589,8 @@ export default {
   "admin.days": ({ n }) => `${n} ימים`,
   "links.title": 'מסעות ומדפים',
   "links.journey": 'מסע',
+  "journeys.road-start": 'התחלה',
+  "journeys.road-finish": 'סיום',
   "links.shelves": 'על המדפים האלה',
   "links.on-journeys": 'במסעות האלה',
   "links.at": ({ at, count }) => `כותר ${at} מתוך ${count}`,

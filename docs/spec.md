@@ -407,7 +407,7 @@ Directors, actors and eras come from the catalog as it is. Franchises and topics
 | --- | --- |
 | Journeys | A strip "Continue your journeys": the profile's unfinished journeys, the one with the latest activity first, each with its next title, one click to play. Then a tile per kind, with a collage of posters and how many journeys it has |
 | A kind | A card per journey (photo or posters, name, title count, "3 of 6" when the profile's); its own first, then the biggest. Eras and topics show their groups (decades, broad topics) first, one click to their journeys |
-| A journey | Its name and why it exists ("6 films directed by Quentin Tarantino"), a big Continue (or Start, or Start again), then the titles in order, each marked seen this time or watched before. Breadcrumbs: Journeys › Directors › Quentin Tarantino |
+| A journey | Its name and why it exists ("6 films directed by Quentin Tarantino"), a big Continue (or Start, or Start again), then the titles in order as a road from Start to Finish: each title a checkpoint with its card outside the road, a check on those seen this time ("watched before" on the card), the road painted up to the last one seen, the next one pulsing; Finish turns gold when the journey is done. Wide screens swing the road between two lanes; phones keep it at the edge. Breadcrumbs: Journeys › Directors › Quentin Tarantino |
 
 Play goes to the player for a movie, to the series' page for a series.
 

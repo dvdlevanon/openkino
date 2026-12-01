@@ -150,6 +150,12 @@
   with posters (`PersonPaths.svelte`): a journey starts or continues from there, a shelf shows its
   stars and what is missing. The wooden ledge became a display case (velvet, brass rim, glass,
   a brass nameplate with the name and stars on the card; glowing when complete, gilded when gold).
+- The journey page's list became a road (`Road.svelte`, an SVG drawn from the page's width): it
+  winds from Start to Finish, each title a checkpoint with its card outside the road; seen ones are
+  checked and the road up to the last one is painted (drawn in as the page opens), the next one
+  pulses, and Finish is gilded when the journey is done. Right to left mirrors it.
+- Noticed: "Mark as watched" keeps the saved position, so a film opened part way and then marked
+  watched still counts as watching again, and a journey does not count it. Not changed.
 
 ### After phase 13: shelves says how it goes (2026-11-30)
 

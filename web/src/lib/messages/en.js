@@ -591,6 +591,8 @@ export default {
   "admin.days": ({ n }) => `${n} days`,
   "links.title": 'Journeys and shelves',
   "links.journey": 'Journey',
+  "journeys.road-start": 'Start',
+  "journeys.road-finish": 'Finish',
   "links.shelves": 'On these shelves',
   "links.on-journeys": 'On these journeys',
   "links.at": ({ at, count }) => `Title ${at} of ${count}`,

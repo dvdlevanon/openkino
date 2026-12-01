@@ -279,7 +279,7 @@ func TestAPIJourneyGroups(t *testing.T) {
 // next one, and the journey page says where Dana is.
 func TestUIJourneys(t *testing.T) {
 	s := journeysEnv(t)
-	s.newProfile("Dana")
+	dana := s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.as("Dana")
 	b.click(`header nav a[href="/journeys"]`)
@@ -306,6 +306,16 @@ func TestUIJourneys(t *testing.T) {
 	b.click(`[aria-labelledby="journeys-continue"] a.which`)
 	b.wait(`location.pathname === "/journey/director-nm0000520"`)
 	b.see("Continue: Thief")
+	// The road: Thief watched is checked and the road to it painted;
+	// Heat is next.
+	if code := s.do(http.MethodPut, "/api/progress/tt0083190", dana, map[string]int64{"position_ms": 60000, "duration_ms": 60000}, nil); code != 200 {
+		t.Fatalf("progress: %d", code) // played to the end (the player saved a part-way position when Start opened it)
+	}
+	b.open("/journey/director-nm0000520")
+	b.wait(`!!document.querySelector('[data-road] li.seen[data-step="tt0083190"] .node svg') && !!document.querySelector('[data-road] li.next[data-step="tt0113277"]') && !!document.querySelector('[data-road] path.done')`)
+	b.wait(`!document.querySelector('[data-finish]')`)
+	b.eval(`new Promise(r => { document.querySelector('[data-road]').scrollIntoView(); setTimeout(() => r(true), 1700) })`)
+	b.shot("road")
 	b.see("Leave this journey")
 	b.clickText("Leave this journey")
 	b.see("Start")
@@ -320,7 +330,10 @@ func TestUIJourneys(t *testing.T) {
 	pb.noHorizontalScroll()
 	pb.open("/journey/director-nm0000520")
 	pb.see("Michael Mann")
+	pb.wait(`document.querySelectorAll('[data-road] li').length === 3`)
 	pb.noHorizontalScroll()
+	pb.eval(`(document.querySelector('[data-road]').scrollIntoView(), true)`)
+	pb.shot("road-phone")
 }
 
 // TestUIJourneyPortraits: a person's journey is framed like a poster
