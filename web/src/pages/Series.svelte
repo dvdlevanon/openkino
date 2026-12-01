@@ -5,6 +5,7 @@
   import Poster from '../components/Poster.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import Row from '../components/Row.svelte';
+  import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -163,6 +164,7 @@
       {/each}
     </Row>
   {/if}
+  <Links url={'/api/titles/' + encodeURIComponent(title.id) + '/links'} />
   <Credits {title} />
 </div>
 

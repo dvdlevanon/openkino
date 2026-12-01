@@ -1,6 +1,7 @@
 <script>
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
+  import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -65,6 +66,7 @@
         {#if person.bio}<p class="bio" dir="auto">{person.bio}</p>{/if}
       </div>
     </section>
+    <Links url={'/api/people/' + encodeURIComponent(id) + '/links'} />
     <section class="titles">
       <div class="bar-row">
         <h2>{t('library.in')} · {titles.length}</h2>

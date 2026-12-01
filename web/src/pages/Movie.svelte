@@ -5,6 +5,7 @@
   import UpNext from '../components/UpNext.svelte';
   import EncodeNext from '../components/EncodeNext.svelte';
   import TechDetails from '../components/TechDetails.svelte';
+  import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
@@ -63,6 +64,7 @@
     </div>
     <UpNext items={title.up_next} />
   </div>
+  <Links url={'/api/titles/' + encodeURIComponent(title.id) + '/links'} />
   <Credits {title} />
   {#if video}
     <details class="geek">

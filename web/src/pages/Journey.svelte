@@ -5,6 +5,7 @@
   import Poster from '../components/Poster.svelte';
   import Collage from '../components/Collage.svelte';
   import Crumbs from '../components/Crumbs.svelte';
+  import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { navigate } from '../lib/router.svelte.js';
@@ -67,6 +68,7 @@
       <div class="words">
         <h1 dir="auto">{label}</h1>
         <p class="muted">{journeyReason(j)}</p>
+        {#if j.args?.person_id}<a class="who" href={links.person(j.args.person_id)} data-person-link>{t('links.person', { name: j.args.person })}</a>{/if}
         {#if j.started}
           <p class="mine">{j.finished ? t('journeys.finished') : t('journeys.progress', { seen: j.seen, count: j.count })}</p>
         {/if}
@@ -107,6 +109,7 @@
         </li>
       {/each}
     </ol>
+    {#if j.args?.person_id}<Links url={'/api/people/' + encodeURIComponent(j.args.person_id) + '/links'} notJourney={j.id} />{/if}
   {:else if !error}
     <p class="muted" aria-busy="true">{t('loading')}</p>
   {/if}
@@ -120,6 +123,8 @@
   h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.05; }
   .words p { margin: 0; }
   .mine { color: var(--accent); font-weight: 600; }
+  .who { align-self: flex-start; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .who:hover { color: var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
   .big { min-height: 52px; font-size: 16px; }
   .steps { list-style: none; margin: 36px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }

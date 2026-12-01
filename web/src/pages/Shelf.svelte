@@ -6,6 +6,7 @@
   import Collage from '../components/Collage.svelte';
   import Crumbs from '../components/Crumbs.svelte';
   import Stars from '../components/Stars.svelte';
+  import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { t, has } from '../lib/i18n.js';
@@ -69,6 +70,7 @@
           <span class="muted">· {sh.complete ? t('shelves.complete') : t('shelves.missing-n', { n: sh.want })}</span>
         </p>
         {#if sh.gold}<p class="goldnote">{t('shelves.gold')}</p>{/if}
+        {#if sh.args?.person_id}<a class="who" href={links.person(sh.args.person_id)} data-person-link>{t('links.person', { name: sh.args.name })}</a>{/if}
       </div>
     </header>
 
@@ -124,12 +126,15 @@
         </ul>
       </details>
     {/if}
+    {#if sh.args?.person_id}<Links url={'/api/people/' + encodeURIComponent(sh.args.person_id) + '/links'} notShelf={sh.id} />{/if}
   {:else if !error}
     <p class="muted" aria-busy="true">{t('loading')}</p>
   {/if}
 </div>
 
 <style>
+  .who { align-self: flex-start; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .who:hover { color: var(--accent); }
   .top { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-end; margin-bottom: 32px; }
   .pic { width: 180px; }
   .words { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; }

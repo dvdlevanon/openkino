@@ -129,6 +129,16 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: everything links (2026-12-01)
+
+- A title's page and a person's page have a row "Journeys and shelves": the journeys and shelves
+  the title is on (`GET /api/titles/{id}/links`), or the person's (`GET /api/people/{id}/links`).
+  Each card says Journey or Shelf: a director's journey and shelf have the same name and picture.
+- A person's journey and shelf link to the person ("All about …") and show the person's row,
+  without themselves. A journey and a shelf of one person share an id (`director-nm…`), so the
+  row leaves out a journey and a shelf apart.
+- Tests: e2e `TestLinks` (both endpoints; title › shelf › journey › person in the browser).
+
 ### After phase 13: shelves says how it goes (2026-11-30)
 
 - The first `shelves` on a real library (487 people, some 2,000 cards) ran for half an hour
