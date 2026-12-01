@@ -38,6 +38,9 @@ type profileView struct {
 	// UISize is how big the web UI is drawn: small, normal or large; ""
 	// means normal.
 	UISize string `json:"ui_size"`
+	// Show is which titles lists show: "playable" (only those a browser
+	// plays now) or "" (all).
+	Show string `json:"show"`
 	// HomeSeed orders the home rows; POST …/shuffle picks a new one.
 	HomeSeed int64 `json:"home_seed"`
 }
@@ -50,7 +53,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, HomeSeed: p.HomeSeed,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, Show: p.Show, HomeSeed: p.HomeSeed,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 
@@ -891,7 +894,7 @@ func (s *Server) getSearch(w http.ResponseWriter, r *http.Request) {
 	for _, h := range hits {
 		switch h.Kind {
 		case catalog.HitTitle:
-			if t, ok := lib.titles[h.ID]; ok && !slices.ContainsFunc(out.Titles, func(x titleSummary) bool { return x.ID == t.ID }) {
+			if t, ok := lib.titles[h.ID]; ok && !lib.hidden[t.ID] && !slices.ContainsFunc(out.Titles, func(x titleSummary) bool { return x.ID == t.ID }) {
 				out.Titles = append(out.Titles, summary(t, nil))
 			}
 		case catalog.HitPerson:

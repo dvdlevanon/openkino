@@ -81,8 +81,9 @@
     {#if !bare}<Header />{/if}
     <main id="main" class:bare>
       <!-- A new page on each address, except Browse, which follows its own
-           query so its pickers keep their place. -->
-      {#key router.path + (router.path === '/browse' ? '' : router.search) + (session.profile.metadata_lang ?? '')}
+           query so its pickers keep their place; and when the profile's
+           language or what its lists show changes. -->
+      {#key router.path + (router.path === '/browse' ? '' : router.search) + (session.profile.metadata_lang ?? '') + (session.profile.show ?? '')}
         <page.component {...page.params} />
       {/key}
     </main>

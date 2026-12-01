@@ -73,6 +73,8 @@ export default {
   "search.placeholder": 'כותרים, שחקנים, במאים',
 
   "header.profile": ({ name }) => `החלפת פרופיל (${name})`,
+  "header.playable": 'להציג רק מה שאפשר לצפות בו עכשיו',
+  "header.playable-on": 'מוצג רק מה שאפשר לצפות בו עכשיו; לחצו כדי להציג הכול',
   "header.shuffle": 'ערבוב השורות בדף הבית',
 
   "queue.title": 'תור הקידוד',

@@ -2,9 +2,10 @@
   import Avatar from './Avatar.svelte';
   import LangMenu from './LangMenu.svelte';
   import ThemeMenu from './ThemeMenu.svelte';
-  import { links } from '../lib/paths.js';
-  import { router, navigate } from '../lib/router.svelte.js';
-  import { session, shuffle } from '../lib/profile.svelte.js';
+  import { links, above } from '../lib/paths.js';
+  import { router, navigate, backLink } from '../lib/router.svelte.js';
+  import { session, shuffle, choose } from '../lib/profile.svelte.js';
+  import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
 
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
@@ -35,6 +36,17 @@
     }
     if (router.path !== '/') navigate(links.home());
   }
+  // Only what plays now: the profile's lists leave out titles a browser
+  // cannot play yet (they wait for their encode); the page is drawn again.
+  const playableOnly = $derived(session.profile.show === 'playable');
+  async function togglePlayable() {
+    try {
+      const p = await api.put(`/api/profiles/${session.profile.id}/show`, { show: playableOnly ? '' : 'playable' });
+      if (session.profile?.id === p.id) choose(p);
+    } catch {
+      // the server is away for a moment: nothing changes
+    }
+  }
   function submit(e) {
     e.preventDefault();
     clearTimeout(timer);
@@ -43,6 +55,12 @@
 </script>
 
 <header>
+  {#if router.path !== '/'}
+    <a class="back" href={above(router.path)} onclick={backLink} aria-label={t('watch.back')} title={t('watch.back')} data-back>
+      <svg class="flip-rtl" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      <span>{t('watch.back')}</span>
+    </a>
+  {/if}
   <a class="logo" href={links.home()}>openkino</a>
   <nav aria-label={t('nav.main')}>
     {#each nav as n}
@@ -58,6 +76,10 @@
     <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
   </form>
   <div class="tools">
+    <button class="queue playable" class:on={playableOnly} onclick={togglePlayable} aria-pressed={playableOnly}
+      aria-label={t('header.playable')} title={playableOnly ? t('header.playable-on') : t('header.playable')} data-playable-only={playableOnly || undefined}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill={playableOnly ? 'currentColor' : 'none'}></path></svg>
+    </button>
     <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
     </button>
@@ -66,7 +88,7 @@
     <a class="queue history" class:on={router.path === '/history'} href={links.history()} aria-label={t('nav.history')} title={t('nav.history')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4"></path></svg>
     </a>
-    <a class="queue" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
+    <a class="queue jobs" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
     </a>
     <a class="queue admin" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
@@ -83,6 +105,12 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
     padding: 14px var(--gutter); border-bottom: 1px solid var(--line);
   }
+  /* Back, on every page but home: big, at the start, mirrored right to left. */
+  .back {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 8px; margin-inline-end: -16px;
+    border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 15px; font-weight: 600;
+  }
+  .back:hover { color: var(--accent); border-color: var(--accent); }
   .logo { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--accent); }
   nav { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; font-weight: 500; }
   nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
@@ -103,6 +131,7 @@
   }
   button.queue { border: 0; background: transparent; cursor: pointer; padding: 0; }
   .queue:hover, .queue.on { color: var(--accent); background: var(--surface); }
+  .playable.on { color: var(--on-accent); background: var(--accent); }
   .me { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .find {
     display: none; width: 44px; height: 44px; border-radius: 8px; background: var(--surface);
@@ -116,13 +145,16 @@
     .grow { flex: 1 1 0; }
     .find { display: inline-flex; }
     .logo { font-size: 20px; }
+    .back { margin-inline-end: 0; padding: 0; width: 44px; justify-content: center; flex-shrink: 0; }
+    .back span { display: none; }
     .queue, .find, .me { flex-shrink: 0; }
     .tools { gap: 6px; }
   }
-  /* Narrow phones: six icons fill the bar; the tab bar's Home is the way
-     home, Home has its own shuffle button, and the admin page is for a
-     bigger screen. */
+  /* Narrow phones: Back and seven icons fill the bar; the tab bar's Home is
+     the way home, Home has its own shuffle button, and the queues and the
+     admin page are for a bigger screen. */
   @media (max-width: 480px) {
-    .logo, .shuffle, .admin { display: none; }
+    .logo, .shuffle, .admin, .jobs { display: none; }
+    .tools { gap: 2px; }
   }
 </style>

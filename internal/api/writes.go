@@ -142,6 +142,15 @@ func (s *Server) putUISize(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "size", "the sizes", UISizes, s.State.SetUISize)
 }
 
+// Shows are which titles a profile's lists can show besides all ("").
+var Shows = []string{"playable"}
+
+// putShow sets which titles a profile's lists show: "playable" (only
+// those a browser plays now), or "" for all.
+func (s *Server) putShow(w http.ResponseWriter, r *http.Request) {
+	s.putChoice(w, r, "show", "the choices", Shows, s.State.SetShow)
+}
+
 // postShuffle gives a profile a new home seed, so its home rows come in a
 // new order, and returns the profile.
 func (s *Server) postShuffle(w http.ResponseWriter, r *http.Request) {

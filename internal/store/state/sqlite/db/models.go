@@ -45,6 +45,7 @@ type Profile struct {
 	Theme        string
 	UiSize       string
 	HomeSeed     int64
+	Show         string
 }
 
 type Progress struct {

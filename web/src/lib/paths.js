@@ -74,3 +74,13 @@ export const links = {
 export function isAppPath(path) {
   return !/^\/(api|media|img|assets)(\/|$)/.test(path);
 }
+
+// above is the page above path, where an app Back goes when no app page
+// is behind it: a journey's kind, the list of shelves, else home.
+export function above(path) {
+  const p = path.split('/').filter(Boolean);
+  if (p[0] === 'journeys' && p.length > 1) return '/journeys' + (p.length > 2 ? '/' + p[1] : '');
+  if (p[0] === 'journey') return '/journeys';
+  if (p[0] === 'shelf') return '/shelves';
+  return '/';
+}

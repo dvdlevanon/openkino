@@ -75,6 +75,8 @@ export default {
   "search.placeholder": 'Titles, actors, directors',
 
   "header.profile": ({ name }) => `Switch profile (${name})`,
+  "header.playable": 'Show only what plays now',
+  "header.playable-on": 'Showing only what plays now; click to show everything',
   "header.shuffle": 'Shuffle the home rows',
 
   "queue.title": 'Encode queue',

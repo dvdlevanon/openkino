@@ -42,6 +42,9 @@ type library struct {
 	shelves  shelfData
 	loadedAt time.Time
 	store    *catalogsqlite.Store // for search
+	// hidden are the titles left out of this view's lists (see view):
+	// still found by id, never listed.
+	hidden map[string]bool
 
 	// Views in other language orders (see localized), made on first use.
 	mu    sync.Mutex
@@ -116,21 +119,8 @@ func indexLibrary(titles []*catalog.Title, people []catalog.Person, companies []
 	lib := emptyLibrary()
 	genres := map[string]*genreCount{}
 	for _, tp := range titles {
-		id := tp.ID
-		lib.titles[id] = tp
 		lib.order = append(lib.order, tp)
-		for i := range tp.Videos {
-			v := &tp.Videos[i]
-			ref := videoRef{title: tp, video: v}
-			if v.EpisodeID != "" {
-				for j := range tp.Episodes {
-					if tp.Episodes[j].ID == v.EpisodeID {
-						ref.episode = &tp.Episodes[j]
-					}
-				}
-			}
-			lib.videos[v.ID] = ref
-		}
+		lib.addTitle(tp)
 		for _, c := range tp.Credits {
 			lib.byPerson[c.PersonID] = append(lib.byPerson[c.PersonID], personCredit{tp, c})
 		}
@@ -164,6 +154,71 @@ func indexLibrary(titles []*catalog.Title, people []catalog.Person, companies []
 	}
 	lib.loadedAt = time.Now()
 	return lib
+}
+
+// addTitle makes a title and its videos found by id.
+func (l *library) addTitle(tp *catalog.Title) {
+	l.titles[tp.ID] = tp
+	for i := range tp.Videos {
+		v := &tp.Videos[i]
+		ref := videoRef{title: tp, video: v}
+		if v.EpisodeID != "" {
+			for j := range tp.Episodes {
+				if tp.Episodes[j].ID == v.EpisodeID {
+					ref.episode = &tp.Episodes[j]
+				}
+			}
+		}
+		l.videos[v.ID] = ref
+	}
+}
+
+// view is the library as a profile sees it: localized in langs and, with
+// playableOnly, listing only the titles a browser plays now (see
+// playable). The rest are still found by id (a link, the history), but no
+// list, row, search, person, company, genre or journey shows them.
+// Shelves are left as they are: they show what the house has. Made once
+// per choice, while this catalog is loaded.
+func (l *library) view(langs []string, playableOnly bool) *library {
+	v := l.localized(langs)
+	if !playableOnly {
+		return v
+	}
+	key := strings.Join(langs, ",") + "|playable"
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if x, ok := l.views[key]; ok {
+		return x
+	}
+	var shown, hidden []*catalog.Title
+	for _, t := range v.order {
+		if playable(t) {
+			shown = append(shown, t)
+		} else {
+			hidden = append(hidden, t)
+		}
+	}
+	people := make([]catalog.Person, 0, len(v.people))
+	for _, p := range v.people {
+		people = append(people, *p)
+	}
+	companies := make([]catalog.Company, 0, len(v.companies))
+	for _, c := range v.companies {
+		companies = append(companies, *c)
+	}
+	x := indexLibrary(shown, people, companies)
+	x.store = v.store
+	x.shelves = v.shelves
+	x.hidden = map[string]bool{}
+	for _, t := range hidden {
+		x.addTitle(t)
+		x.hidden[t.ID] = true
+	}
+	if l.views == nil {
+		l.views = map[string]*library{}
+	}
+	l.views[key] = x
+	return x
 }
 
 // localized is the library as seen in langs (the language wanted, then

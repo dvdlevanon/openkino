@@ -32,6 +32,9 @@ type Profile struct {
 	// UISize is how big the web UI is drawn: "small", "normal" or
 	// "large"; "" means normal.
 	UISize string
+	// Show is which titles the profile's lists show: "playable" (only
+	// those a browser plays now) or "" (all).
+	Show string
 	// HomeSeed orders the profile's home rows; a new one (the top bar's
 	// shuffle) gives a new order.
 	HomeSeed  int64
@@ -142,6 +145,8 @@ type Profiles interface {
 	SetTheme(ctx context.Context, id int64, theme string) error
 	// SetUISize sets how big the profile's web UI is; "" is normal.
 	SetUISize(ctx context.Context, id int64, size string) error
+	// SetShow sets which titles the profile's lists show; "" is all.
+	SetShow(ctx context.Context, id int64, show string) error
 	// SetHomeSeed sets the seed that orders the profile's home rows.
 	SetHomeSeed(ctx context.Context, id int64, seed int64) error
 }

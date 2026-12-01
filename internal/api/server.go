@@ -103,6 +103,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/profiles/{id}/ui-language", s.putUILang)
 	mux.HandleFunc("PUT /api/profiles/{id}/theme", s.putTheme)
 	mux.HandleFunc("PUT /api/profiles/{id}/ui-size", s.putUISize)
+	mux.HandleFunc("PUT /api/profiles/{id}/show", s.putShow)
 	mux.HandleFunc("POST /api/profiles/{id}/shuffle", s.postShuffle)
 	mux.HandleFunc("GET /api/admin", s.getAdmin)
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
@@ -304,19 +305,26 @@ func (s *Server) lib(w http.ResponseWriter, r *http.Request) (*library, bool) {
 		writeError(w, http.StatusServiceUnavailable, err)
 		return nil, false
 	}
-	return lib.localized(s.langsFor(r)), true
+	p := s.profileFor(r)
+	return lib.view(langOrder(p.MetadataLang, s.Cfg.MetadataLangs), p.Show == "playable"), true
 }
 
 // langsFor is the metadata language order for a request: the profile's
 // language (X-Profile), then the config's order.
 func (s *Server) langsFor(r *http.Request) []string {
+	return langOrder(s.profileFor(r).MetadataLang, s.Cfg.MetadataLangs)
+}
+
+// profileFor is the request's profile (X-Profile); the zero profile if
+// none.
+func (s *Server) profileFor(r *http.Request) state.Profile {
 	p, ok := r.Context().Value(profileKey{}).(state.Profile)
 	if !ok {
 		if id, err := strconv.ParseInt(r.Header.Get("X-Profile"), 10, 64); err == nil {
 			p, _ = s.State.Profile(r.Context(), id)
 		}
 	}
-	return langOrder(p.MetadataLang, s.Cfg.MetadataLangs)
+	return p
 }
 
 // langOrder puts lang first in langs; "" or a language not in langs keeps

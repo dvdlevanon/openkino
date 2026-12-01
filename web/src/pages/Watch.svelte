@@ -5,7 +5,7 @@
   import InfoDrawer from '../components/InfoDrawer.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
-  import { router, navigate } from '../lib/router.svelte.js';
+  import { router, navigate, backLink } from '../lib/router.svelte.js';
   import { clock } from '../lib/format.js';
   import { seasonOf } from '../lib/media.js';
   import { t, locale } from '../lib/i18n.js';
@@ -375,7 +375,7 @@
     {/if}
 
     <div class="hud top">
-      <a class="icon" href={back} aria-label={t('watch.back')}>
+      <a class="icon" href={back} onclick={backLink} aria-label={t('watch.back')}>
         <svg class="flip-rtl" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
       </a>
       <span class="name">{title?.title ?? ''}</span>
@@ -387,7 +387,7 @@
     {#if blocked || ended}
       <div class="center">
         {#if ended && next}
-          <a class="btn primary big" href={links.watch(next.video_id)}>{upNextReason(next)}</a>
+          <a class="btn primary big" href={links.watch(next.video_id)} data-replace>{upNextReason(next)}</a>
         {/if}
         <button class="play-big" onclick={toggle} aria-label={ended ? t('watch.again') : t('play')}>
           <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>

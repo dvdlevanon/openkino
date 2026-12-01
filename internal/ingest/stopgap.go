@@ -24,8 +24,8 @@ const stopgapName = ".video.stopgap.mp4"
 // process makes stopgaps at a time, beside an encode.
 const stopgapWorkDir = ".audio"
 
-// browserAudio are the audio codecs browsers play.
-var browserAudio = []string{"aac", "mp3", "opus", "flac"}
+// BrowserAudio are the audio codecs browsers play.
+var BrowserAudio = []string{"aac", "mp3", "opus", "flac"}
 
 // stopgapReasons says why a library video that waits for its encode needs
 // a stopgap now: audio the browser cannot play (AC3, DTS, TrueHD: the
@@ -38,7 +38,7 @@ func stopgapReasons(v *meta.Video, original string) []string {
 	var why []string
 	var codecs []string
 	for _, a := range v.Probe.Audio {
-		if !slices.Contains(browserAudio, a.Codec) && !slices.Contains(codecs, a.Codec) {
+		if !slices.Contains(BrowserAudio, a.Codec) && !slices.Contains(codecs, a.Codec) {
 			codecs = append(codecs, a.Codec)
 		}
 	}

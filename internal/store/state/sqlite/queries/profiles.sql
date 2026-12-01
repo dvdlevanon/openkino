@@ -32,3 +32,6 @@ UPDATE profiles SET ui_size = sqlc.arg(ui_size) WHERE id = sqlc.arg(id);
 
 -- name: SetProfileHomeSeed :execrows
 UPDATE profiles SET home_seed = sqlc.arg(home_seed) WHERE id = sqlc.arg(id);
+
+-- name: SetProfileShow :execrows
+UPDATE profiles SET show = sqlc.arg(show) WHERE id = sqlc.arg(id);

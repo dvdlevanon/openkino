@@ -129,6 +129,25 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: Back and only what plays (2026-12-02)
+
+- The player's Back was a link to the title, so it pushed a new entry: the browser's Back then
+  led into the player again. The router numbers the entries it pushes; the app's Back goes back in
+  the browser's history when an app page is behind, else replaces itself with the title. Each
+  entry keeps where its page was scrolled, and going back (either Back) scrolls there again once
+  the page has loaded. The player's "next episode" replaces itself, so Back leaves the player.
+- Every page but home has a big Back at the start of the top bar (mirrored right to left; an
+  arrow alone on a phone, where the queues icon gives way): the browser's own is small and does
+  not follow right to left. With no app page behind, it goes to the page above (a journey to its
+  kind, a shelf to the shelves, else home).
+- A toggle in the top bar (a play sign), saved per profile (`show`: `playable` or all): only what
+  a browser plays now. Lists, rows, search, people, companies, genres and journeys leave out a
+  title none of whose videos play: HEVC, MPEG-4 Part 2 and the like, AVI and other containers
+  browsers do not open, or a first audio track in AC-3, DTS or TrueHD (the stopgap and the encode
+  fix it). A hidden title still opens by its id (a link, the history). Shelves stay as they are:
+  they show what the house has. HEVC counts as not playing: some browsers play it, many do not.
+- Tests: unit `TestPlays`; e2e `TestPlayableOnly` (API and the toggle), `TestUIBack`.
+
 ### After phase 13: everything links (2026-12-01)
 
 - A title's page and a person's page have a row "Journeys and shelves": the journeys and shelves

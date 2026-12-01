@@ -119,7 +119,8 @@ Every title in `library/` is one MP4 with AV1 video, all original audio tracks i
 **Deferred encode.** Encoding takes hours per title, so it never holds up adding one:
 
 - `ingest.sh` places a title as soon as its fast steps are done. A source whose video is not AV1 is moved into the library as it is (`video.<its extension>`); one whose video is already AV1 but whose container or audio is not is remuxed or has its audio converted during ingest, which takes minutes.
-- A title waiting for its encode is listed and playable in the UI like any other; if the browser cannot play its file, the player shows the browser's error. Nothing is hidden.
+- A title waiting for its encode is listed and playable in the UI like any other; if the browser cannot play its file, the player shows the browser's error. A profile can choose to see only what plays now (the top bar's toggle): its lists, rows, search, people and journeys then leave out a title none of whose videos a browser plays (video other than AV1, H.264, VP8 or VP9; a container other than MP4, MOV, Matroska or WebM; a first audio track other than AAC, MP3, Opus or FLAC). Such a title still opens by its link; shelves are unchanged.
+- Every page but home has a Back button at the start of the top bar (the player has its own), mirrored right to left. It goes back in the browser's history when an app page is behind, else to the page above (a journey to its kind, a shelf to the shelves, else home); going back returns to where the page was scrolled.
 - There is one copy of a title at all times, except while it is being encoded: the AV1 file is written next to the source, verified (it passes `probe` and has the source's duration), swapped in, and the source is then deleted outright, not trashed.
 - Encodes run only when the admin runs `encode.sh` from a terminal, one title at a time, in the order of the encode queue (see Web UI). Never from the UI, never on a timer. It is meant to run when nobody is watching: the file is replaced in place.
 - The title keeps its id, folder, subtitles, choices, sync maps and history; the video's timeline does not change.
@@ -329,6 +330,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/languages` | The configured subtitle languages (for the browse filter) and metadata languages, with their defaults |
 | `PUT /api/profiles/{id}/metadata-language` | The language a profile sees titles, overviews, bios and posters in (`""`: the default) |
 | `PUT /api/profiles/{id}/theme` | A profile's colour theme: one of the themes (`cinema`, `night`, `forest`, `sunset`, `dusk`, `sunny`, `candy`, `plain`), or `""` for its colour's; anything else is a 400 |
+| `PUT /api/profiles/{id}/show` | Which titles a profile's lists show: `playable` (only what a browser plays now) or `""` (all); anything else is a 400 |
 | `PUT /api/profiles/{id}/ui-size` | How big a profile's UI is drawn: `small`, `normal` or `large` (`""`: normal); anything else is a 400 |
 | `POST /api/profiles/{id}/shuffle` | A new random home seed for the profile (the top bar's shuffle); returns the profile |
 | `GET /api/encode-queue` | Titles waiting for their encode, in queue order, with source size, duration and an estimate |

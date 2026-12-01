@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { match, query, links, isAppPath } from './paths.js';
+import { match, query, links, isAppPath, above } from './paths.js';
 
 test('match', () => {
   assert.deepEqual(match('/', '/'), {});
@@ -39,4 +39,12 @@ test('isAppPath', () => {
   assert.ok(!isAppPath('/img/title/tt1/poster.jpg'));
   assert.ok(!isAppPath('/media/tt1/video'));
   assert.ok(!isAppPath('/api'));
+});
+
+test('above', () => {
+  assert.equal(above('/journeys/eras/1990s'), '/journeys/eras');
+  assert.equal(above('/journeys/directors'), '/journeys');
+  assert.equal(above('/journey/director-nm1'), '/journeys');
+  assert.equal(above('/shelf/director-nm1'), '/shelves');
+  assert.equal(above('/title/tt1'), '/');
 });
