@@ -60,7 +60,10 @@ func TestLinks(t *testing.T) {
 	b.see("All about Michael Mann")
 	b.click(`[data-person-link]`)
 	b.wait(`location.pathname === "/person/nm0000520"`)
-	b.wait(`!!document.querySelector('[data-links] [data-journey="` + mann + `"]') && !!document.querySelector('[data-links] [data-shelf="` + mann + `"]')`)
-	b.eval(`(document.querySelector('[data-links]').scrollIntoView({block: "center"}), true)`)
+	// The person's journey and shelf under their name; Start plays the first film.
+	b.wait(`!!document.querySelector('[data-paths] [data-journey="` + mann + `"]') && !!document.querySelector('[data-paths] [data-shelf="` + mann + `"]')`)
+	b.see("3 titles directed by Michael Mann")
 	b.shot("person")
+	b.click(`[data-paths] [data-journey="` + mann + `"] button`)
+	b.wait(`location.pathname.startsWith("/watch/")`)
 }

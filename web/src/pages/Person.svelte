@@ -1,7 +1,7 @@
 <script>
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
-  import Links from '../components/Links.svelte';
+  import PersonPaths from '../components/PersonPaths.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -12,7 +12,10 @@
   let person = $state(null);
   let error = $state('');
   // The page is made anew for each route, so loading once is enough.
+  // Their journeys and shelves, under their name.
+  let paths = $state(null);
   function load() {
+    api.get('/api/people/' + encodeURIComponent(id) + '/links').then((d) => (paths = d)).catch(() => {}); // extra: none on an error
     api.get('/api/people/' + encodeURIComponent(id)).then((p) => {
       person = p;
       document.title = p.name + ' · openkino';
@@ -64,9 +67,9 @@
         <span class="kicker">{roles.map((r) => roleNames[r].toUpperCase()).join(' · ')}</span>
         <h1>{person.name}</h1>
         {#if person.bio}<p class="bio" dir="auto">{person.bio}</p>{/if}
+        <PersonPaths data={paths} />
       </div>
     </section>
-    <Links url={'/api/people/' + encodeURIComponent(id) + '/links'} />
     <section class="titles">
       <div class="bar-row">
         <h2>{t('library.in')} · {titles.length}</h2>
@@ -101,7 +104,7 @@
 </div>
 
 <style>
-  .top { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-end; }
+  .top { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
   .photo {
     flex: 0 0 200px; height: 250px; border-radius: 14px; background: var(--surface-2); overflow: hidden;
     display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 56px; color: #6a6e7a;

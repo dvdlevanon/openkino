@@ -146,6 +146,10 @@
   it, above Up next on a movie and beside the top of a series ("On these journeys": a small film
   strip, the name, "Title 2 of 3", the profile's place); its shelves are a row above the cast.
   The person page keeps the one row.
+- The person page then got its own: their journeys and shelves sit under the name as wide tiles
+  with posters (`PersonPaths.svelte`): a journey starts or continues from there, a shelf shows its
+  stars and what is missing. The wooden ledge became a display case (velvet, brass rim, glass,
+  a brass nameplate with the name and stars on the card; glowing when complete, gilded when gold).
 
 ### After phase 13: shelves says how it goes (2026-11-30)
 

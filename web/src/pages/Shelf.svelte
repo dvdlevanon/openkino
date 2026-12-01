@@ -61,7 +61,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if sh}
     <header class="top">
-      <div class="pic"><Frame kind="shelf" fill={sh.have / Math.max(1, sh.have + sh.want)} gold={sh.gold}><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></Frame></div>
+      <div class="pic"><Frame kind="shelf" fill={sh.have / Math.max(1, sh.have + sh.want)} gold={sh.gold} complete={sh.complete}><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></Frame></div>
       <div class="words">
         <h1 dir="auto">{label}</h1>
         {#if reason}<p class="muted">{reason}</p>{/if}
