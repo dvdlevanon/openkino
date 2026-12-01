@@ -32,7 +32,8 @@ func playableEnv(t *testing.T) *server {
 }
 
 // TestPlayableOnly: a profile that shows only what plays now finds no
-// title a browser cannot play in its lists (search, a person's films),
+// title a browser cannot play in its lists (search, a person's films,
+// Continue watching),
 // though the title still opens by its id; the top bar's toggle switches it.
 func TestPlayableOnly(t *testing.T) {
 	s := playableEnv(t)
@@ -42,6 +43,26 @@ func TestPlayableOnly(t *testing.T) {
 		t.Errorf("a bad choice: %d, want 400", code)
 	}
 
+	// Started, so it waits under Continue watching.
+	if code := s.do(http.MethodPut, "/api/progress/tt0083190", dana, map[string]int64{"position_ms": 2000, "duration_ms": 60000}, nil); code != http.StatusOK {
+		t.Fatalf("progress: %d", code)
+	}
+	resuming := func() bool {
+		var h struct {
+			Continue []struct {
+				VideoID string `json:"video_id"`
+			} `json:"continue"`
+		}
+		s.get("/api/home", dana, http.StatusOK, &h)
+		return slices.ContainsFunc(h.Continue, func(x struct {
+			VideoID string `json:"video_id"`
+		}) bool {
+			return x.VideoID == "tt0083190"
+		})
+	}
+	if !resuming() {
+		t.Fatal("thief is not under Continue watching")
+	}
 	found := func() (search, person bool) {
 		var sr struct {
 			Titles []summaryJSON `json:"titles"`
@@ -69,8 +90,8 @@ func TestPlayableOnly(t *testing.T) {
 	if code := s.do(http.MethodPut, path, dana, map[string]string{"show": "playable"}, &p); code != http.StatusOK || p.Show != "playable" {
 		t.Fatalf("show playable: %d %+v", code, p)
 	}
-	if a, b := found(); a || b {
-		t.Errorf("only what plays: search %v, person %v", a, b)
+	if a, b := found(); a || b || resuming() {
+		t.Errorf("only what plays: search %v, person %v, continue %v", a, b, resuming())
 	}
 	s.get("/api/titles/tt0083190", dana, http.StatusOK, nil)
 	if code := s.do(http.MethodPut, path, dana, map[string]string{"show": ""}, &p); code != http.StatusOK || p.Show != "" {

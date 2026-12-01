@@ -159,7 +159,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		ref, ok := lib.videos[h.VideoID]
-		if !ok {
+		if !ok || lib.hidden != nil && !plays(ref.video) { // only what plays now: not this one
 			continue
 		}
 		home.Continue = append(home.Continue, resumeView{Title: summary(ref.title, wt), VideoID: h.VideoID,
@@ -185,7 +185,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		rv := rowView{Kind: row.Kind, Label: row.Label, Reason: row.Reason, Args: row.Args}
 		for _, it := range row.Items {
 			t, ok := lib.titles[it.TitleID]
-			if !ok {
+			if !ok || lib.hidden[t.ID] {
 				continue
 			}
 			rv.Items = append(rv.Items, rowItem{Title: summary(t, wt), VideoID: it.VideoID, Reason: it.Reason, Args: it.Args})

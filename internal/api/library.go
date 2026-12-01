@@ -43,7 +43,8 @@ type library struct {
 	loadedAt time.Time
 	store    *catalogsqlite.Store // for search
 	// hidden are the titles left out of this view's lists (see view):
-	// still found by id, never listed.
+	// still found by id, never listed. Not nil only when the view shows
+	// only what plays now.
 	hidden map[string]bool
 
 	// Views in other language orders (see localized), made on first use.

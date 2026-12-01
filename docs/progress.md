@@ -144,7 +144,9 @@
   a browser plays now. Lists, rows, search, people, companies, genres and journeys leave out a
   title none of whose videos play: HEVC, MPEG-4 Part 2 and the like, AVI and other containers
   browsers do not open, or a first audio track in AC-3, DTS or TrueHD (the stopgap and the encode
-  fix it). A hidden title still opens by its id (a link, the history). Shelves stay as they are:
+  fix it). Continue watching leaves out a started video that does not play (first missed: a
+  started HEVC series still showed there). A hidden title still opens by its id (a link, the
+  history page). Shelves stay as they are:
   they show what the house has. HEVC counts as not playing: some browsers play it, many do not.
 - Tests: unit `TestPlays`; e2e `TestPlayableOnly` (API and the toggle), `TestUIBack`.
 
