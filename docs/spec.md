@@ -455,6 +455,8 @@ A title the house marked as unwanted is left out of the count, so a shelf can co
 | A shelf | Its name, stars and count; its titles in order (release order, or rank for a list), owned ones as normal posters (gold rim when encoded and subtitled), missing ones as greyed cards with "Missing" and the year; a missing card opens its overview and offers "Don't want" (unwanted ones in a fold at the bottom, with "Want again") |
 | Shopping list | Every missing title by priority, each with the shelves it would fill ("completes Tarantino"); a button copies it as plain text (title, year, IMDb id) |
 
+**Telling them apart.** A journey's picture is framed as a strip of film (sprocket holes down both sides, a route badge, a progress line once started); a shelf's stands on a wooden ledge with a gauge of how full it is (gold when gold) and a books badge. Everywhere they appear: cards, their own pages, the row below.
+
 **Everything links.** A movie's and a series' page, and a person's, have a row "Journeys and shelves": the journeys and shelves the title is on, or the person's, each card tagged Journey or Shelf. A person's journey and shelf link to the person ("All about Michael Mann") and show the same row, so a director's journey, shelf and page are a click apart.
 
 - `ShelfMaker` is a brain: rules first; another implementation can replace it without touching the API or UI.

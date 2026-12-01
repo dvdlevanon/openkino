@@ -4,6 +4,7 @@
   // one opens its details and "Don't want"; unwanted ones wait in a fold.
   import Poster from '../components/Poster.svelte';
   import Collage from '../components/Collage.svelte';
+  import Frame from '../components/Frame.svelte';
   import Crumbs from '../components/Crumbs.svelte';
   import Stars from '../components/Stars.svelte';
   import Links from '../components/Links.svelte';
@@ -60,7 +61,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if sh}
     <header class="top">
-      <div class="pic"><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></div>
+      <div class="pic"><Frame kind="shelf" fill={sh.have / Math.max(1, sh.have + sh.want)} gold={sh.gold}><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></Frame></div>
       <div class="words">
         <h1 dir="auto">{label}</h1>
         {#if reason}<p class="muted">{reason}</p>{/if}

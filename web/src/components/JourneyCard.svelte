@@ -1,5 +1,6 @@
 <script>
   import Collage from './Collage.svelte';
+  import Frame from './Frame.svelte';
   import { links } from '../lib/paths.js';
   import { t } from '../lib/i18n.js';
   import { journeyLabel, journeyReason } from '../lib/words.js';
@@ -10,7 +11,9 @@
 </script>
 
 <a class="card" href={links.journey(journey.id)} data-journey={journey.id}>
-  <Collage posters={journey.posters} photo={journey.photo} {label} portrait={!!journey.args?.person_id} />
+  <Frame kind="journey" fill={journey.started ? journey.seen / Math.max(1, journey.count) : null}>
+    <Collage posters={journey.posters} photo={journey.photo} {label} portrait={!!journey.args?.person_id} />
+  </Frame>
   {#if tag}<span class="tag">{tag}</span>{/if}
   <span class="name" dir="auto">{label}</span>
   <span class="sub">{journeyReason(journey)}</span>
@@ -21,8 +24,8 @@
 
 <style>
   .card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .card :global(.collage) { transition: transform 0.15s; }
-  .card:hover :global(.collage) { transform: scale(1.02); }
+  .card :global(.frame) { transition: transform 0.15s; }
+  .card:hover :global(.frame) { transform: scale(1.02); }
   .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: -4px; }
   .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: 13px; color: var(--muted); }

@@ -1,5 +1,6 @@
 <script>
   import Collage from './Collage.svelte';
+  import Frame from './Frame.svelte';
   import Stars from './Stars.svelte';
   import { links } from '../lib/paths.js';
   import { t } from '../lib/i18n.js';
@@ -12,7 +13,9 @@
 </script>
 
 <a class="card" class:complete={shelf.complete} class:gold={shelf.gold} href={links.shelf(shelf.id)} data-shelf={shelf.id}>
-  <Collage posters={shelf.posters} photo={shelf.photo} {label} portrait />
+  <Frame kind="shelf" fill={shelf.have / Math.max(1, shelf.have + shelf.want)} gold={shelf.gold}>
+    <Collage posters={shelf.posters} photo={shelf.photo} {label} portrait />
+  </Frame>
   {#if tag}<span class="tag">{tag}</span>{/if}
   <span class="name" dir="auto">{label}</span>
   <span class="row">
@@ -24,8 +27,8 @@
 
 <style>
   .card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .card :global(.collage) { transition: transform 0.15s; }
-  .card:hover :global(.collage) { transform: scale(1.02); }
+  .card :global(.frame) { transition: transform 0.15s; }
+  .card:hover :global(.frame) { transform: scale(1.02); }
   .card.gold :global(.collage) { box-shadow: 0 0 0 3px #e8b93c; }
   .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: -4px; }
   .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

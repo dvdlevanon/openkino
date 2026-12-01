@@ -4,6 +4,7 @@
   // watched before.
   import Poster from '../components/Poster.svelte';
   import Collage from '../components/Collage.svelte';
+  import Frame from '../components/Frame.svelte';
   import Crumbs from '../components/Crumbs.svelte';
   import Links from '../components/Links.svelte';
   import { api } from '../lib/api.js';
@@ -64,7 +65,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if j}
     <header class="top">
-      <div class="pic" class:portrait={!!j.args?.person_id}><Collage posters={j.posters} photo={j.photo} {label} portrait={!!j.args?.person_id} /></div>
+      <div class="pic" class:portrait={!!j.args?.person_id}><Frame kind="journey" fill={j.started ? j.seen / Math.max(1, j.count) : null}><Collage posters={j.posters} photo={j.photo} {label} portrait={!!j.args?.person_id} /></Frame></div>
       <div class="words">
         <h1 dir="auto">{label}</h1>
         <p class="muted">{journeyReason(j)}</p>

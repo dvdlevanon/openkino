@@ -138,6 +138,10 @@
   without themselves. A journey and a shelf of one person share an id (`director-nm…`), so the
   row leaves out a journey and a shelf apart.
 - Tests: e2e `TestLinks` (both endpoints; title › shelf › journey › person in the browser).
+- A director's journey and shelf both showed the photo and looked the same. A journey's picture is
+  now a strip of film (sprocket holes, a route badge, a progress line once started); a shelf's
+  stands on a wooden ledge with a fill gauge (gold when gold) and a books badge
+  (`components/Frame.svelte`), on the cards and on their pages.
 
 ### After phase 13: shelves says how it goes (2026-11-30)
 
