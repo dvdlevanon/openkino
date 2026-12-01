@@ -142,6 +142,10 @@
   now a strip of film (sprocket holes, a route badge, a progress line once started); a shelf's
   stands on a wooden ledge with a fill gauge (gold when gold) and a books badge
   (`components/Frame.svelte`), on the cards and on their pages.
+- One row of both on a title page mixed two things. A title's journeys are now a panel beside
+  it, above Up next on a movie and beside the top of a series ("On these journeys": a small film
+  strip, the name, "Title 2 of 3", the profile's place); its shelves are a row above the cast.
+  The person page keeps the one row.
 
 ### After phase 13: shelves says how it goes (2026-11-30)
 

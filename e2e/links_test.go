@@ -42,11 +42,15 @@ func TestLinks(t *testing.T) {
 
 	b := s.browser(desktop)
 	b.as("Dana")
+	// A title: its journeys beside it, its shelves above the cast.
 	b.open("/title/tt0113277")
-	b.wait(`!!document.querySelector('[data-links] [data-journey="` + mann + `"]') && !!document.querySelector('[data-links] [data-shelf="` + mann + `"]')`)
-	b.see("Journeys and shelves")
-	b.eval(`(document.querySelector('[data-links]').scrollIntoView({block: "center"}), true)`)
+	b.wait(`!!document.querySelector('[data-journey-panel] [data-journey="` + mann + `"]') && !!document.querySelector('[data-links] [data-shelf="` + mann + `"]')`)
+	b.eval(`!document.querySelector('[data-links] [data-journey]')`)
+	b.see("Title 2 of 3")
+	b.see("On these shelves")
 	b.shot("title")
+	b.eval(`(document.querySelector('[data-links]').scrollIntoView({block: "center"}), true)`)
+	b.shot("title-shelves")
 	b.click(`[data-links] [data-shelf="` + mann + `"]`)
 	b.wait(`location.pathname === "/shelf/` + mann + `"`)
 	b.wait(`!!document.querySelector('[data-links] [data-journey="` + mann + `"]') && !document.querySelector('[data-links] [data-shelf]')`)

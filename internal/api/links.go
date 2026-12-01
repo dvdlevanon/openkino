@@ -10,8 +10,15 @@ import (
 // linksView is where a title or a person leads: the journeys and shelves
 // that hold the title, or that are the person's.
 type linksView struct {
-	Journeys []journeyCard `json:"journeys"`
-	Shelves  []shelfCard   `json:"shelves"`
+	Journeys []linkedJourney `json:"journeys"`
+	Shelves  []shelfCard     `json:"shelves"`
+}
+
+// linkedJourney is a journey card; At is where the title sits in it
+// (1 for the first), for a title's links.
+type linkedJourney struct {
+	journeyCard
+	At int `json:"at,omitempty"`
 }
 
 // getTitleLinks: the journeys and shelves a title is on.
@@ -55,13 +62,19 @@ func (s *Server) links(w http.ResponseWriter, r *http.Request, journeyOK func(ti
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := linksView{Journeys: []journeyCard{}, Shelves: []shelfCard{}}
+	out := linksView{Journeys: []linkedJourney{}, Shelves: []shelfCard{}}
+	var cards []journeyCard
+	at := map[string]int{}
 	for i := range lib.journeys {
 		if j := &lib.journeys[i]; journeyOK(j.Titles, j.Args) {
-			out.Journeys = append(out.Journeys, lib.card(j, wt, runs))
+			cards = append(cards, lib.card(j, wt, runs))
+			at[j.ID] = slices.Index(j.Titles, r.PathValue("id")) + 1
 		}
 	}
-	ownFirst(out.Journeys)
+	ownFirst(cards)
+	for _, c := range cards {
+		out.Journeys = append(out.Journeys, linkedJourney{journeyCard: c, At: at[c.ID]})
+	}
 	for _, sh := range shelves { // the maker's order: the closest to complete first
 		if shelfOK(sh) {
 			out.Shelves = append(out.Shelves, lib.shelfCardOf(sh, wt))

@@ -4,14 +4,14 @@
   // route badge; fill is how far the profile is, once started. A shelf is
   // to be filled: the picture stands on a wooden ledge with a gauge of how
   // full it is (gold when gold) and a books badge.
-  let { kind, fill = null, gold = false, children } = $props();
+  let { kind, fill = null, gold = false, small = false, children } = $props();
   const pct = $derived(fill === null ? null : Math.round(Math.max(0, Math.min(1, fill)) * 100));
 </script>
 
-<div class="frame {kind}" data-frame={kind}>
+<div class="frame {kind}" class:small data-frame={kind}>
   <div class="inner">
     {@render children()}
-    <span class="badge" aria-hidden="true">
+    {#if !small}<span class="badge" aria-hidden="true">
       {#if kind === 'journey'}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="6" cy="19" r="2"></circle><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h9"></path><path d="M18 2v6l3-1.5L18 5"></path>
@@ -21,7 +21,7 @@
           <path d="M5 4v15M9 4v15M13 6v13M16.5 5.5l3.5 13"></path><path d="M2 21h20"></path>
         </svg>
       {/if}
-    </span>
+    </span>{/if}
     {#if kind === 'journey' && pct !== null}<span class="trip"><span style="width: {pct}%"></span></span>{/if}
   </div>
   {#if kind === 'shelf'}<span class="ledge" class:gold><span class="gauge" style="width: {pct ?? 0}%"></span></span>{/if}
@@ -52,6 +52,11 @@
   .trip span { display: block; height: 100%; background: var(--accent); }
 
   /* Shelf: the picture stands on a wooden ledge that fills up. */
+  .journey.small { padding: 4px 8px; }
+  .journey.small::before, .journey.small::after { width: 3px; top: 3px; bottom: 3px; background: repeating-linear-gradient(to bottom, rgba(236, 232, 222, 0.85) 0 4px, transparent 4px 8px); }
+  .journey.small::before { inset-inline-start: 2.5px; }
+  .journey.small::after { inset-inline-end: 2.5px; }
+  .small .trip { height: 3px; }
   .shelf .badge { background: #7a5230; color: #f6ead6; }
   .ledge {
     position: relative; display: block; height: 14px; margin: 0 -6px; border-radius: 3px; overflow: hidden;

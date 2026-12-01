@@ -6,6 +6,7 @@
   import TitleCard from '../components/TitleCard.svelte';
   import Row from '../components/Row.svelte';
   import Links from '../components/Links.svelte';
+  import JourneyPanel from '../components/JourneyPanel.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate } from '../lib/router.svelte.js';
@@ -19,6 +20,15 @@
   import { upNextReason } from '../lib/words.js';
 
   let { title, reload } = $props();
+  // The journeys and shelves the title is on: journeys beside it, shelves
+  // above the cast.
+  const titleId = $derived(title.id);
+  let linked = $state(null);
+  $effect(() => {
+    const id = titleId;
+    linked = null;
+    api.get('/api/titles/' + encodeURIComponent(id) + '/links').then((d) => { if (id === titleId) linked = d; }).catch(() => {}); // extra: none on an error
+  });
 
   // The next episode to play, from the server's up next.
   const next = $derived(title.up_next.find((u) => u.video_id && u.title.id === title.id));
@@ -118,6 +128,7 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
+    {#if linked?.journeys.length}<div class="side"><JourneyPanel journeys={linked.journeys} /></div>{/if}
   </section>
 
   <section class="seasons">
@@ -164,13 +175,14 @@
       {/each}
     </Row>
   {/if}
-  <Links url={'/api/titles/' + encodeURIComponent(title.id) + '/links'} />
+  <Links data={linked} only="shelves" />
   <Credits {title} />
 </div>
 
 <style>
   .top { display: flex; flex-wrap: wrap; gap: 40px; }
   .poster { flex: 0 0 240px; }
+  .side { flex: 1 1 280px; max-width: 360px; }
   .info { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px; justify-content: flex-end; }
   .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
   h1 { font-size: clamp(32px, 4vw, 48px); font-weight: 700; }

@@ -6,12 +6,22 @@
   import EncodeNext from '../components/EncodeNext.svelte';
   import TechDetails from '../components/TechDetails.svelte';
   import Links from '../components/Links.svelte';
+  import JourneyPanel from '../components/JourneyPanel.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
 
   let { title, reload } = $props();
+  // The journeys and shelves the title is on: journeys beside it, shelves
+  // above the cast.
+  const titleId = $derived(title.id);
+  let linked = $state(null);
+  $effect(() => {
+    const id = titleId;
+    linked = null;
+    api.get('/api/titles/' + encodeURIComponent(id) + '/links').then((d) => { if (id === titleId) linked = d; }).catch(() => {}); // extra: none on an error
+  });
   const video = $derived(title.video);
   const p = $derived(video?.progress);
   const resumable = $derived(p && !p.watched && p.position_ms > 0);
@@ -62,9 +72,12 @@
       {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
       {#if video}<Choices {video} titleId={title.id} onchange={reload} />{/if}
     </div>
-    <UpNext items={title.up_next} />
+    <div class="side">
+      <JourneyPanel journeys={linked?.journeys} />
+      <UpNext items={title.up_next} />
+    </div>
   </div>
-  <Links url={'/api/titles/' + encodeURIComponent(title.id) + '/links'} />
+  <Links data={linked} only="shelves" />
   <Credits {title} />
   {#if video}
     <details class="geek">
@@ -77,7 +90,7 @@
 <style>
   .layout { display: flex; flex-wrap: wrap; gap: 40px; }
   .main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-  .layout > :global(.upnext) { flex: 1 1 300px; }
+  .side { flex: 1 1 300px; display: flex; flex-direction: column; gap: 28px; }
   .play {
     position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9;
     border-radius: 14px; background: var(--panel) center / cover no-repeat; overflow: hidden;

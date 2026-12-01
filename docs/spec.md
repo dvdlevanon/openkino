@@ -305,7 +305,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
 | `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
 | `GET /api/titles/{id}` | Movie or series detail: credits, companies, audio, subtitles, up next |
-| `GET /api/titles/{id}/links` | The journeys and shelves the title is on, as their cards |
+| `GET /api/titles/{id}/links` | The journeys and shelves the title is on, as their cards; each journey with where the title sits in it |
 | `GET /api/titles/{id}/seasons/{n}` | Episodes with progress |
 | `GET /api/people/{id}` | Bio and their titles in the library, by role |
 | `GET /api/people/{id}/links` | The person's journeys and shelves, as their cards |
@@ -457,7 +457,7 @@ A title the house marked as unwanted is left out of the count, so a shelf can co
 
 **Telling them apart.** A journey's picture is framed as a strip of film (sprocket holes down both sides, a route badge, a progress line once started); a shelf's stands on a wooden ledge with a gauge of how full it is (gold when gold) and a books badge. Everywhere they appear: cards, their own pages, the row below.
 
-**Everything links.** A movie's and a series' page, and a person's, have a row "Journeys and shelves": the journeys and shelves the title is on, or the person's, each card tagged Journey or Shelf. A person's journey and shelf link to the person ("All about Michael Mann") and show the same row, so a director's journey, shelf and page are a click apart.
+**Everything links.** A movie's page has its journeys beside it, above Up next ("On these journeys": a small film strip each, its name, "Title 2 of 3", the profile's place); a series' page has them beside its top. The shelves the title is on are a row above the cast ("On these shelves"). A person's page has a row "Journeys and shelves" with theirs, each card tagged Journey or Shelf. A person's journey and shelf link to the person ("All about Michael Mann") and show the same row, so a director's journey, shelf and page are a click apart.
 
 - `ShelfMaker` is a brain: rules first; another implementation can replace it without touching the API or UI.
 - Shelves are computed from the catalog when it is opened, like journeys, so a title placed by `ingest.sh` fills its shelves at the next `build`, matched by its IMDb id. Only "unwanted" is stored.
