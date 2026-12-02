@@ -114,3 +114,20 @@ test('list shelves by their kind, a new kind by the server\'s name', () => {
     setLocale('en');
   }
 });
+
+test('every list the UI names has an about text and sources', async () => {
+  const { listSources } = await import('./lists.js');
+  const lists = Object.keys(catalogs.en).filter((k) => k.startsWith('shelves.list.')).map((k) => k.slice('shelves.list.'.length));
+  assert.ok(lists.includes('criterion') && lists.includes('genre'));
+  for (const l of lists) {
+    assert.ok(catalogs.en['shelves.about.' + l], `no about for ${l}`);
+    const s = listSources(l, { decade: 1970, genre: 'science-fiction' });
+    assert.ok(s.length >= 2, `${l}: ${s.length} sources`);
+    for (const x of s) {
+      assert.ok(x.url.startsWith('https://') && catalogs.en['shelves.src.' + x.key], `${l}: ${x.key} ${x.url}`);
+    }
+  }
+  assert.match(listSources('genre', { genre: 'science-fiction' })[0].url, /genres=sci-fi&/);
+  assert.match(listSources('decade', { decade: '1970' })[0].url, /release_date=1970-01-01,1979-12-31/);
+  assert.deepEqual(listSources('no-such-list'), []);
+});

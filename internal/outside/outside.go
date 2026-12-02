@@ -47,6 +47,7 @@ type ListFile struct {
 	Decade  int         `json:"decade,omitempty"`
 	Genre   string      `json:"genre,omitempty"`   // a genre's list: the genre's id
 	Curated bool        `json:"curated,omitempty"` // a list people made (an award's winners), not one made from ratings
+	Rules   int         `json:"rules,omitempty"`   // the rules it was made by (shelf.ListRules); older ones are made again
 	Made    time.Time   `json:"made"`
 	Entries []ListEntry `json:"entries"`
 }

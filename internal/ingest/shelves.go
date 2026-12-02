@@ -378,7 +378,7 @@ func (e *Env) shelfFilmography(ctx context.Context, person string, dryRun bool, 
 }
 
 // shelfLists makes the outside lists again when they are older than
-// ListsAge: those made from fresh ratings, and the curated ones (an
+// ListsAge or made by older rules (shelf.ListRules): those made from fresh ratings, and the curated ones (an
 // award's winners), which need the ratings too (each title's name, year
 // and votes). Curated lists that are missing are fetched even when the
 // rated ones are fresh (an upgrade brings them in at the next run). A
@@ -393,7 +393,7 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, s
 		for _, l := range lists {
 			if l.Curated == curated {
 				n++
-				if e.Now().Sub(l.Made) > ListsAge {
+				if e.Now().Sub(l.Made) > ListsAge || l.Rules < shelf.ListRules {
 					return true
 				}
 			}
@@ -447,7 +447,7 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, s
 	made := e.Now()
 	keep := map[string]bool{}
 	save := func(l shelf.List) error {
-		lf := outside.ListFile{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Curated: l.Curated, Made: made, Entries: []outside.ListEntry{}}
+		lf := outside.ListFile{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Curated: l.Curated, Rules: shelf.ListRules, Made: made, Entries: []outside.ListEntry{}}
 		for _, r := range l.Entries {
 			lf.Entries = append(lf.Entries, outside.ListEntry{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes, Rating: r.Rating})
 		}

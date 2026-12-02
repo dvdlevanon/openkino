@@ -129,6 +129,26 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: list covers and what a list is (2026-12-02)
+
+- A list shelf showed its first owned poster as its picture, so "The Criterion Collection" looked
+  like a shelf of *Thief*. A list now wears its own cover (`ListCover`): a sign by family (Oscar
+  statuette, Cannes palm, festival laurels, Criterion disc, the Registry's columns, an hourglass
+  for decades, a clapperboard for genres, a star for IMDb's tops) and its name, over a dark blur
+  of its posters; sized to the card, so it reads on a phone at the Large size too.
+- A list's page has "About this list": what it is and how openkino made it (en and he), the
+  Wikidata note for curated lists, and its sources (`web/src/lib/lists.js`: Wikipedia, the official
+  site, Wikidata; IMDb's chart or the same search for the rated lists), opened in a new tab.
+- Fixed a bug from the decade lists, found on the real library's new genre lists: the weighted
+  rating's mean divided every title's ratings by the count of the kept ones (a decade's, a
+  genre's), far above 10, so the fewer the votes the higher a film ranked ("Best of Crime" opened
+  with films of 5,000 votes). The mean is now of every title. List files record `rules`
+  (`shelf.ListRules`, now 2); lists made by older rules are made again at the next `shelves`, so
+  the real library's wrong lists fix themselves with no command.
+- Tests: unit `TestNarrowListWeighsVotes` (fails on the old mean), i18n about texts and sources;
+  e2e `TestShelvesLists` checks the covers (no plain poster), the about box and its links, and that
+  a list of older rules is made again.
+
 ### After phase 13: more lists (2026-12-02)
 
 - Shelves had IMDb's Top 250, Top 100 series and the decades. Now also, from the same datasets,

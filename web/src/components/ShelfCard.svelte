@@ -1,12 +1,13 @@
 <script>
   import Collage from './Collage.svelte';
+  import ListCover from './ListCover.svelte';
   import Frame from './Frame.svelte';
   import Stars from './Stars.svelte';
   import { links } from '../lib/paths.js';
   import { t } from '../lib/i18n.js';
   import { shelfLabel } from '../lib/words.js';
-  // A shelf as a card: a display case with the person's photo (else
-  // posters), its name and stars on a brass plate, and how full it is.
+  // A shelf as a card: a display case with the person's photo (a list's
+  // cover, else posters), its name and stars on a brass plate, and how full it is.
   // tag names the card's kind where journeys and shelves sit together.
   let { shelf, tag = '' } = $props();
   const label = $derived(shelfLabel(shelf));
@@ -15,7 +16,7 @@
 <a class="card" class:complete={shelf.complete} href={links.shelf(shelf.id)} data-shelf={shelf.id}>
   {#if tag}<span class="tag">{tag}</span>{/if}
   <Frame kind="shelf" fill={shelf.have / Math.max(1, shelf.have + shelf.want)} gold={shelf.gold} complete={shelf.complete}>
-    <Collage posters={shelf.posters} photo={shelf.photo} {label} portrait />
+    {#if shelf.kind === 'list'}<ListCover list={shelf.args?.list} {label} posters={shelf.posters} />{:else}<Collage posters={shelf.posters} photo={shelf.photo} {label} portrait />{/if}
     {#snippet plate()}
       <span class="name" dir="auto">{label}</span>
       <Stars stars={shelf.stars} gold={shelf.gold} size={15} />

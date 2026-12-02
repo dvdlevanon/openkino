@@ -4,6 +4,8 @@
   // one opens its details and "Don't want"; unwanted ones wait in a fold.
   import Poster from '../components/Poster.svelte';
   import Collage from '../components/Collage.svelte';
+  import ListCover from '../components/ListCover.svelte';
+  import { listSources } from '../lib/lists.js';
   import Frame from '../components/Frame.svelte';
   import Crumbs from '../components/Crumbs.svelte';
   import Stars from '../components/Stars.svelte';
@@ -12,7 +14,7 @@
   import { links } from '../lib/paths.js';
   import { t, has } from '../lib/i18n.js';
   import { runtime } from '../lib/format.js';
-  import { shelfLabel, shelfReason } from '../lib/words.js';
+  import { shelfLabel, shelfReason, genreName } from '../lib/words.js';
 
   let { id } = $props();
   let sh = $state(null);
@@ -33,6 +35,12 @@
   const kindName = $derived(sh && has('shelves.tab.' + sh.kind) ? t('shelves.tab.' + sh.kind) : sh?.kind);
   const reason = $derived(sh ? shelfReason(sh) : '');
   const label = $derived(sh ? shelfLabel(sh) : '');
+  // A list's about box: what it is, how it was made, and its sources.
+  const list = $derived(sh?.kind === 'list' ? sh.args?.list : '');
+  const about = $derived(list && has('shelves.about.' + list)
+    ? t('shelves.about.' + list, { decade: Number(sh.args?.decade), genre: sh.args?.genre ? genreName(sh.args.genre) : '' })
+    : '');
+  const sources = $derived(list ? listSources(list, sh.args) : []);
   const items = $derived(sh ? sh.items.filter((it) => !it.unwanted) : []);
   const unwanted = $derived(sh ? sh.items.filter((it) => it.unwanted) : []);
   const crumbs = $derived([
@@ -61,7 +69,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if sh}
     <header class="top">
-      <div class="pic"><Frame kind="shelf" fill={sh.have / Math.max(1, sh.have + sh.want)} gold={sh.gold} complete={sh.complete}><Collage posters={sh.posters} photo={sh.photo} {label} portrait /></Frame></div>
+      <div class="pic"><Frame kind="shelf" fill={sh.have / Math.max(1, sh.have + sh.want)} gold={sh.gold} complete={sh.complete}>{#if sh.kind === 'list'}<ListCover list={sh.args?.list} {label} posters={sh.posters} />{:else}<Collage posters={sh.posters} photo={sh.photo} {label} portrait />{/if}</Frame></div>
       <div class="words">
         <h1 dir="auto">{label}</h1>
         {#if reason}<p class="muted">{reason}</p>{/if}
@@ -72,6 +80,19 @@
         </p>
         {#if sh.gold}<p class="goldnote">{t('shelves.gold')}</p>{/if}
         {#if sh.args?.person_id}<a class="who" href={links.person(sh.args.person_id)} data-person-link>{t('links.person', { name: sh.args.name })}</a>{/if}
+        {#if about}
+          <section class="about" data-about={list}>
+            <h2>{t('shelves.about')}</h2>
+            <p>{about}</p>
+            {#if sources.some((s) => s.key === 'wikidata')}<p class="muted small">{t('shelves.about.footer')}</p>{/if}
+            {#if sources.length}
+              <p class="sources">
+                <span class="muted">{t('shelves.sources')}:</span>
+                {#each sources as s (s.url)}<a href={s.url} target="_blank" rel="noopener noreferrer" data-source={s.key}>{t('shelves.src.' + s.key)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>{/each}
+              </p>
+            {/if}
+          </section>
+        {/if}
       </div>
     </header>
 
@@ -179,4 +200,15 @@
     .pic { width: 140px; }
     .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
   }
+  .about {
+    margin-top: 18px; padding: 16px 18px; border-radius: var(--radius); max-width: 68ch;
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .about h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .about p { margin: 0 0 10px; line-height: 1.55; }
+  .about .small { font-size: 13px; }
+  .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 14px; }
+  .sources a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; text-decoration: none; }
+  .sources a:hover { text-decoration: underline; }
+  .sources svg { width: 13px; height: 13px; }
 </style>

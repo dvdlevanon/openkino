@@ -34,6 +34,11 @@ const (
 	MinTopVotes    = 25000
 	MinSeriesVotes = 10000
 	MinDecadeVotes = 5000
+	// ListRules is the version of the rules lists are made by: lists made
+	// by older rules are made again at once, not a month later. 2: a
+	// decade's and a genre's lists weigh votes against the mean of every
+	// title (1 used a wrong mean, which put little-known titles first).
+	ListRules = 2
 	// FirstDecade is the oldest decade with a list.
 	FirstDecade = 1930
 )
@@ -123,10 +128,13 @@ func (l List) Name() string {
 func MakeLists(rated []Rated, thisYear int) []List {
 	best := func(kind string, minVotes, n int, keep func(Rated) bool) []Rated {
 		var in []Rated
-		sum := 0.0
+		sum, all := 0.0, 0
 		for _, r := range rated {
 			if r.Kind == kind && r.Votes >= minVotes {
+				// The mean is of every title of the kind, not only the kept
+				// ones (a decade's, a genre's): few votes pull a title to it.
 				sum += r.Rating
+				all++
 				if keep == nil || keep(r) {
 					in = append(in, r)
 				}
@@ -135,7 +143,7 @@ func MakeLists(rated []Rated, thisYear int) []List {
 		if len(in) == 0 {
 			return nil
 		}
-		mean := sum / float64(len(in))
+		mean := sum / float64(all)
 		score := func(r Rated) float64 {
 			v, m := float64(r.Votes), float64(WeightVotes)
 			return v/(v+m)*r.Rating + m/(v+m)*mean

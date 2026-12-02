@@ -143,3 +143,31 @@ func TestLongListShelf(t *testing.T) {
 		t.Errorf("a list of %d is cut: %d", LongList, s.Have+s.Want)
 	}
 }
+
+// A decade's or genre's list weighs votes against the mean of every
+// title: a film with few votes does not outrank a known one by them.
+func TestNarrowListWeighsVotes(t *testing.T) {
+	var rated []Rated
+	for i := range 100 { // the rest of the world: other decades
+		rated = append(rated, movie(fmt.Sprintf("other%d", i), 2010, 50000, 6.5))
+	}
+	rated = append(rated, movie("classic", 1975, 1500000, 8.6), movie("obscure", 1975, 5100, 8.0))
+	for _, l := range MakeLists(rated, 2026) {
+		if l.ID == "imdb-1970s" && !slices.Equal(ids(l.Entries), []string{"classic", "obscure"}) {
+			t.Errorf("1970s: %v", ids(l.Entries))
+		}
+	}
+}
+
+// Each list keeps only its length: a decade's best PerDecade.
+func TestListsKeepTheirLength(t *testing.T) {
+	var rated []Rated
+	for i := range 3 * PerDecade {
+		rated = append(rated, movie(fmt.Sprintf("m%d", i), 1975, 30000+i, 7))
+	}
+	for _, l := range MakeLists(rated, 2026) {
+		if l.ID == "imdb-1970s" && len(l.Entries) != PerDecade {
+			t.Errorf("1970s: %d titles", len(l.Entries))
+		}
+	}
+}

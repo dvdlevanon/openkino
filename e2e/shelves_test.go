@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/brain/shelf"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/outside"
 )
@@ -415,6 +416,40 @@ func TestShelvesLists(t *testing.T) {
 	}
 	if sh := d.Items[0].Missing; sh == nil || sh.Title != "The Shawshank Redemption" || sh.Year != 1994 || sh.Poster != nil {
 		t.Errorf("Shawshank: %+v", sh)
+	}
+
+	// In the browser a list wears its own cover (its sign and name), not
+	// one of its films' posters; its page says what it is and links to
+	// where it comes from.
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.open("/shelves?tab=list")
+	b.wait(`!!document.querySelector('[data-shelf="list-criterion"] [data-cover="disc"]') && !!document.querySelector('[data-shelf="list-imdb-top-250"] [data-cover="star"]')`)
+	b.wait(`!document.querySelector('[data-shelf^="list-"] .collage')`)
+	b.see("The Criterion Collection")
+	b.shot("lists")
+	b.click(`[data-shelf="list-criterion"]`)
+	b.wait(`!!document.querySelector('[data-about="criterion"]')`)
+	b.see("spine number")
+	b.wait(`document.querySelector('[data-about] a[data-source="wikipedia"]')?.href === "https://en.wikipedia.org/wiki/The_Criterion_Collection" && document.querySelector('[data-about] a[data-source="wikipedia"]').target === "_blank"`)
+	b.open("/shelf/list-imdb-genre-crime")
+	b.wait(`!!document.querySelector('[data-about="genre"]') && document.querySelector('[data-about] a[data-source="imdb"]')?.href.includes("genres=crime")`)
+	b.see("Best of Crime")
+	b.shot("list")
+
+	// Lists made by older rules are made again at once (an upgrade that
+	// fixes how they are made needs no command).
+	var old outside.ListFile
+	if err := outside.Load(e.Path("lists", "imdb-1990s.json"), &old); err != nil || old.Rules != shelf.ListRules {
+		t.Fatalf("1990s: rules %d, %v", old.Rules, err)
+	}
+	old.Rules = 1
+	if err := outside.Save(e.Path("lists", "imdb-1990s.json"), old); err != nil {
+		t.Fatal(err)
+	}
+	imdb = len(e.IMDb.Requests())
+	if rep := e.shelves(); len(e.IMDb.Requests()) != imdb+2 {
+		t.Errorf("older rules: %+v, %d IMDb requests", rep, len(e.IMDb.Requests())-imdb)
 	}
 
 	// A month on, the lists are made again from fresh ratings.
