@@ -129,6 +129,24 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: the Journeys page (2026-12-02)
+
+- The page was three plain tiles under a title. Now: a road drawn from a Start pin to a Finish flag
+  as the page opens (its dashes then keep moving); "Tonight's journey", a big card over a blur of
+  its posters with the person's photo in its film frame, the first posters fanned, Start (makes it
+  the profile's and plays the first title) and "See the whole journey"; the continue strip; then a
+  wide band per kind with its sign (clapperboard, star, hourglass), name, count, its three biggest
+  journeys by name and a tilted film strip of eight posters that runs on hover.
+- API: `GET /api/journeys` adds `pick` (a card: not started, three titles or more, a director's or
+  actor's with a photo first; chosen by the profile's home seed, so it holds until a shuffle) and,
+  per kind, `examples` (its three biggest journeys: id, kind, label, args) and up to 8 posters
+  (the first poster of each of its biggest journeys, no title twice).
+- Fixed: the ✕ on Continue watching showed "{title}" in its tooltip (a plain string where the
+  message needed its argument). The i18n test now fails on any placeholder left in a message.
+- Tests: e2e `TestAPIJourneys` (pick stable, not a started one; examples; posters),
+  `TestUIJourneys`, `TestUIJourneyPortraits` (the strip is wide, the pick's frame tall),
+  `TestUIJourneyPick` (Start makes it the profile's and plays); unit i18n placeholders.
+
 ### After phase 13: a visual pass (2026-12-02)
 
 - Asked for: more space (screens showed too much at once), bigger and livelier top-bar buttons,

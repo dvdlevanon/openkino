@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strings"
@@ -72,10 +73,26 @@ type journeyDetail struct {
 }
 
 type kindView struct {
-	Kind    string      `json:"kind"`
-	Count   int         `json:"count"`
-	Posters []imageView `json:"posters"`
+	Kind     string        `json:"kind"`
+	Count    int           `json:"count"`
+	Posters  []imageView   `json:"posters"`  // a film strip's worth, a poster per journey
+	Examples []exampleView `json:"examples"` // its biggest journeys, by name
 }
+
+// exampleView names a journey (the interface words it from kind and args).
+type exampleView struct {
+	ID    string            `json:"id"`
+	Kind  string            `json:"kind"`
+	Label string            `json:"label"`
+	Args  map[string]string `json:"args,omitempty"`
+}
+
+// kindPosters and kindExamples are how many posters and names a kind's
+// tile shows.
+const (
+	kindPosters  = 8
+	kindExamples = 3
+)
 
 type groupView struct {
 	ID      string      `json:"id"`
@@ -205,6 +222,32 @@ func (l *library) journey(id string) (*journey.Journey, bool) {
 	return &l.journeys[i], true
 }
 
+// pick is a journey to suggest for tonight: one the profile has not
+// started, of a director or an actor with a photo (else any not started),
+// of three titles or more; chosen by the profile's home seed, so it stays
+// until the profile shuffles.
+func (l *library) pick(runs map[string]time.Time, seed uint64) *journey.Journey {
+	var best, rest []*journey.Journey
+	for i := range l.journeys {
+		j := &l.journeys[i]
+		if _, started := runs[j.ID]; started || len(j.Titles) < 3 {
+			continue
+		}
+		if p, ok := l.people[j.Args["person_id"]]; ok && p.Photo != "" {
+			best = append(best, j)
+		} else {
+			rest = append(rest, j)
+		}
+	}
+	if len(best) == 0 {
+		best = rest
+	}
+	if len(best) == 0 {
+		return nil
+	}
+	return best[rand.New(rand.NewPCG(seed, 0x6a6f75726e6579)).IntN(len(best))]
+}
+
 // ownFirst orders cards: the profile's unfinished ones, latest activity
 // first, then the rest as the maker gave them.
 func ownFirst(cs []journeyCard) {
@@ -245,23 +288,43 @@ func (s *Server) getJourneys(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		out := struct {
 			Continue []journeyCard `json:"continue"`
+			Pick     *journeyCard  `json:"pick,omitempty"`
 			Kinds    []kindView    `json:"kinds"`
 		}{Continue: []journeyCard{}, Kinds: []kindView{}}
 		for _, k := range journey.Kinds {
-			kv := kindView{Kind: k, Posters: []imageView{}}
+			kv := kindView{Kind: k, Posters: []imageView{}, Examples: []exampleView{}}
+			var of []*journey.Journey
 			for i := range lib.journeys {
-				j := &lib.journeys[i]
-				if j.Kind != k {
-					continue
+				if j := &lib.journeys[i]; j.Kind == k {
+					of = append(of, j)
 				}
-				kv.Count++
-				if len(kv.Posters) < postersIn {
-					kv.Posters = append(kv.Posters, lib.posters(j.Titles[:1])...)
+			}
+			kv.Count = len(of)
+			// The biggest first: their posters and names show the kind best.
+			slices.SortStableFunc(of, func(a, b *journey.Journey) int { return len(b.Titles) - len(a.Titles) })
+			used := map[string]bool{}
+			for _, j := range of {
+				if len(kv.Posters) == kindPosters {
+					break
 				}
+				for _, id := range j.Titles {
+					if t := lib.titles[id]; t != nil && t.Poster != "" && !used[id] {
+						used[id] = true
+						kv.Posters = append(kv.Posters, picture(imgTitle, t.ID, t.Poster, "poster"))
+						break
+					}
+				}
+			}
+			for _, j := range of[:min(kindExamples, len(of))] {
+				kv.Examples = append(kv.Examples, exampleView{ID: j.ID, Kind: j.Kind, Label: j.Label, Args: j.Args})
 			}
 			if kv.Count > 0 {
 				out.Kinds = append(out.Kinds, kv)
 			}
+		}
+		if j := lib.pick(runs, uint64(p.HomeSeed)); j != nil {
+			c := lib.card(j, wt, runs)
+			out.Pick = &c
 		}
 		for id := range runs {
 			if j, ok := lib.journey(id); ok {

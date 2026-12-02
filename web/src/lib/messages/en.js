@@ -46,6 +46,9 @@ export default {
   "journeys.title": 'Journeys',
   "journeys.hint": 'Runs of titles to watch in order. Pick one and press Start; Continue takes you to the next.',
   "journeys.continue": 'Continue your journeys',
+  "journeys.pick": "Tonight's journey",
+  "journeys.pick-see": 'See the whole journey',
+  "journeys.more": ({ n }) => `+${n} more`,
   "journeys.none": 'No journeys yet. They appear as the library grows.',
   "journeys.kind.director": 'Directors',
   "journeys.kind.actor": 'Actors',
@@ -148,7 +151,7 @@ export default {
   "home.decide": "Can't decide?",
   "home.decide-hint": 'Pick a random unwatched title. Narrow it down first if you like.',
   "home.continue": 'Continue watching',
-  "home.continue-remove": 'Remove {title} from Continue watching',
+  "home.continue-remove": ({ title }) => `Remove ${title} from Continue watching`,
   "home.genres": 'Genres',
 
   "card.watched-percent": ({ n }) => `${n}% watched`,

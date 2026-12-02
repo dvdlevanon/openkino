@@ -84,10 +84,15 @@ type journeyJSON struct {
 
 type journeysHomeJSON struct {
 	Continue []journeyJSON `json:"continue"`
+	Pick     *journeyJSON  `json:"pick"`
 	Kinds    []struct {
-		Kind    string              `json:"kind"`
-		Count   int                 `json:"count"`
-		Posters []map[string]string `json:"posters"`
+		Kind     string              `json:"kind"`
+		Count    int                 `json:"count"`
+		Posters  []map[string]string `json:"posters"`
+		Examples []struct {
+			ID    string `json:"id"`
+			Label string `json:"label"`
+		} `json:"examples"`
 	} `json:"kinds"`
 }
 
@@ -136,6 +141,21 @@ func TestAPIJourneys(t *testing.T) {
 	if kinds["director"] != 1 || kinds["actor"] != 2 || kinds["era"] != 0 || len(home.Continue) != 0 {
 		t.Fatalf("journeys: kinds %v, continue %+v", kinds, home.Continue)
 	}
+	// Each kind names its biggest journeys; a poster per journey.
+	for _, k := range home.Kinds {
+		if len(k.Examples) != min(3, k.Count) || len(k.Posters) > k.Count {
+			t.Errorf("kind %s: %d examples, %d posters for %d journeys", k.Kind, len(k.Examples), len(k.Posters), k.Count)
+		}
+	}
+	// A journey for tonight: not started, the same until a shuffle.
+	if home.Pick == nil || home.Pick.Started || home.Pick.Next == nil {
+		t.Fatalf("pick: %+v", home.Pick)
+	}
+	var again journeysHomeJSON
+	s.get("/api/journeys", dana, http.StatusOK, &again)
+	if again.Pick == nil || again.Pick.ID != home.Pick.ID {
+		t.Errorf("the pick changed without a shuffle: %v, then %v", home.Pick.ID, again.Pick)
+	}
 
 	var kind struct {
 		Groups   []any         `json:"groups"`
@@ -173,6 +193,11 @@ func TestAPIJourneys(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond) // the start is after Heat's viewing (times are in seconds)
 	if code, j := post(http.MethodPost); code != http.StatusOK || !j.Started || j.Seen != 0 || j.Next.ID != "tt0083190" {
 		t.Fatalf("start: %d %+v", code, j)
+	}
+	var after journeysHomeJSON
+	s.get("/api/journeys", dana, http.StatusOK, &after)
+	if after.Pick != nil && after.Pick.ID == mann.ID {
+		t.Errorf("a started journey is still the pick")
 	}
 	// Thief seen: Heat is next (watched before, it does not count).
 	watch("tt0083190", 2000)
@@ -286,6 +311,9 @@ func TestUIJourneys(t *testing.T) {
 	b.see("Journeys")
 	b.wait(`!!document.querySelector('a[data-kind="director"]') && !!document.querySelector('a[data-kind="actor"]') && !document.querySelector('a[data-kind="era"]')`)
 	b.wait(`!document.querySelector('#journeys-continue')`)
+	// Each kind names its biggest journeys under a running film strip.
+	b.wait(`document.querySelector('a[data-kind="director"] .examples')?.textContent.includes("Michael Mann") && document.querySelectorAll('a[data-kind="director"] .reel img').length > 0`)
+	b.wait(`!!document.querySelector('[data-pick] .btn.primary')`)
 	b.click(`a[data-kind="director"]`)
 	b.wait(`location.pathname === "/journeys/director"`)
 	b.see("Michael Mann")
@@ -347,7 +375,8 @@ func TestUIJourneyPortraits(t *testing.T) {
 		return `(() => { const r = document.querySelector(` + jsString(sel) + `)?.getBoundingClientRect(); return !!r && r.height > r.width * 1.4 })()`
 	}
 	b.open("/journeys")
-	b.wait(`(() => { const r = document.querySelector('a[data-kind="director"] .collage')?.getBoundingClientRect(); return !!r && r.width > r.height })()`)
+	b.wait(`(() => { const r = document.querySelector('a[data-kind="director"] .strip')?.getBoundingClientRect(); return !!r && r.width > r.height })()`)
+	b.wait(tall(`[data-pick] .collage`)) // tonight's journey, framed like a poster
 	b.open("/journeys/director")
 	b.wait(tall(`a[data-journey="director-nm0000520"] .collage`))
 	b.open("/journeys/actor")
@@ -429,4 +458,30 @@ func TestSeriesPage(t *testing.T) {
 	pb.wait(`location.pathname === "/series"`)
 	pb.wait(`!!document.querySelector('a[data-series="tt0903747"]')`)
 	pb.noHorizontalScroll()
+}
+
+// TestUIJourneyPick: tonight's journey starts with one click: it becomes
+// the profile's and its first title plays; then another is picked.
+func TestUIJourneyPick(t *testing.T) {
+	s := journeysEnv(t)
+	dana := s.newProfile("Dana")
+	var home journeysHomeJSON
+	s.get("/api/journeys", dana, http.StatusOK, &home)
+	if home.Pick == nil || home.Pick.Next == nil {
+		t.Fatalf("no pick: %+v", home.Pick)
+	}
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.open("/journeys")
+	b.wait(`document.querySelector('[data-pick]')?.dataset.pick === ` + jsString(home.Pick.ID))
+	b.click(`[data-pick] .btn.primary`)
+	b.wait(`location.pathname !== "/journeys"`)
+	var after journeysHomeJSON
+	s.get("/api/journeys", dana, http.StatusOK, &after)
+	if len(after.Continue) != 1 || after.Continue[0].ID != home.Pick.ID {
+		t.Errorf("the pick is not the profile's after Start: %+v", after.Continue)
+	}
+	if after.Pick != nil && after.Pick.ID == home.Pick.ID {
+		t.Errorf("the started journey is still the pick")
+	}
 }

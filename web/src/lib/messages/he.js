@@ -44,6 +44,9 @@ export default {
   "journeys.title": 'מסעות',
   "journeys.hint": 'רצפים של כותרים לצפייה לפי הסדר. בחרו אחד ולחצו התחלה; המשך מוביל לבא בתור.',
   "journeys.continue": 'המשיכו במסעות שלכם',
+  "journeys.pick": 'המסע של הערב',
+  "journeys.pick-see": 'לכל המסע',
+  "journeys.more": ({ n }) => `ועוד ${n}`,
   "journeys.none": 'עוד אין מסעות. הם יופיעו ככל שהספרייה תגדל.',
   "journeys.kind.director": 'במאים',
   "journeys.kind.actor": 'שחקנים',
@@ -146,7 +149,7 @@ export default {
   "home.decide": 'לא מצליחים להחליט?',
   "home.decide-hint": 'כותר אקראי שעוד לא ראיתם. אפשר לצמצם קודם.',
   "home.continue": 'המשך צפייה',
-  "home.continue-remove": 'הסרת {title} מהמשך צפייה',
+  "home.continue-remove": ({ title }) => `הסרת ${title} מהמשך צפייה`,
   "home.genres": 'ז׳אנרים',
 
   "card.watched-percent": ({ n }) => `${n}% נצפו`,

@@ -25,6 +25,9 @@ test('every message renders, with any arguments', () => {
       const s = typeof m === 'function' ? m(args) : m;
       assert.equal(typeof s, 'string', `${lang} ${k}`);
       assert.ok(!s.includes('undefined') && !s.includes('[object'), `${lang} ${k}: ${s}`);
+      // A placeholder in a plain string is never filled: such a message
+      // must be a function of its arguments.
+      assert.ok(!/\{\w+\}/.test(s), `${lang} ${k} shows a placeholder: ${s}`);
     }
   }
 });
