@@ -143,16 +143,24 @@
   frame = requestAnimationFrame(tick);
 
   // Progress: every few seconds while playing, on pause, at the end, and
-  // when leaving.
+  // when leaving. Each save says how long the video really played since
+  // the last one, seeks left out: the server tells a start from a peek.
   let lastSave = 0;
+  let played = 0; // ms played since the last save
+  let lastAt = null; // the position at the last timeupdate, while playing
   function save(keepalive = false) {
     if (!el || !video || !isFinite(el.duration) || el.duration <= 0) return;
     lastSave = Date.now();
-    const body = { position_ms: Math.round(el.currentTime * 1000), duration_ms: Math.round(el.duration * 1000) };
+    const body = { position_ms: Math.round(el.currentTime * 1000), duration_ms: Math.round(el.duration * 1000), played_ms: Math.round(played) };
+    played = 0;
     api.put('/api/progress/' + enc(videoId), body, { keepalive }).catch(() => {});
   }
   function onTime() {
     nowMs = el.currentTime * 1000;
+    // Time updates come four times a second or so: a bigger step is a seek.
+    const step = nowMs - (lastAt ?? nowMs);
+    if (playing && step > 0 && step < 2000 * (el.playbackRate || 1)) played += step;
+    lastAt = playing ? nowMs : null;
     if (playing && Date.now() - lastSave > 5000) save();
   }
   function onEnded() {

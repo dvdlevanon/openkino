@@ -148,6 +148,7 @@ export default {
   "home.decide": "Can't decide?",
   "home.decide-hint": 'Pick a random unwatched title. Narrow it down first if you like.',
   "home.continue": 'Continue watching',
+  "home.continue-remove": 'Remove {title} from Continue watching',
   "home.genres": 'Genres',
 
   "card.watched-percent": ({ n }) => `${n}% watched`,

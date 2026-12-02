@@ -146,6 +146,7 @@ export default {
   "home.decide": 'לא מצליחים להחליט?',
   "home.decide-hint": 'כותר אקראי שעוד לא ראיתם. אפשר לצמצם קודם.',
   "home.continue": 'המשך צפייה',
+  "home.continue-remove": 'הסרת {title} מהמשך צפייה',
   "home.genres": 'ז׳אנרים',
 
   "card.watched-percent": ({ n }) => `${n}% נצפו`,

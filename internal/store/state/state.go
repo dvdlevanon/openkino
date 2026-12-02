@@ -56,8 +56,25 @@ type Progress struct {
 	VideoID   string
 	Position  time.Duration
 	Duration  time.Duration
+	Played    time.Duration // really played, in all, seeks left out
 	Watched   bool
 	UpdatedAt time.Time
+}
+
+// startedAfter is how long a video must really play before it counts as
+// started, unless a tenth of it is less: a peek (checking the picture or
+// the subtitles, jumping around) is not a start.
+const startedAfter = 5 * time.Minute
+
+// Started reports whether the profile really began the video, rather than
+// opened it to look: watched, or played for five minutes or a tenth of it,
+// whichever is less.
+func (p Progress) Started() bool {
+	if p.Watched {
+		return true
+	}
+	need := min(startedAfter, p.Duration/10)
+	return p.Position > 0 && p.Played > 0 && p.Played >= need
 }
 
 // Choice scopes.
@@ -156,6 +173,9 @@ type Watching interface {
 	Progress(ctx context.Context, profileID int64, videoID string) (Progress, error)
 	SaveProgress(ctx context.Context, p Progress) error
 	SetWatched(ctx context.Context, profileID int64, videoID string, watched bool) error
+	// ClearPosition forgets where the profile is in a video and how long it
+	// played it (it leaves Continue watching); watched stays as it was.
+	ClearPosition(ctx context.Context, profileID int64, videoID string) error
 	// History returns a profile's progress, most recent first.
 	History(ctx context.Context, profileID int64, limit int) ([]Progress, error)
 	AudioChoice(ctx context.Context, profileID int64, videoID string) (int, error)

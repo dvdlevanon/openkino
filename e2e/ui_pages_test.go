@@ -87,6 +87,15 @@ func TestUIHome(t *testing.T) {
 	b.wait(`document.querySelectorAll('[aria-labelledby="row-continue"] a.card[href="/title/tt0113277"]').length === 1`)
 	b.eval(`!document.querySelector(".hero")`)
 	b.wait(`document.querySelectorAll('a.card').length > 0 && !document.querySelector('a.card[href^="/watch/"]')`)
+
+	// Its ✕ takes it off Continue watching, there and then and for good.
+	b.click(`[data-remove="tt0113277"]`)
+	b.wait(`!document.querySelector("#row-continue")`)
+	var h homeJSON
+	s.get("/api/home", dana, http.StatusOK, &h)
+	if len(h.Continue) != 0 {
+		t.Errorf("continue after the ✕: %+v", h.Continue)
+	}
 }
 
 // TestUIShuffle: the top bar's shuffle gives the profile a new seed and

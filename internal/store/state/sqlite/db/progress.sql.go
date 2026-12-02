@@ -9,8 +9,23 @@ import (
 	"context"
 )
 
+const clearPosition = `-- name: ClearPosition :exec
+UPDATE progress SET position_ms = 0, played_ms = 0
+WHERE profile_id = ?1 AND video_id = ?2
+`
+
+type ClearPositionParams struct {
+	ProfileID int64
+	VideoID   string
+}
+
+func (q *Queries) ClearPosition(ctx context.Context, arg ClearPositionParams) error {
+	_, err := q.db.ExecContext(ctx, clearPosition, arg.ProfileID, arg.VideoID)
+	return err
+}
+
 const getProgress = `-- name: GetProgress :one
-SELECT profile_id, video_id, position_ms, duration_ms, watched, updated_at FROM progress WHERE profile_id = ?1 AND video_id = ?2
+SELECT profile_id, video_id, position_ms, duration_ms, watched, updated_at, played_ms FROM progress WHERE profile_id = ?1 AND video_id = ?2
 `
 
 type GetProgressParams struct {
@@ -28,12 +43,13 @@ func (q *Queries) GetProgress(ctx context.Context, arg GetProgressParams) (Progr
 		&i.DurationMs,
 		&i.Watched,
 		&i.UpdatedAt,
+		&i.PlayedMs,
 	)
 	return i, err
 }
 
 const history = `-- name: History :many
-SELECT profile_id, video_id, position_ms, duration_ms, watched, updated_at FROM progress WHERE profile_id = ?1
+SELECT profile_id, video_id, position_ms, duration_ms, watched, updated_at, played_ms FROM progress WHERE profile_id = ?1
 ORDER BY updated_at DESC, video_id
 LIMIT ?2
 `
@@ -59,6 +75,7 @@ func (q *Queries) History(ctx context.Context, arg HistoryParams) ([]Progress, e
 			&i.DurationMs,
 			&i.Watched,
 			&i.UpdatedAt,
+			&i.PlayedMs,
 		); err != nil {
 			return nil, err
 		}
@@ -74,10 +91,10 @@ func (q *Queries) History(ctx context.Context, arg HistoryParams) ([]Progress, e
 }
 
 const saveProgress = `-- name: SaveProgress :exec
-INSERT INTO progress (profile_id, video_id, position_ms, duration_ms, watched, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+INSERT INTO progress (profile_id, video_id, position_ms, duration_ms, played_ms, watched, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 ON CONFLICT (profile_id, video_id) DO UPDATE SET
-    position_ms = excluded.position_ms, duration_ms = excluded.duration_ms,
+    position_ms = excluded.position_ms, duration_ms = excluded.duration_ms, played_ms = excluded.played_ms,
     watched = excluded.watched, updated_at = excluded.updated_at
 `
 
@@ -86,6 +103,7 @@ type SaveProgressParams struct {
 	VideoID    string
 	PositionMs int64
 	DurationMs int64
+	PlayedMs   int64
 	Watched    int64
 	UpdatedAt  int64
 }
@@ -96,6 +114,7 @@ func (q *Queries) SaveProgress(ctx context.Context, arg SaveProgressParams) erro
 		arg.VideoID,
 		arg.PositionMs,
 		arg.DurationMs,
+		arg.PlayedMs,
 		arg.Watched,
 		arg.UpdatedAt,
 	)

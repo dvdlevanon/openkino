@@ -55,6 +55,7 @@ type Progress struct {
 	DurationMs int64
 	Watched    int64
 	UpdatedAt  int64
+	PlayedMs   int64
 }
 
 type SubtitleAccountUsage struct {

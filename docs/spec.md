@@ -313,7 +313,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/companies/{id}` | Company and its titles |
 | `GET /api/search?q=` | Titles, people, companies |
 | `GET /api/history` | This profile's watch history |
-| `PUT /api/progress/{videoId}` | Save position; marks watched past 90% |
+| `PUT /api/progress/{videoId}` | Save position and the time really played since the last save; marks watched past 90% |
+| `DELETE /api/progress/{videoId}` | Take a video off Continue watching: forget its position and time played (watched stays) |
 | `PUT /api/watched/{videoId}` | Mark or unmark watched |
 | `PUT /api/subtitles/{videoId}/choice` | Choose a subtitle (or set the series default) |
 | `PUT /api/subtitles/{videoId}/sync` | Save the sync map |
@@ -366,6 +367,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 - **UI size per profile.** The same drawer has three sizes above the themes: Small, Normal and Large. They zoom the whole page, text, icons, spacing and posters alike (90%, 100%, 125%; Large is 110% on phones under 480px wide so the top bar still fits). The player's controls grow too; subtitles keep their own size setting. Saved in the profile.
 - No library editing in the UI, except subtitle choice, sync, "find more", marking watched and ordering the encode queue.
 - Progress saves every few seconds and on pause or close; resume is the default action everywhere.
+- **A peek is not a start.** A video counts as started only once it has really played (seeks left out, peeks added up) for five minutes or a tenth of it, whichever is less, or is watched. Until then nothing shows it: not Continue watching, the series the profile is watching, progress bars, a resume point, the history or the suggestions. A card on Continue watching has a ✕ (on hover) that takes it off.
 
 ## Suggestions (no ML)
 
@@ -588,6 +590,7 @@ None right now.
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
+| 2026-12-02 | A video opened to check something (a minute's look, a jump to the middle) no longer lands on Continue watching: it counts as started after five minutes really played, or a tenth of it; Continue watching cards can be removed by hand |
 | 2026-11-26 | Chapters are kept in `meta.json`, not in the MP4 (where they are a text track that failed every encode of a source with chapters) |
 | 2026-11-26 | A series chosen for one episode is chosen for the show's other episodes in the same `raw/` folder: asked once per show, not per episode |
 | 2026-11-25 | Identify asks less and catches more: extras and temporary files are not titles; loose searches pool and drop leading words; an exact title and year is clear; a media server's id is checked against the file's length and year; the duplicate question shows both files |

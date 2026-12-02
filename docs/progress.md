@@ -129,6 +129,22 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: a peek is not a start (2026-12-02)
+
+- Continue watching kept growing: every video opened, even for a few seconds to check the picture
+  or the subtitles, landed there (on a real profile, 6 of its 10 were stopped between 0:32 and
+  3:22). `state.db` now keeps `played_ms` per video (migration 0015; older rows take their position
+  as played): the player adds up the time it really played, seeks left out, and sends it with each
+  save. `state.Progress.Started`: watched, or played for five minutes or a tenth of the video,
+  whichever is less (2:12 of a 22-minute episode). The API hides what is not started everywhere it
+  shows progress (Continue watching, in-progress lists, a series being watched, resume points,
+  history, suggestions); it is kept, so peeks add up. A client that does not send `played_ms`
+  counts the position as played, as before.
+- `DELETE /api/progress/{videoId}` takes a video off Continue watching (position and time played
+  forgotten, watched kept); home's continue cards have a ✕ for it, shown on hover.
+- Tests: unit `TestStarted`, `TestProgressAndHistory` (played, `ClearPosition`); e2e
+  `TestAPIPeekIsNotAStart`.
+
 ### After phase 13: Back and only what plays (2026-12-02)
 
 - The player's Back was a link to the title, so it pushed a new entry: the browser's Back then

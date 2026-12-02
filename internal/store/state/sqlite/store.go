@@ -223,7 +223,7 @@ func (s *Store) Progress(ctx context.Context, profileID int64, videoID string) (
 func (s *Store) SaveProgress(ctx context.Context, p state.Progress) error {
 	err := s.q.SaveProgress(ctx, db.SaveProgressParams{
 		ProfileID: p.ProfileID, VideoID: p.VideoID, PositionMs: p.Position.Milliseconds(),
-		DurationMs: p.Duration.Milliseconds(), Watched: boolInt(p.Watched), UpdatedAt: s.nowUnix(),
+		DurationMs: p.Duration.Milliseconds(), PlayedMs: p.Played.Milliseconds(), Watched: boolInt(p.Watched), UpdatedAt: s.nowUnix(),
 	})
 	if err != nil {
 		return fmt.Errorf("progress of profile %d in %s: %w", p.ProfileID, p.VideoID, err)
@@ -238,6 +238,14 @@ func (s *Store) SetWatched(ctx context.Context, profileID int64, videoID string,
 	})
 	if err != nil {
 		return fmt.Errorf("watched for profile %d in %s: %w", profileID, videoID, err)
+	}
+	return nil
+}
+
+// ClearPosition forgets the position and the time played, keeping watched.
+func (s *Store) ClearPosition(ctx context.Context, profileID int64, videoID string) error {
+	if err := s.q.ClearPosition(ctx, db.ClearPositionParams{ProfileID: profileID, VideoID: videoID}); err != nil {
+		return fmt.Errorf("clearing the position of profile %d in %s: %w", profileID, videoID, err)
 	}
 	return nil
 }
@@ -259,6 +267,7 @@ func progress(r db.Progress) state.Progress {
 	return state.Progress{
 		ProfileID: r.ProfileID, VideoID: r.VideoID,
 		Position: time.Duration(r.PositionMs) * time.Millisecond, Duration: time.Duration(r.DurationMs) * time.Millisecond,
+		Played:  time.Duration(r.PlayedMs) * time.Millisecond,
 		Watched: r.Watched == 1, UpdatedAt: time.Unix(r.UpdatedAt, 0).UTC(),
 	}
 }

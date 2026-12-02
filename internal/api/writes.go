@@ -267,6 +267,11 @@ func (s *Server) putStyle(w http.ResponseWriter, r *http.Request) {
 type progressIn struct {
 	PositionMS int64 `json:"position_ms"`
 	DurationMS int64 `json:"duration_ms"`
+	// PlayedMS is how long the video really played since the last save,
+	// seeks left out; it adds up to tell a start from a peek
+	// (state.Progress.Started). A client that does not send it counts the
+	// position as played, as before.
+	PlayedMS *int64 `json:"played_ms"`
 }
 
 // putProgress saves a position; past 90% the video counts as watched. The
@@ -302,11 +307,35 @@ func (s *Server) putProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Watched = out.Watched || prev.Watched // once watched, a rewind does not unwatch
-	if err := s.State.SaveProgress(r.Context(), state.Progress{ProfileID: p.ID, VideoID: ref.video.ID, Position: pos, Duration: dur, Watched: out.Watched}); err != nil {
+	played := max(prev.Played, pos)
+	if in.PlayedMS != nil {
+		if *in.PlayedMS < 0 {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("played_ms %d is negative", *in.PlayedMS))
+			return
+		}
+		played = prev.Played + min(time.Duration(*in.PlayedMS)*time.Millisecond, dur)
+	}
+	if err := s.State.SaveProgress(r.Context(), state.Progress{ProfileID: p.ID, VideoID: ref.video.ID, Position: pos, Duration: dur, Played: min(played, 100*dur), Watched: out.Watched}); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// deleteProgress takes a video out of Continue watching: its position and
+// time played are forgotten, watched stays.
+func (s *Server) deleteProgress(w http.ResponseWriter, r *http.Request) {
+	_, ref, ok := s.findVideo(w, r)
+	if !ok {
+		return
+	}
+	if p := profileOf(r); p.KeepHistory {
+		if err := s.State.ClearPosition(r.Context(), p.ID, ref.video.ID); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type watchedIn struct {

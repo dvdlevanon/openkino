@@ -42,6 +42,13 @@
   }
   const toggle = (cur, v) => (cur === v ? '' : v);
 
+  // Off Continue watching (opened only to look, or given up): the server
+  // forgets the position; the card leaves at once.
+  async function remove(c) {
+    home.continue = home.continue.filter((x) => x.video_id !== c.video_id);
+    await api.del('/api/progress/' + encodeURIComponent(c.video_id)).catch(() => {});
+  }
+
   function itemHref(it) {
     return links.page(it.title.id, it.video_id);
   }
@@ -77,7 +84,13 @@
     {#if home.continue.length}
       <Row label={t('home.continue')} id="row-continue">
         {#each home.continue as c (c.video_id)}
-          <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} showProgress />
+          <div class="resume">
+            <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} showProgress />
+            <button class="remove" onclick={() => remove(c)} aria-label={t('home.continue-remove', { title: c.title.title })}
+              title={t('home.continue-remove', { title: c.title.title })} data-remove={c.video_id}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+          </div>
         {/each}
       </Row>
     {/if}
@@ -118,6 +131,21 @@
   .surprise { border-color: var(--accent); color: var(--accent); background: transparent; min-height: 48px; }
   .shuffle { display: none; min-width: 48px; min-height: 48px; justify-content: center; padding: 0; }
   .note { flex-basis: 100%; }
+  /* A continue card's ✕: on hover (always on touch screens). */
+  .resume { position: relative; min-width: 0; }
+  .remove {
+    position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; width: 44px; height: 44px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 10, 14, 0.72); color: #fff;
+    backdrop-filter: blur(6px); opacity: 0; transform: scale(0.85);
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), background var(--dur-fast);
+  }
+  .resume:hover .remove, .remove:focus-visible { opacity: 1; transform: scale(1); }
+  .remove:hover { background: var(--bad); border-color: var(--bad); color: #111; }
+  .remove:active { transform: scale(0.9); }
+  @media (hover: none) {
+    .remove { opacity: 1; transform: none; width: 44px; height: 44px; }
+  }
   @media (max-width: 720px) {
     .decide { padding: 16px; }
   }

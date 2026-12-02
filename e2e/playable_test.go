@@ -44,7 +44,7 @@ func TestPlayableOnly(t *testing.T) {
 	}
 
 	// Started, so it waits under Continue watching.
-	if code := s.do(http.MethodPut, "/api/progress/tt0083190", dana, map[string]int64{"position_ms": 2000, "duration_ms": 60000}, nil); code != http.StatusOK {
+	if code := s.do(http.MethodPut, "/api/progress/tt0083190", dana, map[string]int64{"position_ms": 10000, "duration_ms": 60000}, nil); code != http.StatusOK {
 		t.Fatalf("progress: %d", code)
 	}
 	resuming := func() bool {

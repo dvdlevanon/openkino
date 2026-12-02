@@ -122,7 +122,7 @@ func TestProgressAndHistory(t *testing.T) {
 	ctx := context.Background()
 	p, _ := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
 
-	heat := state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: 42*time.Minute + 500*time.Millisecond, Duration: 170 * time.Minute}
+	heat := state.Progress{ProfileID: p.ID, VideoID: "tt0113277", Position: 42*time.Minute + 500*time.Millisecond, Duration: 170 * time.Minute, Played: 40 * time.Minute}
 	if err := s.SaveProgress(ctx, heat); err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +165,22 @@ func TestProgressAndHistory(t *testing.T) {
 
 	if _, err := s.Progress(ctx, p.ID, "tt0"); !errors.Is(err, state.ErrNotFound) {
 		t.Errorf("missing progress: %v", err)
+	}
+
+	// Out of Continue watching: no position, nothing played; watched stays.
+	for _, id := range []string{"tt0113277", "tt0903747-s01e01"} {
+		if err := s.ClearPosition(ctx, p.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := s.Progress(ctx, p.ID, "tt0113277"); got.Position != 0 || got.Played != 0 || got.Watched || got.Duration != 170*time.Minute {
+		t.Errorf("cleared: %+v", got)
+	}
+	if got, _ := s.Progress(ctx, p.ID, "tt0903747-s01e01"); got.Position != 0 || !got.Watched {
+		t.Errorf("cleared, watched: %+v", got)
+	}
+	if err := s.ClearPosition(ctx, p.ID, "tt0"); err != nil {
+		t.Errorf("clearing what was never there: %v", err)
 	}
 	if err := s.SaveProgress(ctx, state.Progress{ProfileID: 999, VideoID: "x"}); err == nil {
 		t.Errorf("progress for a missing profile accepted")

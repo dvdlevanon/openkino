@@ -150,7 +150,10 @@ func TestUIPlayer(t *testing.T) {
 	b.click(`button[aria-label=Unmute]`)
 	b.wait(`!document.querySelector('video').muted`)
 
-	// Leaving saves the position; coming back resumes there.
+	// Leaving saves the position; coming back resumes there. It really
+	// played first: a peek is not a start (TestAPIPeekIsNotAStart).
+	b.eval(`(() => { const v = document.querySelector('video'); v.currentTime = 0; v.play(); return true })()`)
+	b.wait(`document.querySelector('video').currentTime >= 0.6`)
 	b.seekTo(1.0)
 	b.click(`a[aria-label="Back"]`)
 	b.wait(`location.pathname === "/title/tt0113277"`)

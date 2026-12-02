@@ -263,3 +263,77 @@ func TestAPIFindMore(t *testing.T) {
 		t.Errorf("requests: %+v", v.Requests)
 	}
 }
+
+// TestAPIPeekIsNotAStart: a video opened to check something (a jump to the
+// middle, a minute's look) stays off Continue watching, the in-progress
+// list, the history and the player's resume point, until it really played
+// for five minutes or a tenth of it, peeks added up; and it can be taken
+// off Continue watching by hand.
+func TestAPIPeekIsNotAStart(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	put := func(pos, played int64) {
+		t.Helper()
+		body := map[string]int64{"position_ms": pos, "duration_ms": 600000, "played_ms": played}
+		if code := s.do(http.MethodPut, "/api/progress/tt0113277", dana, body, nil); code != 200 {
+			t.Fatalf("progress %d/%d: %d", pos, played, code)
+		}
+	}
+	started := func() bool {
+		t.Helper()
+		var h homeJSON
+		s.get("/api/home?seed=1", dana, 200, &h)
+		var page pageJSON
+		s.get("/api/titles?status=in-progress", dana, 200, &page)
+		var hist []struct {
+			VideoID string `json:"video_id"`
+		}
+		s.get("/api/history", dana, 200, &hist)
+		var v struct {
+			Progress *struct {
+				PositionMS int64 `json:"position_ms"`
+			} `json:"progress"`
+		}
+		s.get("/api/videos/tt0113277", dana, 200, &v)
+		on := []bool{len(h.Continue) == 1, len(page.Items) == 1, len(hist) == 1, v.Progress != nil}
+		if slices.Contains(on, !on[0]) {
+			t.Fatalf("continue, in progress, history and resume disagree: %v", on)
+		}
+		return on[0]
+	}
+
+	put(300000, 5000) // a jump to the middle, five seconds' look
+	if started() {
+		t.Error("a peek counts as started")
+	}
+	put(320000, 30000)
+	if started() {
+		t.Error("35 s of a 10 min video counts as started")
+	}
+	put(350000, 30000) // 65 s in all: past a tenth
+	if !started() {
+		t.Error("a tenth played, peeks added up: not started")
+	}
+
+	// Taken off Continue watching: gone, and it starts over.
+	if code := s.do(http.MethodDelete, "/api/progress/tt0113277", dana, nil, nil); code != http.StatusNoContent {
+		t.Errorf("delete: %d", code)
+	}
+	if started() {
+		t.Error("still on Continue watching after the delete")
+	}
+	put(10000, 10000)
+	if started() {
+		t.Error("the time played before the delete still counts")
+	}
+
+	if code := s.do(http.MethodDelete, "/api/progress/tt0113277", guest, nil, nil); code != http.StatusNoContent {
+		t.Errorf("guest delete: %d", code)
+	}
+	if code := s.do(http.MethodDelete, "/api/progress/tt9999999", dana, nil, nil); code != http.StatusNotFound {
+		t.Errorf("delete of a missing video: %d", code)
+	}
+	if code := s.do(http.MethodPut, "/api/progress/tt0113277", dana, map[string]int64{"position_ms": 1, "duration_ms": 600000, "played_ms": -1}, nil); code != http.StatusBadRequest {
+		t.Errorf("negative played_ms: %d", code)
+	}
+}

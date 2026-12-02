@@ -70,11 +70,20 @@ func (s *Server) getProfiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// watchingOf loads a profile's progress.
+// watchingOf loads a profile's progress: the videos it started or
+// watched, most recent first. A peek (state.Progress.Started) is kept in
+// state.db, to add up, but nothing shows it: not Continue watching, a
+// progress bar, a resume point, the history or the suggestions.
 func (s *Server) watchingOf(ctx context.Context, p state.Profile) (*watching, []state.Progress, error) {
-	hist, err := s.State.History(ctx, p.ID, 100000)
+	all, err := s.State.History(ctx, p.ID, 100000)
 	if err != nil {
 		return nil, nil, err
+	}
+	hist := make([]state.Progress, 0, len(all))
+	for _, h := range all {
+		if h.Started() {
+			hist = append(hist, h)
+		}
 	}
 	w := &watching{byVideo: map[string]state.Progress{}}
 	for _, h := range hist {
