@@ -119,17 +119,24 @@
 
 <style>
   .decide {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px;
-    border-radius: 16px; background: var(--surface); padding: 20px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px;
+    border-radius: 20px; padding: 28px 32px; border: 1px solid var(--border);
+    background:
+      radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%),
+      color-mix(in srgb, var(--surface) 85%, transparent);
   }
   .words { flex: 0 1 auto; }
-  .decide h2 { font-size: 20px; }
-  .decide p { margin: 4px 0 0; line-height: 1.5; }
-  .chips { flex: 1 1 320px; display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips .pill { min-height: 44px; font-weight: 500; font-size: 14px; }
+  .decide h2 { font-size: 22px; font-weight: 700; }
+  .decide p { margin: 6px 0 0; line-height: 1.5; }
+  .chips { flex: 1 1 320px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips .pill { min-height: 44px; font-weight: 500; font-size: 14px; background: color-mix(in srgb, var(--bg) 40%, transparent); }
+  .chips .pill[aria-pressed='true'] { background: var(--accent); }
   .go { display: flex; gap: 8px; }
-  .surprise { border-color: var(--accent); color: var(--accent); background: transparent; min-height: 48px; }
-  .shuffle { display: none; min-width: 48px; min-height: 48px; justify-content: center; padding: 0; }
+  .surprise { border-color: var(--accent); color: var(--accent); background: transparent; min-height: 50px; padding: 0 24px; }
+  .surprise:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .surprise:hover svg { transform: rotate(-12deg); }
+  .surprise svg { transition: transform var(--dur) var(--ease); }
+  .shuffle { display: none; min-width: 50px; min-height: 50px; justify-content: center; padding: 0; }
   .note { flex-basis: 100%; }
   /* A continue card's ✕: on hover (always on touch screens). */
   .resume { position: relative; min-width: 0; }
@@ -143,11 +150,11 @@
   .resume:hover .remove, .remove:focus-visible { opacity: 1; transform: scale(1); }
   .remove:hover { background: var(--bad); border-color: var(--bad); color: #111; }
   .remove:active { transform: scale(0.9); }
-  @media (hover: none) {
+  @media (hover: none) and (pointer: coarse) {
     .remove { opacity: 1; transform: none; width: 44px; height: 44px; }
   }
   @media (max-width: 720px) {
-    .decide { padding: 16px; }
+    .decide { padding: 18px; border-radius: 16px; }
   }
   @media (max-width: 480px) {
     .shuffle { display: inline-flex; }

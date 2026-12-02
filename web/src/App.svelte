@@ -1,6 +1,7 @@
 <script>
   import Header from './components/Header.svelte';
   import TabBar from './components/TabBar.svelte';
+  import Busy from './components/Busy.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
   import Title from './pages/Title.svelte';
@@ -74,6 +75,7 @@
 
 <svelte:document onclick={interceptLinks} />
 
+<Busy />
 {#if langs.ready}{#key ui}
   {#if !session.profile || router.path === '/profiles'}
     <Profiles />

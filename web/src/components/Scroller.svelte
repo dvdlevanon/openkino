@@ -9,7 +9,7 @@
 
   // col and gap are the card width and spacing; colSmall and gapSmall the
   // same on a phone.
-  let { children, col = 176, gap = 20, colSmall = 120, gapSmall = 12 } = $props();
+  let { children, col = 184, gap = 24, colSmall = 120, gapSmall = 12 } = $props();
 
   let track;
   let atStart = $state(true);
@@ -91,7 +91,7 @@
   .scroller { position: relative; }
   .track {
     display: grid; grid-auto-flow: column; grid-auto-columns: var(--col); gap: var(--gap);
-    overflow-x: auto; padding: 6px 4px 12px; margin: 0 -4px;
+    overflow-x: auto; padding: 10px 8px 16px; margin: -4px -8px 0;
     scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: none;
   }
   .track::-webkit-scrollbar { display: none; }
@@ -99,9 +99,9 @@
   .track.dragging :global(*) { pointer-events: none; }
   .track > :global(*) { scroll-snap-align: start; }
   .arrow {
-    position: absolute; top: 6px; bottom: 12px; width: 56px; z-index: 2;
+    position: absolute; top: 6px; bottom: 16px; width: 64px; z-index: 2;
     display: flex; align-items: center; justify-content: center;
-    border: 0; padding: 0; color: var(--text); opacity: 0; transition: opacity .15s;
+    border: 0; padding: 0; color: var(--text); opacity: 0; transition: opacity var(--dur) var(--ease);
   }
   .prev { inset-inline-start: -4px; background: linear-gradient(to right, var(--bg) 20%, transparent); }
   .next { inset-inline-end: -4px; background: linear-gradient(to left, var(--bg) 20%, transparent); }
@@ -109,10 +109,12 @@
   :global([dir='rtl']) .next { background: linear-gradient(to right, var(--bg) 20%, transparent); }
   .arrow svg {
     border-radius: 50%; background: color-mix(in srgb, var(--bg) 75%, transparent); border: 1px solid var(--border);
-    padding: 8px; width: 44px; height: 44px; box-sizing: border-box;
+    padding: 10px; width: 48px; height: 48px; box-sizing: border-box; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
   }
   .scroller:hover .arrow, .arrow:focus-visible { opacity: 1; }
-  .arrow:hover svg { background: var(--surface-2); color: var(--accent); }
+  .arrow:hover svg { background: var(--surface-2); color: var(--accent); transform: scale(1.08); }
+  .arrow:active svg { transform: scale(0.94); }
   /* Touch screens swipe; arrows only get in the way there. */
   @media (hover: none) {
     .arrow { display: none; }

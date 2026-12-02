@@ -69,16 +69,19 @@
 </div>
 
 <style>
-  .themes { position: relative; margin-inline-end: -24px; }
+  .themes { position: relative; }
   .toggle {
-    display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
+    display: inline-flex; width: 46px; height: 46px; border-radius: 14px; align-items: center; justify-content: center;
     border: 0; background: transparent; color: var(--muted);
+    transition: color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
   }
-  .toggle:hover, .toggle.on { color: var(--accent); background: var(--surface); }
+  .toggle:hover { color: var(--text); background: var(--surface-2); }
+  .toggle.on { color: var(--accent); background: var(--accent-soft); }
+  .toggle:active { transform: scale(0.9); }
   .drawer {
     position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; width: min(440px, calc(100vw / var(--zoom, 1) - 32px));
     padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-pop); animation: pop var(--dur) var(--ease);
   }
   .head { margin: 2px 4px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }

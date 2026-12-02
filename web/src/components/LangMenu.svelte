@@ -68,15 +68,18 @@
 {/if}
 
 <style>
-  .langs { position: relative; margin-inline-end: -24px; }
+  .langs { position: relative; }
   .lang {
-    display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px; border-radius: 14px;
+    border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
   }
-  .lang:hover, .lang[aria-expanded='true'] { color: var(--text); }
+  .lang:hover { color: var(--text); background: var(--surface-2); }
+  .lang[aria-expanded='true'] { color: var(--accent); background: var(--accent-soft); }
+  .lang:active { transform: scale(0.94); }
   .menu {
     position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; min-width: 200px; padding: 8px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-pop); animation: pop var(--dur) var(--ease);
     display: flex; flex-direction: column; gap: 2px;
   }
   .head { margin: 6px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -84,6 +87,7 @@
     display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px;
     background: transparent; color: var(--text); font-size: 14px; text-align: start; cursor: pointer;
   }
+  .item { transition: background var(--dur-fast) var(--ease); }
   .item:hover { background: var(--surface-2); }
   .dot { width: 14px; height: 14px; flex: 0 0 auto; border-radius: 50%; border: 2px solid var(--border); }
   .item[aria-checked='true'] .dot { border-color: var(--accent); background: var(--accent); }

@@ -19,11 +19,26 @@
 </a>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .card :global(.poster) { transition: transform 0.15s; }
-  .card:hover :global(.poster) { transform: scale(1.03); }
-  .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub { font-size: 13px; color: var(--muted); }
+  .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; border-radius: var(--radius); }
+  .card :global(.poster) {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  /* The poster lifts towards the mouse, ringed in the accent; a press
+     pushes it back. */
+  .card:hover :global(.poster) {
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: var(--shadow-card), 0 0 0 2px var(--accent);
+  }
+  .card:active :global(.poster) { transform: scale(0.98); transition-duration: var(--dur-fast); }
+  .card:focus-visible { outline: none; }
+  .card:focus-visible :global(.poster) { box-shadow: 0 0 0 3px var(--accent); }
+  .bar { margin-top: -2px; }
+  .name {
+    font-size: 15px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    transition: color var(--dur) var(--ease);
+  }
+  .sub { font-size: 13px; color: var(--muted); margin-top: -4px; }
   .note { font-size: 12px; color: var(--accent); }
   .card:hover .name { color: var(--accent); }
 </style>

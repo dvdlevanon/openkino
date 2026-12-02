@@ -2,7 +2,9 @@
   import Avatar from './Avatar.svelte';
   import LangMenu from './LangMenu.svelte';
   import ThemeMenu from './ThemeMenu.svelte';
+  import Logo from './Logo.svelte';
   import { links, above } from '../lib/paths.js';
+  import { sections } from '../lib/sections.js';
   import { router, navigate, backLink } from '../lib/router.svelte.js';
   import { session, shuffle, choose } from '../lib/profile.svelte.js';
   import { api } from '../lib/api.js';
@@ -11,14 +13,7 @@
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
   let timer;
 
-  const nav = [
-    { label: t('nav.home'), href: links.home(), on: () => router.path === '/' },
-    { label: t('nav.browse'), href: links.browse(), on: () => router.path === '/browse' },
-    { label: t('nav.series'), href: links.series(), on: () => router.path === '/series' },
-    { label: t('nav.journeys'), href: links.journeys(), on: () => router.path.startsWith('/journey') },
-    { label: t('nav.shelves'), href: links.shelves(), on: () => router.path.startsWith('/shel') },
-    { label: t('nav.people'), href: links.people(), on: () => router.path === '/people' },
-  ];
+  const nav = sections.map((n) => ({ label: t(n.key), href: n.href(), on: () => n.on(router.path), icon: n.icon }));
 
   // Results follow the typing; the search page replaces itself as it goes.
   function typed() {
@@ -55,99 +50,142 @@
 </script>
 
 <header>
-  {#if router.path !== '/'}
-    <a class="back" href={above(router.path)} onclick={backLink} aria-label={t('watch.back')} title={t('watch.back')} data-back>
-      <svg class="flip-rtl" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
-      <span>{t('watch.back')}</span>
+  <div class="top">
+    {#if router.path !== '/'}
+      <a class="back" href={above(router.path)} onclick={backLink} aria-label={t('watch.back')} title={t('watch.back')} data-back>
+        <svg class="flip-rtl" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        <span>{t('watch.back')}</span>
+      </a>
+    {/if}
+    <a class="logo" href={links.home()} aria-label="openkino">
+      <Logo size={34} />
+      <span class="word" dir="ltr"><span class="open">open</span>kino</span>
     </a>
-  {/if}
-  <a class="logo" href={links.home()}>openkino</a>
+    <div class="grow"></div>
+    <a class="find" href={links.search('')} aria-label={t('search.label')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+    </a>
+    <form role="search" onsubmit={submit}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
+    </form>
+    <div class="tools">
+      <button class="queue playable" class:on={playableOnly} onclick={togglePlayable} aria-pressed={playableOnly}
+        aria-label={t('header.playable')} title={playableOnly ? t('header.playable-on') : t('header.playable')} data-playable-only={playableOnly || undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill={playableOnly ? 'currentColor' : 'none'}></path></svg>
+      </button>
+      <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <LangMenu />
+      <ThemeMenu />
+      <span class="sep" aria-hidden="true"></span>
+      <a class="queue history" class:on={router.path === '/history'} href={links.history()} aria-label={t('nav.history')} title={t('nav.history')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4"></path></svg>
+      </a>
+      <a class="queue jobs" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
+      </a>
+      <a class="queue admin" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
+      </a>
+      <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
+        <Avatar profile={session.profile} size={40} />
+      </a>
+    </div>
+  </div>
   <nav aria-label={t('nav.main')}>
     {#each nav as n}
-      <a href={n.href} class:on={n.on()} aria-current={n.on() ? 'page' : undefined}>{n.label}</a>
+      <a href={n.href} class:on={n.on()} aria-current={n.on() ? 'page' : undefined}
+        ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={n.icon}></path></svg>{n.label}</a>
     {/each}
   </nav>
-  <div class="grow"></div>
-  <a class="find" href={links.search('')} aria-label={t('search.label')}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
-  </a>
-  <form role="search" onsubmit={submit}>
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
-    <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
-  </form>
-  <div class="tools">
-    <button class="queue playable" class:on={playableOnly} onclick={togglePlayable} aria-pressed={playableOnly}
-      aria-label={t('header.playable')} title={playableOnly ? t('header.playable-on') : t('header.playable')} data-playable-only={playableOnly || undefined}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5.5 3.5-5.5 3.5z" fill={playableOnly ? 'currentColor' : 'none'}></path></svg>
-    </button>
-    <button class="queue shuffle" onclick={reshuffle} aria-label={t('header.shuffle')} title={t('header.shuffle')}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
-    </button>
-    <LangMenu />
-    <ThemeMenu />
-    <a class="queue history" class:on={router.path === '/history'} href={links.history()} aria-label={t('nav.history')} title={t('nav.history')}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7M3 4v4h4"></path></svg>
-    </a>
-    <a class="queue jobs" class:on={router.path === '/queue'} href={links.queue()} aria-label={t('queues.title')} title={t('queues.title')}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"></path><path d="M17 15l4 3-4 3z" fill="currentColor"></path></svg>
-    </a>
-    <a class="queue admin" class:on={router.path === '/admin'} href={links.admin()} aria-label={t('admin.title')} title={t('admin.title')}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
-    </a>
-    <a class="me" href={links.profiles()} aria-label={t('header.profile', { name: session.profile.name })} title={session.profile.name}>
-      <Avatar profile={session.profile} size={40} />
-    </a>
-  </div>
 </header>
 
 <style>
-  header {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
-    padding: 14px var(--gutter); border-bottom: 1px solid var(--line);
-  }
+  /* Two tiers on a computer: the brand, search and the tools on top, the
+     sections below as big tabs. A phone keeps one row; its sections are in
+     the bottom tab bar. */
+  header { border-bottom: 1px solid var(--line); background: linear-gradient(color-mix(in srgb, var(--bg) 40%, transparent), transparent); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px var(--gutter) 10px; }
   /* Back, on every page but home: big, at the start, mirrored right to left. */
   .back {
-    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 8px; margin-inline-end: -16px;
+    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px;
     border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 15px; font-weight: 600;
+    transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
   }
-  .back:hover { color: var(--accent); border-color: var(--accent); }
-  .logo { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--accent); }
-  nav { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; font-weight: 500; }
-  nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
-  nav a.on { color: var(--accent); }
-  .grow { flex: 1 1 40px; }
-  /* The search box gives way first, so the bar stays on one line; when
-     it still wraps (a large UI size), the icons move together and keep to
-     the end of their line, where their drawers open towards the start. */
+  .back:hover { color: var(--accent); border-color: var(--accent); background: var(--surface-2); }
+  .back:active { transform: scale(0.95); }
+  .logo {
+    display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--accent);
+    font-family: var(--display); font-size: 25px; font-weight: 800; letter-spacing: -0.02em;
+    transition: transform var(--dur) var(--ease);
+  }
+  .logo:hover { color: var(--accent); }
+  .logo:hover :global(.mark) { transform: rotate(-6deg) scale(1.06); }
+  .logo :global(.mark) { transition: transform var(--dur) var(--ease); }
+  .logo:active { transform: scale(0.97); }
+  .open { color: var(--text); font-weight: 600; }
+  .grow { flex: 1 1 0; }
+  /* The search box gives way first, so the row stays one line; when it
+     still wraps (a large UI size), the tools move together and keep to the
+     end of their line, where their drawers open towards the start. */
   form {
-    display: flex; align-items: center; gap: 8px; height: 44px; flex: 0 1 280px; min-width: 150px; max-width: 100%;
-    padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    display: flex; align-items: center; gap: 10px; height: 46px; flex: 3 1 150px; min-width: 150px; max-width: 340px;
+    padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), max-width var(--dur) var(--ease), background var(--dur) var(--ease);
   }
-  .tools { display: flex; align-items: center; gap: 32px; margin-inline-start: auto; flex-shrink: 0; }
-  input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 14px; }
+  form:hover { background: var(--surface-2); }
+  form:focus-within { max-width: 420px; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); color: var(--accent); }
+  input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font-size: 15px; }
+  .tools { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; flex-shrink: 0; }
+  .sep { width: 1px; height: 26px; margin: 0 8px; background: var(--border); }
   .queue {
-    display: inline-flex; width: 44px; height: 44px; border-radius: 8px; align-items: center; justify-content: center;
-    color: var(--muted); margin-inline-end: -24px;
+    display: inline-flex; width: 46px; height: 46px; border-radius: 14px; align-items: center; justify-content: center;
+    color: var(--muted); transition: color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
   }
   button.queue { border: 0; background: transparent; cursor: pointer; padding: 0; }
-  .queue:hover, .queue.on { color: var(--accent); background: var(--surface); }
+  .queue:hover { color: var(--text); background: var(--surface-2); }
+  .queue:active { transform: scale(0.9); }
+  .queue.on { color: var(--accent); background: var(--accent-soft); }
   .playable.on { color: var(--on-accent); background: var(--accent); }
-  .me { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .playable.on:hover { filter: brightness(1.08); }
+  .me {
+    display: inline-flex; min-width: 46px; min-height: 46px; align-items: center; justify-content: center; margin-inline-start: 10px;
+    border-radius: 50%; transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .me:hover { transform: scale(1.06); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+  .me:active { transform: scale(0.96); }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px var(--gutter) 14px; }
+  nav a {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 16px; border-radius: 999px;
+    font-size: 16px; font-weight: 600; color: var(--soft); border: 1px solid transparent;
+    transition: color var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
+  }
+  nav a svg { opacity: 0.75; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  nav a:hover { color: var(--text); background: var(--surface-2); }
+  nav a:hover svg { opacity: 1; transform: translateY(-1px); }
+  nav a:active { transform: scale(0.95); }
+  nav a.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  nav a.on svg { opacity: 1; }
   .find {
-    display: none; width: 44px; height: 44px; border-radius: 8px; background: var(--surface);
+    display: none; width: 44px; height: 44px; border-radius: 12px; background: var(--surface);
     align-items: center; justify-content: center;
   }
   /* Phones: the tab bar has the sections; search gets its own page. */
   @media (max-width: 720px) {
-    header { flex-wrap: nowrap; gap: 6px; padding-top: 12px; padding-bottom: 12px; }
-    nav, form { display: none; }
-    .queue { margin-inline-end: 0; }
+    .top { flex-wrap: nowrap; gap: 6px; padding-top: 12px; padding-bottom: 12px; }
+    nav, form, .sep { display: none; }
     .grow { flex: 1 1 0; }
     .find { display: inline-flex; }
-    .logo { font-size: 20px; }
-    .back { margin-inline-end: 0; padding: 0; width: 44px; justify-content: center; flex-shrink: 0; }
+    .logo { font-size: 21px; gap: 8px; }
+    .logo :global(.mark) { width: 28px; height: 28px; }
+    .back { padding: 0; width: 44px; justify-content: center; flex-shrink: 0; }
     .back span { display: none; }
+    .queue { width: 44px; height: 44px; }
     .queue, .find, .me { flex-shrink: 0; }
+    .me { margin-inline-start: 0; }
     .tools { gap: 6px; }
   }
   /* Narrow phones: Back and seven icons fill the bar; the tab bar's Home is

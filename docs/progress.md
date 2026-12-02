@@ -129,6 +129,26 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: a visual pass (2026-12-02)
+
+- Asked for: more space (screens showed too much at once), bigger and livelier top-bar buttons,
+  more response to the mouse and to clicks, a logo, a more professional look.
+- The logo (`Logo.svelte`, also the favicon): a rounded film frame with a play sign, in the
+  theme's accent, before "openkino" ("open" in the text colour, "kino" in the accent). The top bar
+  has two tiers on a computer: brand, search (starts narrow and grows into free room, wider on
+  focus) and the tools in three groups split by thin rules, then the six sections as 48px tabs with
+  icons (`lib/sections.js`, shared with the phone's tab bar), the current one tinted. At the Large
+  size the old single bar wrapped into a jumble; the tiers keep it in order.
+- Shared tokens in `app.css`: `--accent-soft`, shadows, `--section-gap` (64px between home rows,
+  36px on a phone), motion (`--ease`, `--dur-fast` 120ms, `--dur` 200ms; zero with reduced
+  motion). Buttons, pills, selects, icons and tabs answer hover (lift, tint) and press (scale
+  down); posters lift with an accent ring; row headings that are links get a chevron that moves;
+  pages fade in (the animation is not held after it runs: a transform left on would anchor fixed
+  parts to the page). Wider gutters (56px), posters 184px (176) with 24px gaps, grid gaps 36/24.
+- `Busy.svelte`: a 3px accent bar along the top while any API call is in flight for more than
+  150ms (`api.js` counts them; saves on the way out are left aside).
+- Checked by screenshots of a real library at the Large size in Hebrew, desktop and phone.
+
 ### After phase 13: a peek is not a start (2026-12-02)
 
 - Continue watching kept growing: every video opened, even for a few seconds to check the picture

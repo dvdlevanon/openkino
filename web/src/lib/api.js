@@ -13,7 +13,25 @@ export class ApiError extends Error {
   }
 }
 
+// busy counts the calls in flight (saves on the way out left aside) and
+// tells the page, which shows a thin bar while it waits (Busy.svelte).
+let inFlight = 0;
+function busy(d) {
+  inFlight += d;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('openkino:busy', { detail: inFlight }));
+}
+
 async function call(method, path, body, { keepalive = false } = {}) {
+  if (keepalive) return send(method, path, body, keepalive);
+  busy(1);
+  try {
+    return await send(method, path, body, keepalive);
+  } finally {
+    busy(-1);
+  }
+}
+
+async function send(method, path, body, keepalive) {
   const headers = {};
   if (profileId != null) headers['X-Profile'] = String(profileId);
   if (body !== undefined) headers['Content-Type'] = 'application/json';
