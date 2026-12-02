@@ -227,13 +227,50 @@ func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
 		if it.Unwanted {
 			c.Unwanted++
 		}
-		if t := l.titles[it.TitleID]; it.Owned && t != nil && len(c.Posters) < postersIn {
+		if t := l.titles[it.TitleID]; it.Owned && t != nil && len(c.Posters) < postersIn && sh.Kind != shelf.KindList {
 			if p := summary(t, wt).Poster; p != nil {
 				c.Posters = append(c.Posters, p)
 			}
 		}
 	}
+	if sh.Kind == shelf.KindList {
+		c.Posters = l.listPosters(sh, wt)
+	}
 	return c
+}
+
+// listCover is how many posters make a list's cover (a 3 × 3 mosaic).
+const listCover = 9
+
+// listPosters are a list's posters for its cover: listCover of them,
+// spread evenly over the whole list, owned and missing alike (not the
+// unwanted), so the cover is a glimpse of all it holds, not of its first
+// few films.
+func (l *library) listPosters(sh shelf.Shelf, wt *watching) []imageView {
+	all := []imageView{}
+	for _, it := range sh.Items {
+		var p imageView
+		switch {
+		case it.Unwanted:
+		case it.Owned:
+			if t := l.titles[it.TitleID]; t != nil {
+				p = summary(t, wt).Poster
+			}
+		default:
+			p = l.missingOf(it.Film, it.Key).Poster
+		}
+		if p != nil {
+			all = append(all, p)
+		}
+	}
+	if len(all) <= listCover {
+		return all
+	}
+	out := make([]imageView, 0, listCover)
+	for i := range listCover {
+		out = append(out, all[i*len(all)/listCover])
+	}
+	return out
 }
 
 func (l *library) missingOf(f shelf.Film, key string) *missingView {

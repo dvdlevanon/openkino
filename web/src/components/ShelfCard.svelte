@@ -29,13 +29,13 @@
 </a>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; container-type: inline-size; }
   .card :global(.frame) { transition: transform 0.15s; }
   .card:hover :global(.frame) { transform: scale(1.02); }
   .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: -4px; }
   .name {
-    display: block; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; font-variant: small-caps;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    font-size: clamp(11px, 8cqi, 14px); font-weight: 700; letter-spacing: 0.02em; font-variant: small-caps;
+    line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   }
   .sub { font-size: 13px; color: var(--muted); }
   .sub b { color: var(--text); }

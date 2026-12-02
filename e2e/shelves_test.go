@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -390,6 +391,11 @@ func TestShelvesLists(t *testing.T) {
 	// title: no shelf.
 	if c := got["list-criterion"]; c.Stars != 3 || c.Have != 1 || c.Args["list"] != "criterion" {
 		t.Errorf("Criterion: %+v", c)
+	}
+	// A list's cover is drawn from all its films, missing ones too (The
+	// Godfather's card poster), not only the owned ones.
+	if top := got["list-imdb-top-250"]; !slices.ContainsFunc(top.Posters, func(p map[string]string) bool { return strings.Contains(p["200"], "tt0068646") }) {
+		t.Errorf("top 250's cover lacks The Godfather: %v", top.Posters)
 	}
 	if c := got["list-imdb-genre-crime"]; c.Have != 3 || c.Want != 1 || c.Args["list"] != "genre" || c.Args["genre"] != "crime" {
 		t.Errorf("crime: %+v", c)

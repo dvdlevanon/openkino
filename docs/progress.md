@@ -129,6 +129,17 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: list mosaics; names that fit (2026-12-02)
+
+- The blurred cover with a big sign read as a placeholder. A list's cover is now a mosaic: the
+  API gives a list card 9 posters spread evenly over all its films, owned and missing (a card's
+  poster), unwanted left out; the UI tiles them 3 × 3 (2 × 2 with 4 to 8) with the list's sign in
+  a small badge. Under 4 posters, the sign-and-name cover stays.
+- Names were cut with an ellipsis on narrow cards (a phone at the Large size: "Clint East…"):
+  journey card names (and the Journeys page's continue strip) wrap to two lines; a shelf's brass
+  nameplate sizes its text to the card and wraps to three.
+- Tests: e2e `TestShelvesLists` checks a list's cover includes a missing film's poster.
+
 ### After phase 13: list covers and what a list is (2026-12-02)
 
 - A list shelf showed its first owned poster as its picture, so "The Criterion Collection" looked

@@ -200,7 +200,7 @@
   }
   .next:hover .play { opacity: 1; }
   .which { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .which .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .which .name { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; }
   .sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .which:hover .name { color: var(--accent); }
 
