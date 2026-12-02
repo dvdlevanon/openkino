@@ -35,7 +35,7 @@ func makeShelfData(lib *library, credits []catalog.FilmCredit, outside []catalog
 		d.index(&outside[i])
 	}
 	for _, l := range lists {
-		sl := shelf.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade}
+		sl := shelf.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre}
 		for _, x := range l.Entries {
 			sl.Entries = append(sl.Entries, shelf.Rated{IMDb: x.IMDbID, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes, Rating: x.Rating})
 		}
@@ -215,6 +215,9 @@ func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
 		c.Args = map[string]string{"list": sh.List.Kind, "count": fmt.Sprint(len(sh.Items))}
 		if sh.List.Decade != 0 {
 			c.Args["decade"] = fmt.Sprint(sh.List.Decade)
+		}
+		if sh.List.Genre != "" {
+			c.Args["genre"] = sh.List.Genre
 		}
 	}
 	if p := l.people[sh.PersonID]; p != nil {

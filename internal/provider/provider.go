@@ -27,10 +27,11 @@ const (
 	CapPeople    = "people"
 	CapSubtitles = "subtitles"
 	CapLists     = "lists"
+	CapCurated   = "curated"
 )
 
 // Capabilities lists every capability in config order.
-var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists}
+var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated}
 
 // Errors a provider returns; anything else is treated as unavailable too.
 var (
@@ -248,7 +249,9 @@ type Rated struct {
 	Title  string
 	Year   int
 	Votes  int
-	Rating float64 // 0-10
+	Rating float64  // 0-10
+	Genres []string // IMDb's genre names: Horror, Sci-Fi
+	Mini   bool     // a miniseries
 }
 
 // ListProvider gives the rated titles outside lists are made from.
@@ -256,6 +259,21 @@ type ListProvider interface {
 	Provider
 	// Rated lists every movie and series with at least minVotes votes.
 	Rated(ctx context.Context, minVotes int) ([]Rated, error)
+}
+
+// Curated is a list people made (an award's winners, a collection), as
+// IMDb ids in the list's own order.
+type Curated struct {
+	ID   string // oscar-best-picture, criterion
+	IMDb []string
+}
+
+// CuratedProvider gives the curated lists it knows.
+type CuratedProvider interface {
+	Provider
+	// Curated gives every list it knows; one it cannot get is left out.
+	// Nothing at all is ErrNotFound or ErrUnavailable.
+	Curated(ctx context.Context) ([]Curated, error)
 }
 
 // SubtitleProvider searches and downloads subtitles.

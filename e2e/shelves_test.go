@@ -134,6 +134,7 @@ type shelfCardJSON struct {
 	Stars    int                 `json:"stars"`
 	Gold     bool                `json:"gold"`
 	Complete bool                `json:"complete"`
+	Args     map[string]string   `json:"args"`
 }
 
 type missingJSON struct {
@@ -320,10 +321,12 @@ type shelvesListsReport struct {
 }
 
 // TestShelvesLists: shelves makes IMDb lists from the datasets (a tiny
-// one here), monthly; a list with a library title is a shelf, its
-// missing films get cards (The Godfather, found on TMDB by its IMDb id;
-// The Shawshank Redemption is not, and is not looked up again for 30
-// days). The top list is in weighted-rating order.
+// one here) and curated lists from Wikidata (recorded answers), monthly;
+// a list with a library title is a shelf, its missing films get cards
+// (The Godfather, found on TMDB by its IMDb id; The Shawshank Redemption
+// is not, and is not looked up again for 30 days). The top list is in
+// weighted-rating order, a genre's list names its genre, a curated list
+// keeps only titles IMDb's ratings know.
 func TestShelvesLists(t *testing.T) {
 	e := shelvesEnv(t)
 	e.useLists()
@@ -332,29 +335,40 @@ func TestShelvesLists(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || r.Code != 0 {
 		t.Fatalf("shelves: %v %s%s", err, r.Stdout, r.Stderr)
 	}
-	// Lists: top 250, top series, the 1970s, 1980s, 1990s, 2000s. Cards:
-	// The Insider (Mann's) and The Godfather; Shawshank has none.
-	if rep.Lists != 6 || rep.Cards != 2 || rep.Missing != 3 || len(rep.Problems) > 0 {
+	// Lists: top 250, top series, the 1970s, 1980s, 1990s, 2000s; action,
+	// crime, thriller; Best Picture, its nominees, Criterion. Cards: The
+	// Insider (Mann's) and The Godfather; Shawshank has none.
+	if rep.Lists != 12 || rep.Cards != 2 || rep.Missing != 3 || len(rep.Problems) > 0 {
 		t.Fatalf("shelves: %+v", rep)
 	}
 	// It says how it goes, on stderr (ingest.sh shows it).
-	for _, want := range []string{"shelves: filmographies: 1 of 1 people checked, 1 fetched", "shelves: lists: downloading IMDb's ratings",
-		"shelves: lists: 6 made", "shelves: cards: up to 4 missing titles have none yet", "shelves: cards: 4 of 4, 2 made"} {
+	for _, want := range []string{"shelves: filmographies: 1 of 1 people checked, 1 fetched", "shelves: lists: asking for awards and collections",
+		"shelves: lists: downloading IMDb's ratings", "shelves: lists: 12 made", "shelves: cards: up to 4 missing titles have none yet", "shelves: cards: 4 of 4, 2 made"} {
 		if !strings.Contains(r.Stderr, want) {
 			t.Errorf("progress lacks %q:\n%s", want, r.Stderr)
 		}
 	}
-	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1990s.json"} {
+	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1990s.json",
+		"imdb-genre-crime.json", "oscar-best-picture.json", "oscar-nominees.json", "criterion.json"} {
 		if !e.Exists("lists", f) {
 			t.Errorf("no lists/%s", f)
 		}
 	}
+	// Wikidata had none of the fixtures' titles for the other lists.
+	if e.Exists("lists", "palme-dor.json") || e.Exists("lists", "imdb-genre-horror.json") {
+		t.Error("an empty list was made")
+	}
+	var nominees outside.ListFile
+	if err := outside.Load(e.Path("lists", "oscar-nominees.json"), &nominees); err != nil || !nominees.Curated || len(nominees.Entries) != 3 ||
+		nominees.Entries[0].IMDb != "tt0140352" || nominees.Entries[2].IMDb != "tt0068646" || nominees.Entries[2].Title != "The Godfather" {
+		t.Errorf("nominees, newest first: %+v %v", nominees, err)
+	}
 	if !e.Exists("missing", "tt0068646", "card.json") || e.Exists("missing", "tt0111161") {
 		t.Error("cards: want The Godfather's, not Shawshank's")
 	}
-	tmdb, imdb := e.requests(), len(e.IMDb.Requests())
-	if rep := e.shelves(); rep.Cards != 0 || rep.Missing != 3 || e.requests() != tmdb || len(e.IMDb.Requests()) != imdb {
-		t.Errorf("second run: %+v, %d TMDB and %d IMDb requests", rep, e.requests()-tmdb, len(e.IMDb.Requests())-imdb)
+	tmdb, imdb, wiki := e.requests(), len(e.IMDb.Requests()), len(e.Wiki.Requests())
+	if rep := e.shelves(); rep.Cards != 0 || rep.Missing != 3 || e.requests() != tmdb || len(e.IMDb.Requests()) != imdb || len(e.Wiki.Requests()) != wiki {
+		t.Errorf("second run: %+v, %d TMDB, %d IMDb and %d Wikidata requests", rep, e.requests()-tmdb, len(e.IMDb.Requests())-imdb, len(e.Wiki.Requests())-wiki)
 	}
 	if r := e.Run("gc", "--dry-run"); strings.Contains(r.Stdout, "missing") {
 		t.Errorf("gc trashes cards a list wants: %s", r.Stdout)
@@ -371,8 +385,15 @@ func TestShelvesLists(t *testing.T) {
 	for _, c := range all.Shelves {
 		got[c.ID] = c
 	}
-	// The 1970s list has no library title: no shelf.
-	if len(got) != 5 || got["list-imdb-top-series"].Stars != 3 || got["list-imdb-1980s"].Stars != 3 || got["list-imdb-1990s"].Have != 1 ||
+	// The 1970s list, Best Picture and its nominees have no library
+	// title: no shelf.
+	if c := got["list-criterion"]; c.Stars != 3 || c.Have != 1 || c.Args["list"] != "criterion" {
+		t.Errorf("Criterion: %+v", c)
+	}
+	if c := got["list-imdb-genre-crime"]; c.Have != 3 || c.Want != 1 || c.Args["list"] != "genre" || c.Args["genre"] != "crime" {
+		t.Errorf("crime: %+v", c)
+	}
+	if len(got) != 9 || got["list-imdb-top-series"].Stars != 3 || got["list-imdb-1980s"].Stars != 3 || got["list-imdb-1990s"].Have != 1 ||
 		got["list-imdb-top-250"].Have != 3 || got["list-imdb-top-250"].Want != 3 || got["list-imdb-top-250"].Stars != 2 {
 		t.Fatalf("list shelves: %+v", got)
 	}
@@ -397,7 +418,9 @@ func TestShelvesLists(t *testing.T) {
 	}
 
 	// A month on, the lists are made again from fresh ratings.
-	for _, f := range []string{"imdb-top-250.json", "imdb-top-series.json", "imdb-1970s.json", "imdb-1980s.json", "imdb-1990s.json", "imdb-2000s.json"} {
+	files, _ := filepath.Glob(e.Path("lists", "*.json"))
+	for _, f := range files {
+		f = filepath.Base(f)
 		var l outside.ListFile
 		if err := outside.Load(e.Path("lists", f), &l); err != nil {
 			t.Fatal(err)
@@ -407,9 +430,9 @@ func TestShelvesLists(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	imdb = len(e.IMDb.Requests())
+	imdb, wiki = len(e.IMDb.Requests()), len(e.Wiki.Requests())
 	r = e.Run("shelves", "--json")
-	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || rep.Lists != 6 || len(e.IMDb.Requests()) != imdb+2 {
-		t.Errorf("a month on: %+v, %d IMDb requests", rep, len(e.IMDb.Requests())-imdb)
+	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || rep.Lists != 12 || len(e.IMDb.Requests()) != imdb+2 || len(e.Wiki.Requests()) != wiki+9 {
+		t.Errorf("a month on: %+v, %d IMDb and %d Wikidata requests", rep, len(e.IMDb.Requests())-imdb, len(e.Wiki.Requests())-wiki)
 	}
 }

@@ -43,8 +43,10 @@ type Film struct {
 // ListFile is lists/<id>.json: an outside list, best first.
 type ListFile struct {
 	ID      string      `json:"id"`
-	Kind    string      `json:"kind"` // top, series, decade
+	Kind    string      `json:"kind"` // top, series, decade, genre, miniseries, or a curated list's id
 	Decade  int         `json:"decade,omitempty"`
+	Genre   string      `json:"genre,omitempty"`   // a genre's list: the genre's id
+	Curated bool        `json:"curated,omitempty"` // a list people made (an award's winners), not one made from ratings
 	Made    time.Time   `json:"made"`
 	Entries []ListEntry `json:"entries"`
 }

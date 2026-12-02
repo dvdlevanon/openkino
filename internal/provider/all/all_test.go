@@ -9,7 +9,7 @@ import (
 
 func TestRegistry(t *testing.T) {
 	r := Registry()
-	if got := r.Names(); !slices.Equal(got, []string{"imdb", "opensubtitles", "tmdb"}) {
+	if got := r.Names(); !slices.Equal(got, []string{"imdb", "opensubtitles", "tmdb", "wikidata"}) {
 		t.Errorf("Names = %v", got)
 	}
 	// The default config only names providers this build has.

@@ -206,7 +206,7 @@ func (e *Env) loadLists() ([]outside.ListFile, error) {
 
 // ShelfList is a list file as the brain's list.
 func ShelfList(l outside.ListFile) shelf.List {
-	sl := shelf.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade}
+	sl := shelf.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Curated: l.Curated}
 	for _, x := range l.Entries {
 		sl.Entries = append(sl.Entries, shelf.Rated{IMDb: x.IMDb, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes, Rating: x.Rating})
 	}
@@ -377,19 +377,46 @@ func (e *Env) shelfFilmography(ctx context.Context, person string, dryRun bool, 
 	return outside.Save(path, fg)
 }
 
-// shelfLists makes the outside lists again from fresh ratings when they
-// are older than ListsAge. A failure (no internet) keeps the old lists.
+// shelfLists makes the outside lists again when they are older than
+// ListsAge: those made from fresh ratings, and the curated ones (an
+// award's winners), which need the ratings too (each title's name, year
+// and votes). Curated lists that are missing are fetched even when the
+// rated ones are fresh (an upgrade brings them in at the next run). A
+// failure (no internet) keeps the old lists.
 func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, say func(string)) error {
 	lists, err := e.loadLists()
 	if err != nil {
 		return err
 	}
-	if len(lists) > 0 && e.Now().Sub(lists[0].Made) <= ListsAge {
+	stale := func(curated bool) bool {
+		n := 0
+		for _, l := range lists {
+			if l.Curated == curated {
+				n++
+				if e.Now().Sub(l.Made) > ListsAge {
+					return true
+				}
+			}
+		}
+		return n == 0
+	}
+	staleRated, staleCurated := stale(false), stale(true)
+	if !staleRated && !staleCurated {
 		return nil
 	}
 	if dryRun {
 		rep.Lists = -1 // to make; how many is known after the download
 		return nil
+	}
+	var curated []provider.Curated
+	if staleCurated {
+		curated, err = e.curatedLists(ctx, rep, say)
+		if err != nil {
+			return err
+		}
+		if len(curated) == 0 && !staleRated {
+			return nil // nothing new to make: no need for the ratings
+		}
 	}
 	set, err := e.Providers(ctx, provider.CapLists)
 	if err != nil {
@@ -411,13 +438,16 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, s
 		return nil
 	}
 	in := make([]shelf.Rated, 0, len(rated))
+	byID := make(map[string]shelf.Rated, len(rated))
 	for _, r := range rated {
-		in = append(in, shelf.Rated{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes, Rating: r.Rating})
+		sr := shelf.Rated{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes, Rating: r.Rating, Genres: r.Genres, Mini: r.Mini}
+		in = append(in, sr)
+		byID[r.IMDb] = sr
 	}
 	made := e.Now()
 	keep := map[string]bool{}
-	for _, l := range shelf.MakeLists(in, made.Year()) {
-		lf := outside.ListFile{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Made: made, Entries: []outside.ListEntry{}}
+	save := func(l shelf.List) error {
+		lf := outside.ListFile{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Curated: l.Curated, Made: made, Entries: []outside.ListEntry{}}
 		for _, r := range l.Entries {
 			lf.Entries = append(lf.Entries, outside.ListEntry{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes, Rating: r.Rating})
 		}
@@ -426,18 +456,57 @@ func (e *Env) shelfLists(ctx context.Context, dryRun bool, rep *ShelvesReport, s
 		}
 		keep[l.ID+".json"] = true
 		rep.Lists++
+		return nil
 	}
-	say(fmt.Sprintf("lists: %d made from %d rated titles", rep.Lists, len(rated)))
-	// A list the new ratings no longer make goes (a decade emptied out).
-	old, _ := filepath.Glob(filepath.Join(e.L.Lists(), "*.json"))
-	for _, f := range old {
-		if !keep[filepath.Base(f)] {
-			if err := os.Remove(f); err != nil {
+	for _, l := range shelf.MakeLists(in, made.Year()) {
+		if err := save(l); err != nil {
+			return err
+		}
+	}
+	for _, c := range curated {
+		if l := shelf.MakeCurated(c.ID, c.IMDb, byID); l != nil {
+			if err := save(*l); err != nil {
 				return err
 			}
 		}
 	}
+	say(fmt.Sprintf("lists: %d made from %d rated titles", rep.Lists, len(rated)))
+	// A list the new ratings no longer make goes (a decade emptied out);
+	// a curated one that could not be fetched now stays as it was.
+	for _, l := range lists {
+		f := l.ID + ".json"
+		if keep[f] || l.Curated && !slices.ContainsFunc(curated, func(c provider.Curated) bool { return c.ID == l.ID }) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(e.L.Lists(), f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
 	return nil
+}
+
+// curatedLists fetches the curated lists; none when there is no provider
+// or it has none, and a problem when it fails.
+func (e *Env) curatedLists(ctx context.Context, rep *ShelvesReport, say func(string)) ([]provider.Curated, error) {
+	set, err := e.Providers(ctx, provider.CapCurated)
+	if errors.Is(err, provider.ErrNoProviders) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	say("lists: asking for awards and collections")
+	curated, err := set.Curated.Curated(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case errors.Is(err, provider.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		rep.Problems = append(rep.Problems, fmt.Sprintf("lists: %v", err))
+		return nil, nil
+	}
+	return curated, nil
 }
 
 // shelfCard makes the card of a missing film; nil when there is none to

@@ -666,7 +666,7 @@ func boolInt(b bool) int64 {
 // PutList adds an outside list with its titles.
 func (s *Store) PutList(ctx context.Context, l catalog.List) error {
 	return s.inTx(ctx, func(q *db.Queries) error {
-		if err := q.InsertList(ctx, db.InsertListParams{ID: l.ID, Kind: l.Kind, Decade: int64(l.Decade), Made: l.Made.Unix()}); err != nil {
+		if err := q.InsertList(ctx, db.InsertListParams{ID: l.ID, Kind: l.Kind, Decade: int64(l.Decade), Genre: l.Genre, Made: l.Made.Unix()}); err != nil {
 			return fmt.Errorf("list %s: %w", l.ID, err)
 		}
 		for i, e := range l.Entries {
@@ -695,7 +695,7 @@ func (s *Store) Lists(ctx context.Context) ([]catalog.List, error) {
 	at := map[string]int{}
 	for _, r := range rows {
 		at[r.ID] = len(out)
-		out = append(out, catalog.List{ID: r.ID, Kind: r.Kind, Decade: int(r.Decade), Made: time.Unix(r.Made, 0).UTC()})
+		out = append(out, catalog.List{ID: r.ID, Kind: r.Kind, Decade: int(r.Decade), Genre: r.Genre, Made: time.Unix(r.Made, 0).UTC()})
 	}
 	for _, t := range titles {
 		i, ok := at[t.ListID]

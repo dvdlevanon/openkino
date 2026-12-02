@@ -7,6 +7,7 @@ import (
 	"github.com/dvdlevanon/openkino/internal/provider/imdb"
 	"github.com/dvdlevanon/openkino/internal/provider/opensubtitles"
 	"github.com/dvdlevanon/openkino/internal/provider/tmdb"
+	"github.com/dvdlevanon/openkino/internal/provider/wikidata"
 )
 
 // Factories are the providers in this build.
@@ -15,6 +16,7 @@ func Factories() []provider.Factory {
 		tmdb.Factory,
 		opensubtitles.Factory,
 		imdb.Factory,
+		wikidata.Factory,
 	}
 }
 

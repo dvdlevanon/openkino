@@ -348,7 +348,7 @@ func (q *Queries) ListListTitles(ctx context.Context) ([]ListTitle, error) {
 }
 
 const listLists = `-- name: ListLists :many
-SELECT id, kind, decade, made FROM lists ORDER BY id
+SELECT id, kind, decade, made, genre FROM lists ORDER BY id
 `
 
 func (q *Queries) ListLists(ctx context.Context) ([]List, error) {
@@ -365,6 +365,7 @@ func (q *Queries) ListLists(ctx context.Context) ([]List, error) {
 			&i.Kind,
 			&i.Decade,
 			&i.Made,
+			&i.Genre,
 		); err != nil {
 			return nil, err
 		}

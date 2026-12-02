@@ -304,7 +304,7 @@ func (b *builder) shelves(people []string) error {
 		return nil
 	}
 	for _, l := range lists {
-		cl := catalog.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Made: l.Made}
+		cl := catalog.List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Made: l.Made}
 		for _, x := range l.Entries {
 			cl.Entries = append(cl.Entries, catalog.ListEntry{IMDbID: x.IMDb, Kind: x.Kind, Title: x.Title, Year: x.Year, Votes: x.Votes, Rating: x.Rating})
 		}

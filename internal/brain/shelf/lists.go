@@ -8,15 +8,24 @@ import (
 	"github.com/dvdlevanon/openkino/internal/meta"
 )
 
-// Outside lists, made from IMDb's ratings.
+// Outside lists, made from IMDb's ratings. A curated list (an award's
+// winners, a collection) has its own id as its kind.
 const (
-	ListTop    = "top"    // the best movies
-	ListSeries = "series" // the best series
-	ListDecade = "decade" // the best movies of a decade
+	ListTop        = "top"        // the best movies
+	ListSeries     = "series"     // the best series
+	ListDecade     = "decade"     // the best movies of a decade
+	ListGenre      = "genre"      // the best movies of a genre
+	ListMiniseries = "miniseries" // the best miniseries
 
-	TopMovies = 250
-	TopSeries = 100
-	PerDecade = 25
+	TopMovies     = 250
+	TopSeries     = 100
+	PerDecade     = 25
+	PerGenre      = 50
+	TopMiniseries = 50
+	// LongList is the longest list kept whole on its shelf: a longer one
+	// (a collection of a thousand films) keeps its MaxTitles most voted
+	// films the library lacks, so it can still be completed.
+	LongList = TopMovies
 
 	// WeightVotes is how many votes weigh as much as the average rating,
 	// in IMDb's weighted rating: few votes pull a title to the average.
@@ -29,6 +38,39 @@ const (
 	FirstDecade = 1930
 )
 
+// Genres are the genres with a list: IMDb's name, and the genre's id in
+// the library (the slug of TMDB's English name) and its English name.
+var Genres = []struct{ IMDb, ID, Name string }{
+	{"Action", "action", "Action"},
+	{"Adventure", "adventure", "Adventure"},
+	{"Animation", "animation", "Animation"},
+	{"Comedy", "comedy", "Comedy"},
+	{"Crime", "crime", "Crime"},
+	{"Documentary", "documentary", "Documentary"},
+	{"Family", "family", "Family"},
+	{"Fantasy", "fantasy", "Fantasy"},
+	{"Horror", "horror", "Horror"},
+	{"Mystery", "mystery", "Mystery"},
+	{"Romance", "romance", "Romance"},
+	{"Sci-Fi", "science-fiction", "Science Fiction"},
+	{"Thriller", "thriller", "Thriller"},
+	{"War", "war", "War"},
+	{"Western", "western", "Western"},
+}
+
+// curatedNames are the curated lists' names in English.
+var curatedNames = map[string]string{
+	"oscar-best-picture":  "Oscar: Best Picture",
+	"oscar-nominees":      "Oscar: Best Picture nominees",
+	"oscar-international": "Oscar: Best International Feature",
+	"oscar-animated":      "Oscar: Best Animated Feature",
+	"palme-dor":           "Cannes: Palme d'Or",
+	"golden-lion":         "Venice: Golden Lion",
+	"golden-bear":         "Berlin: Golden Bear",
+	"criterion":           "The Criterion Collection",
+	"film-registry":       "National Film Registry",
+}
+
 // Rated is a title with its rating.
 type Rated struct {
 	IMDb   string
@@ -37,13 +79,18 @@ type Rated struct {
 	Year   int
 	Votes  int
 	Rating float64
+	Genres []string // IMDb's names (only for making the lists)
+	Mini   bool     // a miniseries (only for making the lists)
 }
 
-// List is an outside list: its titles, best first.
+// List is an outside list: its titles, best first (a curated list in its
+// own order).
 type List struct {
-	ID      string // imdb-top-250, imdb-top-series, imdb-1990s
-	Kind    string // ListTop, ListSeries, ListDecade
+	ID      string // imdb-top-250, imdb-1990s, imdb-genre-horror, palme-dor
+	Kind    string // ListTop, ListSeries, ListDecade, ListGenre, ListMiniseries, or a curated list's id
 	Decade  int    // ListDecade only
+	Genre   string // ListGenre only: the genre's id
+	Curated bool   // a list people made, not one made from ratings
 	Entries []Rated
 }
 
@@ -54,14 +101,25 @@ func (l List) Name() string {
 		return fmt.Sprintf("IMDb Top %d", TopMovies)
 	case ListSeries:
 		return fmt.Sprintf("IMDb Top %d series", TopSeries)
-	default:
+	case ListMiniseries:
+		return fmt.Sprintf("IMDb Top %d miniseries", TopMiniseries)
+	case ListDecade:
 		return fmt.Sprintf("Best of the %ds", l.Decade)
+	case ListGenre:
+		for _, g := range Genres {
+			if g.ID == l.Genre {
+				return "Best of " + g.Name
+			}
+		}
+		return "Best of " + l.Genre
 	}
+	return cmp.Or(curatedNames[l.Kind], l.Kind)
 }
 
 // MakeLists makes the lists from rated titles: the top movies, the top
-// series, and the best movies of each decade up to thisYear's, each by
-// IMDb's weighted rating. A decade with no title has no list.
+// series, the best movies of each decade up to thisYear's, the best of
+// each genre and the top miniseries, each by IMDb's weighted rating. A
+// list with no title is not made.
 func MakeLists(rated []Rated, thisYear int) []List {
 	best := func(kind string, minVotes, n int, keep func(Rated) bool) []Rated {
 		var in []Rated
@@ -100,5 +158,40 @@ func MakeLists(rated []Rated, thisYear int) []List {
 			out = append(out, List{ID: fmt.Sprintf("imdb-%ds", d), Kind: ListDecade, Decade: d, Entries: in})
 		}
 	}
+	for _, g := range Genres {
+		in := best(meta.KindMovie, MinDecadeVotes, PerGenre, func(r Rated) bool { return slices.Contains(r.Genres, g.IMDb) })
+		if len(in) > 0 {
+			out = append(out, List{ID: "imdb-genre-" + g.ID, Kind: ListGenre, Genre: g.ID, Entries: in})
+		}
+	}
+	if in := best(meta.KindSeries, MinSeriesVotes, TopMiniseries, func(r Rated) bool { return r.Mini }); len(in) > 0 {
+		out = append(out, List{ID: "imdb-top-miniseries", Kind: ListMiniseries, Entries: in})
+	}
+	for i := range out {
+		for j := range out[i].Entries {
+			out[i].Entries[j].Genres, out[i].Entries[j].Mini = nil, false
+		}
+	}
 	return out
+}
+
+// MakeCurated makes a curated list from its IMDb ids, in its order, with
+// what the ratings say of each: a title they lack (not known enough) is
+// left out. Nil when none is known.
+func MakeCurated(id string, imdb []string, rated map[string]Rated) *List {
+	l := List{ID: id, Kind: id, Curated: true}
+	seen := map[string]bool{}
+	for _, x := range imdb {
+		r, ok := rated[x]
+		if !ok || seen[x] {
+			continue
+		}
+		seen[x] = true
+		r.Genres, r.Mini = nil, false
+		l.Entries = append(l.Entries, r)
+	}
+	if len(l.Entries) == 0 {
+		return nil
+	}
+	return &l
 }

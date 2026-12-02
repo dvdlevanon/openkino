@@ -192,13 +192,14 @@ func (q *Queries) InsertFilmCredit(ctx context.Context, arg InsertFilmCreditPara
 }
 
 const insertList = `-- name: InsertList :exec
-INSERT INTO lists (id, kind, decade, made) VALUES (?1, ?2, ?3, ?4)
+INSERT INTO lists (id, kind, decade, genre, made) VALUES (?1, ?2, ?3, ?4, ?5)
 `
 
 type InsertListParams struct {
 	ID     string
 	Kind   string
 	Decade int64
+	Genre  string
 	Made   int64
 }
 
@@ -207,6 +208,7 @@ func (q *Queries) InsertList(ctx context.Context, arg InsertListParams) error {
 		arg.ID,
 		arg.Kind,
 		arg.Decade,
+		arg.Genre,
 		arg.Made,
 	)
 	return err

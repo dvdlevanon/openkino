@@ -1,0 +1,26 @@
+{
+  "note": "none of the e2e fixtures' titles is on this list",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/sparql",
+    "query": {
+      "query": "SELECT ?imdb ?when ?pub ?n WHERE { ?f p:P166 ?s. ?s ps:P166 wd:Q154590. OPTIONAL { ?s pq:P585 ?when } ?f wdt:P345 ?imdb. FILTER(STRSTARTS(?imdb, \"tt\")) OPTIONAL { ?f wdt:P577 ?pub } }"
+    }
+  },
+  "response": {
+    "body": {
+      "head": {
+        "vars": [
+          "imdb",
+          "when",
+          "pub",
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": []
+      }
+    }
+  }
+}

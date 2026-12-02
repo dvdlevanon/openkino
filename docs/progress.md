@@ -129,6 +129,29 @@
   (`TestUISize` caught it). The search box now gives way first, and the icons wrap together and
   keep to the end of their line.
 
+### After phase 13: more lists (2026-12-02)
+
+- Shelves had IMDb's Top 250, Top 100 series and the decades. Now also, from the same datasets,
+  the best 50 of 15 genres ("Best of Horror", worded by genre id in both languages) and the Top 50
+  miniseries; and curated lists from Wikidata: Oscar Best Picture (winners and nominees), Best
+  International Feature, Best Animated Feature, the Palme d'Or, the Golden Lion, the Golden Bear,
+  the Criterion Collection and the National Film Registry.
+- A new capability `curated` (`CuratedProvider`, the `wikidata` provider, default; `base_url`
+  setting for tests). One SPARQL query per list; a busy service is asked again twice after a pause;
+  a list that still fails is left out, and its old file kept. The IMDb ratings give each curated
+  title its name, year and votes; titles under 5,000 votes are left out.
+- `shelves` fetches the curated lists when theirs are a month old, or missing (so an upgrade brings
+  them at the next run, which also downloads IMDb's ratings once for the join).
+- A list over 250 titles (Criterion, the Registry, the nominees) keeps on its shelf the owned
+  titles and the 40 most voted others, so it can be completed; the IMDb lists stay whole.
+- `catalog.db` migration 0006: `lists.genre`. List files gain `genre` and `curated`.
+- Checked live: Best Picture 98 films, nominees 605, International 71, Animated 25, Palme d'Or
+  84, Golden Lion 68, Golden Bear 90, Criterion 1,250, Registry 851 (before the 5,000-vote cut).
+  Golden Globes and BAFTA were left out (a third of their winners missing on Wikidata).
+- Tests: unit `TestCurated`, `TestCuratedFails` (wikidata), `TestMakeGenreAndMiniseriesLists`,
+  `TestMakeCurated`, `TestLongListShelf`; i18n list wording; e2e `TestShelvesLists` with recorded
+  Wikidata answers (trimmed to the fixtures' titles) and genres in the IMDb fixture.
+
 ### After phase 13: the Journeys page (2026-12-02)
 
 - The page was three plain tiles under a title. Now: a road drawn from a Start pin to a Finish flag

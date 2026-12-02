@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogs, t, setLocale, locale, dir, isRTL } from './i18n.js';
-import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug } from './words.js';
+import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug, shelfLabel, shelfReason } from './words.js';
 import { runtime, left } from './format.js';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -96,4 +96,21 @@ test('home rows and up next in the interface language, the server English as fal
     setLocale('en');
   }
   assert.equal(slug('Action & Adventure'), 'action-adventure');
+});
+
+test('list shelves by their kind, a new kind by the server\'s name', () => {
+  const genre = { kind: 'list', label: 'Best of Science Fiction', args: { list: 'genre', genre: 'science-fiction' } };
+  const palme = { kind: 'list', label: "Cannes: Palme d'Or", args: { list: 'palme-dor' } };
+  const unknown = { kind: 'list', label: 'Some new list', args: { list: 'some-new-list' } };
+  assert.equal(shelfLabel(genre), 'Best of Science Fiction');
+  assert.equal(shelfReason(genre), 'The 50 best-rated films on IMDb in science fiction');
+  assert.equal(shelfLabel(unknown), 'Some new list');
+  assert.equal(shelfReason(unknown), '');
+  try {
+    setLocale('he');
+    assert.equal(shelfLabel(genre), 'מדע בדיוני: הטובים ביותר');
+    assert.equal(shelfLabel(palme), 'קאן: דקל הזהב');
+  } finally {
+    setLocale('en');
+  }
 });

@@ -100,7 +100,7 @@ VALUES (sqlc.arg(tmdb_id), sqlc.arg(imdb_id), sqlc.arg(kind), sqlc.arg(title), s
     sqlc.arg(runtime_min), sqlc.arg(poster), sqlc.arg(texts));
 
 -- name: InsertList :exec
-INSERT INTO lists (id, kind, decade, made) VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(decade), sqlc.arg(made));
+INSERT INTO lists (id, kind, decade, genre, made) VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(decade), sqlc.arg(genre), sqlc.arg(made));
 
 -- name: InsertListTitle :exec
 INSERT INTO list_titles (list_id, rank, imdb_id, kind, title, year, votes, rating)

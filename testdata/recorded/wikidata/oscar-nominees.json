@@ -1,0 +1,267 @@
+{
+  "note": "recorded from Wikidata's query service (2026-12-02), trimmed to the e2e fixtures' titles",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/sparql",
+    "query": {
+      "query": "SELECT ?imdb ?when ?pub ?n WHERE { { ?f p:P1411 ?s. ?s ps:P1411 wd:Q102427. } UNION { ?f p:P166 ?s. ?s ps:P166 wd:Q102427. } OPTIONAL { ?s pq:P585 ?when } ?f wdt:P345 ?imdb. FILTER(STRSTARTS(?imdb, \"tt\")) OPTIONAL { ?f wdt:P577 ?pub } }"
+    }
+  },
+  "response": {
+    "body": {
+      "head": {
+        "vars": [
+          "imdb",
+          "when",
+          "pub",
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-03-27T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-03-15T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-03-27T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-08-24T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-03-27T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-09-27T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-03-27T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-10-18T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0111161"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-02-14T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1994-09-10T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0111161"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-02-14T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1994-09-23T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0111161"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-02-14T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-03-01T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0111161"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-02-14T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-03-09T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0111161"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-02-14T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1995-07-06T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0140352"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "2000-02-15T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1999-01-01T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0140352"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "2000-02-15T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "2000-04-27T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-02-12T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-03-15T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-02-12T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-08-24T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-02-12T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-09-27T00:00:00Z"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "tt0068646"
+            },
+            "when": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1973-02-12T00:00:00Z"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1972-10-18T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

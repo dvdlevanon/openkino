@@ -56,14 +56,18 @@ export function upNextReason(it) {
 // kindName is "Series" for a series (movies say nothing).
 export const kindName = (kind) => (kind === 'series' ? t('kind.series') : '');
 
+// listArgs are a list shelf's arguments for its words: its decade, and
+// its genre in the interface's language.
+const listArgs = (s) => ({ name: s.label, decade: Number(s.args?.decade), genre: s.args?.genre ? genreName(s.args.genre) : '' });
+
 // shelfLabel names a shelf: a list by its kind, a person by their name.
 export function shelfLabel(s) {
   const list = s.args?.list;
-  if (s.kind === 'list' && list && has('shelves.list.' + list)) return t('shelves.list.' + list, { decade: Number(s.args.decade) });
+  if (s.kind === 'list' && list && has('shelves.list.' + list)) return t('shelves.list.' + list, listArgs(s));
   return s.label;
 }
 // shelfReason says what a shelf holds.
 export function shelfReason(s) {
   const key = s.kind === 'list' ? 'shelves.reason.' + s.args?.list : 'shelves.reason.' + s.kind;
-  return has(key) ? t(key, { name: s.label, decade: Number(s.args?.decade) }) : '';
+  return has(key) ? t(key, listArgs(s)) : '';
 }

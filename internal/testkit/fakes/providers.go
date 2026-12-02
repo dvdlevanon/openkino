@@ -59,6 +59,17 @@ func mustJSON(v any) json.RawMessage {
 	return b
 }
 
+// Wikidata starts a fake of Wikidata's query service: a recorded answer
+// per curated list's query, no key.
+func Wikidata(t testing.TB) *Server {
+	t.Helper()
+	return New(t, Provider{
+		Name:       "wikidata",
+		Authorized: func(*http.Request) bool { return true },
+		NotFound:   Response{Status: http.StatusNotFound},
+	})
+}
+
 // IMDb starts a fake of IMDb's datasets host: gzipped TSV files, no key.
 func IMDb(t testing.TB) *Server {
 	t.Helper()

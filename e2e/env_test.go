@@ -20,15 +20,17 @@ type env struct {
 	TMDB *fakes.Server
 	Subs *fakes.Server
 	IMDb *fakes.Server
-	// ListsURL is where the config sends the IMDb provider: a server that
-	// has nothing, or the IMDb fake (useLists).
-	ListsURL string
+	Wiki *fakes.Server
+	// ListsURL and CuratedURL are where the config sends the IMDb and
+	// Wikidata providers: a server that has nothing, or their fakes
+	// (useLists).
+	ListsURL, CuratedURL string
 }
 
-// useLists points the IMDb provider at its fake, so shelves makes the
-// outside lists.
+// useLists points the IMDb and Wikidata providers at their fakes, so
+// shelves makes the outside lists.
 func (e *env) useLists() {
-	e.ListsURL = e.IMDb.URL()
+	e.ListsURL, e.CuratedURL = e.IMDb.URL(), e.Wiki.URL()
 	e.WriteConfig(e.Config())
 }
 
@@ -42,12 +44,13 @@ func newEnv(t *testing.T) *env {
 		TMDB: fakes.TMDB(t),
 		Subs: fakes.OpenSubtitles(t),
 		IMDb: fakes.IMDb(t),
+		Wiki: fakes.Wikidata(t),
 	}
 	// Outside lists stay out of the way (404) unless a test asks for them
 	// (useLists): every ingest.sh runs shelves.
 	none := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(none.Close)
-	e.ListsURL = none.URL
+	e.ListsURL, e.CuratedURL = none.URL, none.URL
 	if r := openkino(t, t.TempDir(), "init", e.Root); r.Code != 0 {
 		t.Fatalf("init: exit %d: %s", r.Code, r.Stderr)
 	}
@@ -71,7 +74,9 @@ provider_settings:
       - {api_key: %s, username: user1, password: pass1, daily_limit: 20}
   imdb:
     base_url: %s
-`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL)
+  wikidata:
+    base_url: %s
+`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL, e.CuratedURL)
 }
 
 // WriteConfig replaces the root's openkino.yaml.

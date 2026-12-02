@@ -1,6 +1,7 @@
 package shelf
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -63,5 +64,82 @@ func TestMakeListShelves(t *testing.T) {
 	}
 	if top := by["list-imdb-top-250"]; top.Kind != KindList || top.List.Kind != ListTop || top.Items[0].Key != "shawshank" || top.Items[0].Owned {
 		t.Errorf("top: %+v", top)
+	}
+}
+
+func TestMakeGenreAndMiniseriesLists(t *testing.T) {
+	horror := func(id string, votes int, rating float64) Rated {
+		r := movie(id, 1980, votes, rating)
+		r.Genres = []string{"Horror", "Mystery"}
+		return r
+	}
+	rated := []Rated{
+		horror("shining", 1100000, 8.4),
+		horror("alien", 950000, 8.5),
+		{IMDb: "drama", Kind: meta.KindMovie, Year: 1980, Votes: 50000, Rating: 9.9, Genres: []string{"Drama"}}, // a genre with no list
+		{IMDb: "chernobyl", Kind: meta.KindSeries, Year: 2019, Votes: 950000, Rating: 9.3, Mini: true},
+		{IMDb: "bb", Kind: meta.KindSeries, Year: 2008, Votes: 2100000, Rating: 9.5},
+	}
+	by := map[string]List{}
+	for _, l := range MakeLists(rated, 2026) {
+		by[l.ID] = l
+	}
+	h, ok := by["imdb-genre-horror"]
+	if !ok || h.Kind != ListGenre || h.Genre != "horror" || h.Name() != "Best of Horror" || !slices.Equal(ids(h.Entries), []string{"alien", "shining"}) {
+		t.Errorf("horror: %+v", h)
+	}
+	if h.Entries[0].Genres != nil {
+		t.Error("a list keeps its titles' genres")
+	}
+	if _, ok := by["imdb-genre-mystery"]; !ok {
+		t.Error("a title with two genres is on both lists")
+	}
+	if _, ok := by["imdb-genre-drama"]; ok {
+		t.Error("drama has no list")
+	}
+	if m := by["imdb-top-miniseries"]; m.Kind != ListMiniseries || !slices.Equal(ids(m.Entries), []string{"chernobyl"}) || m.Name() != "IMDb Top 50 miniseries" {
+		t.Errorf("miniseries: %+v", m)
+	}
+	if s := by["imdb-top-series"]; !slices.Equal(ids(s.Entries), []string{"bb", "chernobyl"}) {
+		t.Errorf("series: %v", ids(s.Entries))
+	}
+}
+
+func TestMakeCurated(t *testing.T) {
+	rated := map[string]Rated{"godfather": movie("godfather", 1972, 2000000, 9.2), "heat": movie("heat", 1995, 700000, 8.3)}
+	l := MakeCurated("oscar-best-picture", []string{"heat", "obscure", "godfather", "heat"}, rated)
+	if l == nil || !l.Curated || l.Kind != "oscar-best-picture" || l.Name() != "Oscar: Best Picture" || !slices.Equal(ids(l.Entries), []string{"heat", "godfather"}) {
+		t.Errorf("curated: %+v", l)
+	}
+	if MakeCurated("palme-dor", []string{"obscure"}, rated) != nil {
+		t.Error("a list of titles the ratings do not know")
+	}
+	if (List{Kind: "new-list"}).Name() != "new-list" {
+		t.Error("an unknown curated list is named by its id")
+	}
+}
+
+// A list longer than LongList keeps its owned titles and the MaxTitles
+// most voted others, in the list's order.
+func TestLongListShelf(t *testing.T) {
+	var entries []Rated
+	for i := range 1000 {
+		entries = append(entries, movie(fmt.Sprintf("tt%04d", i), 1990, 10000+i, 7))
+	}
+	long := List{ID: "criterion", Kind: "criterion", Curated: true, Entries: entries}
+	short := List{ID: "oscar-best-picture", Kind: "oscar-best-picture", Curated: true, Entries: entries[:LongList]}
+	shelves := Rules{}.Make(Input{Today: today, Lists: []List{long, short}, Owned: func(f Film) (Owned, bool) {
+		return Owned{TitleID: f.IMDb}, f.IMDb == "tt0003"
+	}})
+	by := map[string]Shelf{}
+	for _, s := range shelves {
+		by[s.ID] = s
+	}
+	c := by["list-criterion"]
+	if c.Have != 1 || c.Want != MaxTitles || c.Items[0].Key != "tt0003" || c.Items[1].Key != fmt.Sprintf("tt%04d", 1000-MaxTitles) || c.Items[MaxTitles].Key != "tt0999" {
+		t.Errorf("criterion: have %d want %d, first %s %s", c.Have, c.Want, c.Items[0].Key, c.Items[1].Key)
+	}
+	if s := by["list-oscar-best-picture"]; s.Have+s.Want != LongList {
+		t.Errorf("a list of %d is cut: %d", LongList, s.Have+s.Want)
 	}
 }

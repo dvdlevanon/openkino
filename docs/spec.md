@@ -39,7 +39,7 @@ Four layers, each built and tested before the next: primitives → admin CLI →
 
 | Kind | What it is | Examples |
 | --- | --- | --- |
-| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists |
+| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`, `CuratedProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists, Wikidata the curated lists |
 | Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`; later auto-sync |
 | Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
 | Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
@@ -86,7 +86,7 @@ One fixed layout under the drive root; every tool finds everything by convention
     meta.json  logo.png
   missing/<tt-id>/               # a title a shelf lacks: a small card, no video (made when first needed)
     card.json  poster.jpg  img/
-  lists/<list-id>.json           # outside lists (IMDb's datasets), with when they were made
+  lists/<list-id>.json           # outside lists (IMDb's datasets, Wikidata), with when they were made
   db/
     catalog.db                   # rebuilt from library/ at any time
     state.db                     # profiles, progress, subtitle choice + sync, style, account usage
@@ -256,7 +256,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `id_mappings` | `ok-` ids → IMDb ids found later |
 | `filmographies` | Person + film (TMDB id) + job (director, producer, actor with billing): from `people/<nm>/filmography.json` |
 | `outside_titles` | Every film a filmography or list names, owned or not: TMDB and IMDb id, kind, title, release date, votes, rating; with its card (overview, poster, texts per language) when a shelf lacks it |
-| `lists`, `list_titles` | An outside list (from `lists/<id>.json`) and its titles in rank order: IMDb id, kind, title, year, votes, rating |
+| `lists`, `list_titles` | An outside list (from `lists/<id>.json`; its kind, decade or genre) and its titles in rank order: IMDb id, kind, title, year, votes, rating |
 | `search` | FTS5 index over titles, people and companies |
 | `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
 
@@ -429,7 +429,7 @@ A shelf is a set of titles the house can complete: every film a director made, a
 | Kind | A shelf for | What counts | Example |
 | --- | --- | --- | --- |
 | Directors | Every director with 2 or more library titles | Their feature films as director, released | "Quentin Tarantino", 10 of 10 |
-| Lists | Each outside list with 1 or more library titles | Its titles, best first | "IMDb Top 250", "Best of the 1970s" |
+| Lists | Each outside list with 1 or more library titles | Its titles, best first (a curated list in its own order) | "IMDb Top 250", "Best of the 1970s", "Best of Horror", "Cannes: Palme d'Or" |
 | Producers | Every producer (the job "Producer", not executive) with 3 or more library titles | Their feature films as producer, released | "Jerry Bruckheimer" |
 | Franchises | Every TMDB collection with a library title | Its released films | "The Godfather Collection", 2 of 3 |
 | Series | Every library series missing a season or an aired episode | Its seasons | "Breaking Bad", 4 of 5 seasons |
@@ -438,7 +438,7 @@ A shelf is a set of titles the house can complete: every film a director made, a
 - A title counts only when it is known enough: 500 or more votes on TMDB (or 5,000 on IMDb). So an unknown short or a TV appearance never keeps a shelf from completing. A title in the library always counts.
 - A shelf over 40 titles keeps the 40 most voted (plus every one owned), so it can still be completed.
 
-**Lists.** Made from IMDb's datasets (`title.basics`, `title.ratings`; free for personal, non-commercial use; the `imdb` provider, configured for `lists` by default, no key), downloaded by `shelves` at most once a month (a source with no files means no lists). They use IMDb's weighted rating (votes weigh in, 25,000 votes the weight; few votes pull a title to the average). The lists: Top 250 movies (25,000 votes or more), Top 100 series (10,000), and the best 25 movies of each decade from the 1930s (5,000). Each list file keeps the ids, titles, years, votes and ratings, best first. A list is a shelf once the library has one of its titles; only then are cards made for what it lacks, each found on TMDB by its IMDb id (one TMDB does not know is looked up again after 30 days).
+**Lists.** Made from IMDb's datasets (`title.basics`, `title.ratings`; free for personal, non-commercial use; the `imdb` provider, configured for `lists` by default, no key), downloaded by `shelves` at most once a month (a source with no files means no lists). They use IMDb's weighted rating (votes weigh in, 25,000 votes the weight; few votes pull a title to the average). The lists: Top 250 movies (25,000 votes or more), Top 100 series (10,000), the best 25 movies of each decade from the 1930s (5,000), the best 50 movies of each of 15 genres (action, adventure, animation, comedy, crime, documentary, family, fantasy, horror, mystery, romance, science fiction, thriller, war, western; 5,000) and the Top 50 miniseries (10,000). **Curated lists** come from Wikidata (free, CC0, no key; the `wikidata` provider, configured for `curated` by default), each one SPARQL query fetched with the IMDb lists: the winners of the Oscar for Best Picture, for Best International Feature and for Best Animated Feature, the Best Picture nominees, the Palme d'Or, the Golden Lion and the Golden Bear (each newest first), the Criterion Collection (by spine number) and the US National Film Registry (newest pick first). A curated title takes its name, year and votes from IMDb's ratings; one they lack (under 5,000 votes) is left out. Curated lists missing from `lists/` are fetched at the next `shelves` even when the IMDb lists are fresh; one that cannot be fetched keeps its old file. A list longer than 250 titles keeps on its shelf the titles owned and the 40 most voted others, in its order. Each list file keeps the ids, titles, years, votes and ratings, best first. A list is a shelf once the library has one of its titles; only then are cards made for what it lacks, each found on TMDB by its IMDb id (one TMDB does not know is looked up again after 30 days).
 
 **Stars**
 
@@ -592,6 +592,7 @@ None right now.
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
+| 2026-12-02 | More lists for Shelves: the best of 15 genres and the Top 50 miniseries from IMDb's datasets, and curated lists from Wikidata (Oscar winners and Best Picture nominees, Palme d'Or, Golden Lion, Golden Bear, the Criterion Collection, the National Film Registry). Golden Globes and BAFTA are left out: Wikidata lacks a third of their winners; AFI's lists, Sight & Sound and "1001 Movies" are not on it in a usable form |
 | 2026-12-02 | The Journeys page leads with a journey picked for tonight and shows each kind as a band with a running film strip |
 | 2026-12-02 | A visual pass: a logo, a two-tier top bar with the sections as big tabs, more space between a page's parts, hover and press feedback everywhere, and a loading bar |
 | 2026-12-02 | A video opened to check something (a minute's look, a jump to the middle) no longer lands on Continue watching: it counts as started after five minutes really played, or a tenth of it; Continue watching cards can be removed by hand |

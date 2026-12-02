@@ -232,8 +232,9 @@ type OutsideTitle struct {
 // List is an outside list, its titles best first.
 type List struct {
 	ID      string
-	Kind    string // top, series, decade
+	Kind    string // top, series, decade, genre, miniseries, or a curated list's id
 	Decade  int
+	Genre   string // a genre's list: the genre's id
 	Made    time.Time
 	Entries []ListEntry
 }

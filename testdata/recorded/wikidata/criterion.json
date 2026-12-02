@@ -1,0 +1,72 @@
+{
+  "note": "recorded from Wikidata's query service (2026-12-02), trimmed to the e2e fixtures' titles",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/sparql",
+    "query": {
+      "query": "SELECT ?imdb ?when ?pub ?n WHERE { ?f wdt:P12279 ?n. ?f wdt:P345 ?imdb. FILTER(STRSTARTS(?imdb, \"tt\")) OPTIONAL { ?f wdt:P577 ?pub } }"
+    }
+  },
+  "response": {
+    "body": {
+      "head": {
+        "vars": [
+          "imdb",
+          "when",
+          "pub",
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "type": "literal",
+              "value": "691"
+            },
+            "imdb": {
+              "type": "literal",
+              "value": "tt0083190"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1981-01-01T00:00:00Z"
+            }
+          },
+          {
+            "n": {
+              "type": "literal",
+              "value": "691"
+            },
+            "imdb": {
+              "type": "literal",
+              "value": "tt0083190"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1981-03-27T00:00:00Z"
+            }
+          },
+          {
+            "n": {
+              "type": "literal",
+              "value": "691"
+            },
+            "imdb": {
+              "type": "literal",
+              "value": "tt0083190"
+            },
+            "pub": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+              "type": "literal",
+              "value": "1981-08-27T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

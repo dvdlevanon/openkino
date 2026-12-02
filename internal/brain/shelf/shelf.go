@@ -112,8 +112,8 @@ func (Rules) Make(in Input) []Shelf {
 		}
 	}
 	for _, l := range in.Lists {
-		s := Shelf{ID: KindList + "-" + l.ID, Kind: KindList, List: List{ID: l.ID, Kind: l.Kind, Decade: l.Decade}, Name: l.Name()}
-		for _, r := range l.Entries {
+		s := Shelf{ID: KindList + "-" + l.ID, Kind: KindList, List: List{ID: l.ID, Kind: l.Kind, Decade: l.Decade, Genre: l.Genre, Curated: l.Curated}, Name: l.Name()}
+		for _, r := range listEntries(l.Entries, owned) {
 			f := Film{IMDb: r.IMDb, Kind: r.Kind, Title: r.Title, Year: r.Year, Votes: r.Votes}
 			s.add(in, f)
 		}
@@ -131,6 +131,33 @@ func (Rules) Make(in Input) []Shelf {
 			cmp.Compare(a.ID, b.ID),
 		)
 	})
+	return out
+}
+
+// listEntries are a list's titles on its shelf: all of them, unless the
+// list is longer than LongList; then those owned and the MaxTitles most
+// voted of the rest, in the list's order.
+func listEntries(entries []Rated, owned func(Film) bool) []Rated {
+	if len(entries) <= LongList {
+		return entries
+	}
+	var more []Rated
+	for _, r := range entries {
+		if !owned(Film{IMDb: r.IMDb, Kind: r.Kind}) {
+			more = append(more, r)
+		}
+	}
+	slices.SortStableFunc(more, func(a, b Rated) int { return cmp.Compare(b.Votes, a.Votes) })
+	keep := map[string]bool{}
+	for _, r := range more[:min(MaxTitles, len(more))] {
+		keep[r.IMDb] = true
+	}
+	var out []Rated
+	for _, r := range entries {
+		if keep[r.IMDb] || owned(Film{IMDb: r.IMDb, Kind: r.Kind}) {
+			out = append(out, r)
+		}
+	}
 	return out
 }
 

@@ -57,7 +57,7 @@ func TestBadConfigFailsClearly(t *testing.T) {
 		{"typo in key", "languages: {subtitles: [he]}\nprot: 80\n", []string{`line 2: unknown key "prot"`}},
 		{"unknown provider", "languages: {subtitles: [he]}\nproviders: {metadata: [imdb-scraper, tmdb], subtitles: [tmdb]}\n", []string{
 			"2 problems",
-			`providers.metadata[0]: unknown provider "imdb-scraper" (this build has: imdb, opensubtitles, tmdb)`,
+			`providers.metadata[0]: unknown provider "imdb-scraper" (this build has: imdb, opensubtitles, tmdb, wikidata)`,
 			`providers.subtitles[0]: "tmdb" has no subtitles (it has: metadata, artwork, people)`,
 		}},
 		{"several problems", "languages: {subtitles: [he], default_subtitles: en}\nport: 0\n", []string{"2 problems", "port: 0 is out of range", `languages.default_subtitles: "en" must be one of`}},

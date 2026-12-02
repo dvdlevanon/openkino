@@ -77,6 +77,7 @@ type List struct {
 	Kind   string
 	Decade int64
 	Made   int64
+	Genre  string
 }
 
 type ListTitle struct {

@@ -291,3 +291,13 @@ func (c *ListChain) Rated(ctx context.Context, minVotes int) ([]Rated, error) {
 		return p.Rated(ctx, minVotes)
 	})
 }
+
+// CuratedChain is a CuratedProvider over several, in priority order.
+type CuratedChain struct{ chain[CuratedProvider] }
+
+// Curated implements CuratedProvider.
+func (c *CuratedChain) Curated(ctx context.Context) ([]Curated, error) {
+	return try(ctx, &c.chain, "curated", func(r []Curated) bool { return len(r) == 0 }, func(p CuratedProvider) ([]Curated, error) {
+		return p.Curated(ctx)
+	})
+}

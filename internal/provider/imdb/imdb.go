@@ -82,7 +82,7 @@ func New(d provider.Deps) (*Client, error) {
 func (c *Client) Name() string { return Name }
 
 // Rated implements provider.ListProvider: the movies and series with at
-// least minVotes votes, not adult.
+// least minVotes votes, not adult, with their genres.
 func (c *Client) Rated(ctx context.Context, minVotes int) ([]provider.Rated, error) {
 	type rating struct {
 		votes  int
@@ -119,7 +119,12 @@ func (c *Client) Rated(ctx context.Context, minVotes int) ([]provider.Rated, err
 			return
 		}
 		year, _ := strconv.Atoi(f[5]) // \N: unknown
-		out = append(out, provider.Rated{IMDb: f[0], Kind: kind, Title: f[2], Year: year, Votes: r.votes, Rating: r.rating})
+		var genres []string
+		if f[8] != `\N` && f[8] != "" {
+			genres = strings.Split(f[8], ",")
+		}
+		out = append(out, provider.Rated{IMDb: f[0], Kind: kind, Title: f[2], Year: year, Votes: r.votes, Rating: r.rating,
+			Genres: genres, Mini: f[1] == "tvMiniSeries"})
 	})
 	if err != nil {
 		return nil, err
