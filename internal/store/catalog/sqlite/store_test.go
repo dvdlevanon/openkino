@@ -167,6 +167,37 @@ func TestPutTitleReplaces(t *testing.T) {
 	}
 }
 
+func TestTrivia(t *testing.T) {
+	s := openStore(t, filepath.Join(t.TempDir(), "catalog.db"))
+	ctx := context.Background()
+	h := heat()
+	h.Trivia = map[string]catalog.Trivia{
+		"en": {Source: "wikidata", Facts: []catalog.Fact{{Kind: "set-in", Value: "Los Angeles"}, {Kind: "budget", Amount: 6e7, Currency: "USD"}},
+			Article: &catalog.Article{Title: "Heat (1995 film)", URL: "https://en.wikipedia.org/wiki/Heat_(1995_film)", Lead: "Heat is a 1995 crime film.",
+				Sections: []catalog.Section{{Heading: "Production", Level: 2, Text: "Mann wrote it in 1979."}}}},
+		"he": {Source: "wikidata", Facts: []catalog.Fact{{Kind: "set-in", Value: "לוס אנג'לס"}}},
+	}
+	seed(t, s, h)
+	got, err := s.Trivia(ctx, h.ID)
+	if err != nil || len(got) != 2 || !reflect.DeepEqual(got["en"], h.Trivia["en"]) || !reflect.DeepEqual(got["he"], h.Trivia["he"]) {
+		t.Fatalf("trivia: %+v %v", got, err)
+	}
+	// Title leaves it out; writing the title again without it drops it.
+	if tt, _ := s.Title(ctx, h.ID); tt.Trivia != nil {
+		t.Errorf("Title read the trivia")
+	}
+	h.Trivia = nil
+	if err := s.PutTitle(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Trivia(ctx, h.ID); err != nil || len(got) != 0 {
+		t.Errorf("after: %+v %v", got, err)
+	}
+	if got, err := s.Trivia(ctx, "tt0000000"); err != nil || len(got) != 0 {
+		t.Errorf("unknown title: %+v %v", got, err)
+	}
+}
+
 func TestPutTitleIsAtomic(t *testing.T) {
 	s := openStore(t, filepath.Join(t.TempDir(), "catalog.db"))
 	seed(t, s, heat())

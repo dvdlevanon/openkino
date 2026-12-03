@@ -643,6 +643,38 @@ func (q *Queries) ListTitleLangs(ctx context.Context, titleID string) ([]ListTit
 	return items, nil
 }
 
+const listTitleTrivia = `-- name: ListTitleTrivia :many
+SELECT language, doc FROM title_trivia WHERE title_id = ?1 ORDER BY language
+`
+
+type ListTitleTriviaRow struct {
+	Language string
+	Doc      string
+}
+
+func (q *Queries) ListTitleTrivia(ctx context.Context, titleID string) ([]ListTitleTriviaRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTitleTrivia, titleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTitleTriviaRow
+	for rows.Next() {
+		var i ListTitleTriviaRow
+		if err := rows.Scan(&i.Language, &i.Doc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVideos = `-- name: ListVideos :many
 SELECT id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes, container, video_codec, bit_depth, fps, source_name, source_size, profile, pix_fmt, chroma, color_primaries, color_transfer, color_space, color_range, mastering_max, mastering_min, max_cll, max_fall, dolby_vision FROM videos WHERE title_id = ?1 ORDER BY id
 `

@@ -123,6 +123,42 @@ type TitleInfo struct {
 	Posters  map[string]string `json:"posters,omitempty"`
 	Backdrop string            `json:"backdrop,omitempty"`
 	AddedAt  time.Time         `json:"added_at,omitzero"`
+	// Trivia is what is known beyond the card (facts, the encyclopedia
+	// article), by metadata language.
+	Trivia map[string]Trivia `json:"trivia,omitempty"`
+}
+
+// Trivia is a title's facts and article in one language, and where they
+// came from.
+type Trivia struct {
+	Source  string   `json:"source"` // the provider
+	Facts   []Fact   `json:"facts,omitempty"`
+	Article *Article `json:"article,omitempty"`
+}
+
+// Fact is one thing known about a title (see provider.Fact for the kinds).
+type Fact struct {
+	Kind     string  `json:"kind"`
+	Value    string  `json:"value,omitempty"`
+	Year     int     `json:"year,omitempty"`
+	Amount   float64 `json:"amount,omitempty"`
+	Currency string  `json:"currency,omitempty"`
+}
+
+// Article is a title's encyclopedia article: its lead and the sections
+// kept, as plain text.
+type Article struct {
+	Title    string    `json:"title"`
+	URL      string    `json:"url"`
+	Lead     string    `json:"lead,omitempty"`
+	Sections []Section `json:"sections,omitempty"`
+}
+
+// Section is one part of an Article.
+type Section struct {
+	Heading string `json:"heading"`
+	Level   int    `json:"level"`
+	Text    string `json:"text,omitempty"`
 }
 
 // Movie is library/movies/<slug>/meta.json.

@@ -8,6 +8,7 @@
   import Links from '../components/Links.svelte';
   import JourneyPanel from '../components/JourneyPanel.svelte';
   import Rate from '../components/Rate.svelte';
+  import Trivia from '../components/Trivia.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
@@ -80,6 +81,7 @@
     </div>
   </div>
   <Links data={linked} only="shelves" />
+  <Trivia id={title.id} />
   <Credits {title} />
   {#if video}
     <details class="geek">

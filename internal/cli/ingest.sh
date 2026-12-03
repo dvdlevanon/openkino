@@ -53,6 +53,9 @@ done
 say "shelves: filmographies and missing titles' cards"
 "$ok" shelves # a failure (no internet) leaves the shelves as they were
 
+say "trivia: facts and articles titles lack"
+"$ok" trivia # a failure (no internet) leaves them for the next run
+
 say "catalog"
 "$ok" build || exit 1
 

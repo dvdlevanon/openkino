@@ -332,6 +332,12 @@ func (b *builder) title(dir string, ti *meta.TitleInfo, kind string) (catalog.Ti
 		}
 	}
 	sort.Strings(t.AltTitles)
+	for l, x := range ti.Trivia {
+		if t.Trivia == nil {
+			t.Trivia = map[string]catalog.Trivia{}
+		}
+		t.Trivia[l] = catalogTrivia(x)
+	}
 	for _, g := range ti.Genres {
 		t.Genres = append(t.Genres, catalog.Genre{ID: g.ID, Name: g.Name})
 	}
@@ -354,6 +360,20 @@ func (b *builder) title(dir string, ti *meta.TitleInfo, kind string) (catalog.Ti
 		t.Credits = append(t.Credits, catalog.Credit{PersonID: c.Person, Role: c.Role, Character: c.Character, BillingOrder: c.Order})
 	}
 	return t, nil
+}
+
+func catalogTrivia(x meta.Trivia) catalog.Trivia {
+	out := catalog.Trivia{Source: x.Source}
+	for _, f := range x.Facts {
+		out.Facts = append(out.Facts, catalog.Fact{Kind: f.Kind, Value: f.Value, Year: f.Year, Amount: f.Amount, Currency: f.Currency})
+	}
+	if a := x.Article; a != nil {
+		out.Article = &catalog.Article{Title: a.Title, URL: a.URL, Lead: a.Lead}
+		for _, sec := range a.Sections {
+			out.Article.Sections = append(out.Article.Sections, catalog.Section{Heading: sec.Heading, Level: sec.Level, Text: sec.Text})
+		}
+	}
+	return out
 }
 
 // locals are a title's or an episode's texts and posters by language.

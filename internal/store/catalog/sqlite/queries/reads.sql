@@ -89,3 +89,6 @@ SELECT * FROM lists ORDER BY id;
 
 -- name: ListListTitles :many
 SELECT * FROM list_titles ORDER BY list_id, rank;
+
+-- name: ListTitleTrivia :many
+SELECT language, doc FROM title_trivia WHERE title_id = sqlc.arg(title_id) ORDER BY language;

@@ -105,3 +105,6 @@ INSERT INTO lists (id, kind, decade, genre, made) VALUES (sqlc.arg(id), sqlc.arg
 -- name: InsertListTitle :exec
 INSERT INTO list_titles (list_id, rank, imdb_id, kind, title, year, votes, rating)
 VALUES (sqlc.arg(list_id), sqlc.arg(rank), sqlc.arg(imdb_id), sqlc.arg(kind), sqlc.arg(title), sqlc.arg(year), sqlc.arg(votes), sqlc.arg(rating));
+
+-- name: InsertTitleTrivia :exec
+INSERT INTO title_trivia (title_id, language, doc) VALUES (sqlc.arg(title_id), sqlc.arg(language), sqlc.arg(doc));

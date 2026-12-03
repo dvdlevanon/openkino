@@ -75,6 +75,40 @@ type Title struct {
 	Credits   []Credit
 	Episodes  []Episode // series only
 	Videos    []Video   // the movie's video, or one per episode
+	// Trivia is written with the title, by language; Title and the
+	// lists leave it out (read it with Trivia).
+	Trivia map[string]Trivia
+}
+
+// Trivia is a title's facts and encyclopedia article in one language.
+type Trivia struct {
+	Source  string   `json:"source"`
+	Facts   []Fact   `json:"facts,omitempty"`
+	Article *Article `json:"article,omitempty"`
+}
+
+// Fact is one thing known about a title: an award, a place, money.
+type Fact struct {
+	Kind     string  `json:"kind"`
+	Value    string  `json:"value,omitempty"`
+	Year     int     `json:"year,omitempty"`
+	Amount   float64 `json:"amount,omitempty"`
+	Currency string  `json:"currency,omitempty"`
+}
+
+// Article is a title's encyclopedia article: its lead and sections.
+type Article struct {
+	Title    string    `json:"title"`
+	URL      string    `json:"url"`
+	Lead     string    `json:"lead,omitempty"`
+	Sections []Section `json:"sections,omitempty"`
+}
+
+// Section is one part of an Article.
+type Section struct {
+	Heading string `json:"heading"`
+	Level   int    `json:"level"`
+	Text    string `json:"text,omitempty"`
 }
 
 // Episode is one episode of a series.
@@ -251,8 +285,11 @@ type ListEntry struct {
 
 // Reader reads the catalog.
 type Reader interface {
-	// Title returns a title with everything that belongs to it.
+	// Title returns a title with everything that belongs to it, but its
+	// trivia.
 	Title(ctx context.Context, id string) (Title, error)
+	// Trivia is a title's trivia, by language; none is an empty map.
+	Trivia(ctx context.Context, titleID string) (map[string]Trivia, error)
 	Person(ctx context.Context, id string) (Person, error)
 	Company(ctx context.Context, id string) (Company, error)
 	// ResolveID returns the catalog id for id: id itself if a title has it,

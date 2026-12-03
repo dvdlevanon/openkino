@@ -134,6 +134,7 @@ const (
 	LookupBio       = "bio"       // a person's bio
 	LookupPoster    = "poster"    // a title's poster in a language (or none: xx)
 	LookupCard      = "card"      // a missing title (Shelves) by its IMDb id
+	LookupTrivia    = "trivia"    // a title's facts and article
 )
 
 // Lookup is the last search for something in one language.

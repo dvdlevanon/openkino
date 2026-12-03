@@ -28,10 +28,11 @@ const (
 	CapSubtitles = "subtitles"
 	CapLists     = "lists"
 	CapCurated   = "curated"
+	CapTrivia    = "trivia"
 )
 
 // Capabilities lists every capability in config order.
-var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated}
+var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia}
 
 // Errors a provider returns; anything else is treated as unavailable too.
 var (
@@ -274,6 +275,60 @@ type CuratedProvider interface {
 	// Curated gives every list it knows; one it cannot get is left out.
 	// Nothing at all is ErrNotFound or ErrUnavailable.
 	Curated(ctx context.Context) ([]Curated, error)
+}
+
+// Fact kinds: what a title's fact says.
+const (
+	FactAward      = "award"       // an award it won (Value, Year)
+	FactNominated  = "nominated"   // an award it was nominated for (Value, Year)
+	FactBasedOn    = "based-on"    // the work it adapts
+	FactFilmedIn   = "filmed-in"   // a filming location
+	FactSetIn      = "set-in"      // where its story takes place
+	FactFollows    = "follows"     // the film before it in its series
+	FactFollowedBy = "followed-by" // the film after it
+	FactBudget     = "budget"      // Amount in Currency
+	FactBoxOffice  = "box-office"  // Amount in Currency, the largest figure known
+)
+
+// Fact is one thing known about a title, worded in one language.
+type Fact struct {
+	Kind     string
+	Value    string  // a name in the language asked for (or English)
+	Year     int     // an award's year; 0 if not known
+	Amount   float64 // a budget or box office
+	Currency string  // ISO 4217, e.g. USD
+}
+
+// Section is a part of an encyclopedia article: its heading, how deep
+// (2 for a section, 3 for a subsection…) and its plain text.
+type Section struct {
+	Heading string
+	Level   int
+	Text    string
+}
+
+// Article is a title's encyclopedia article, in one language: its lead
+// and the sections worth reading beside the film (not its plot or cast).
+type Article struct {
+	Title    string
+	URL      string
+	Lead     string
+	Sections []Section
+}
+
+// Trivia is what is known about a title beyond its card, in one language.
+type Trivia struct {
+	Source  string // the provider that knew it
+	Facts   []Fact
+	Article *Article // nil when there is none in that language
+}
+
+// TriviaProvider gives facts and background about a title.
+type TriviaProvider interface {
+	Provider
+	// Trivia gives what it knows about the title with this IMDb id, in
+	// language; a title it does not know is ErrNotFound.
+	Trivia(ctx context.Context, imdbID, language string) (Trivia, error)
 }
 
 // SubtitleProvider searches and downloads subtitles.

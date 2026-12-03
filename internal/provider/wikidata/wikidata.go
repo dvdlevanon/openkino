@@ -33,19 +33,25 @@ const Name = "wikidata"
 // DefaultBaseURL is Wikidata's query service.
 const DefaultBaseURL = "https://query.wikidata.org"
 
+// DefaultWikipediaURL is where each language's Wikipedia is.
+const DefaultWikipediaURL = "https://{lang}.wikipedia.org"
+
 // userAgent names openkino, as Wikidata asks of every client.
 const userAgent = "openkino (https://github.com/dvdlevanon/openkino)"
 
 // Factory registers the provider.
 var Factory = provider.Factory{
 	Name: Name,
-	Caps: []string{provider.CapCurated},
+	Caps: []string{provider.CapCurated, provider.CapTrivia},
 	New:  func(d provider.Deps) (provider.Provider, error) { return New(d) },
 }
 
 // Settings is the wikidata block of provider_settings.
 type Settings struct {
 	BaseURL string `yaml:"base_url"`
+	// WikipediaURL is where a language's Wikipedia is, {lang} standing
+	// for the language: https://{lang}.wikipedia.org by default.
+	WikipediaURL string `yaml:"wikipedia_url"`
 }
 
 // How a list is ordered.
@@ -89,6 +95,7 @@ func (l list) Query() string {
 // Client queries Wikidata.
 type Client struct {
 	base  string
+	wiki  string // Wikipedia, with {lang}
 	http  *http.Client
 	log   *slog.Logger
 	pause time.Duration // before trying a list again
@@ -98,7 +105,10 @@ type Client struct {
 // query service turns busy clients away for a while.
 const Tries = 3
 
-var _ provider.CuratedProvider = (*Client)(nil)
+var (
+	_ provider.CuratedProvider = (*Client)(nil)
+	_ provider.TriviaProvider  = (*Client)(nil)
+)
 
 // New creates a client from its settings.
 func New(d provider.Deps) (*Client, error) {
@@ -117,6 +127,14 @@ func New(d provider.Deps) (*Client, error) {
 		base = strings.TrimSuffix(s.BaseURL, "/")
 	}
 	// The query service gives a query up to a minute.
+	wiki := DefaultWikipediaURL
+	if s.WikipediaURL != "" {
+		u, err := url.Parse(strings.ReplaceAll(s.WikipediaURL, "{lang}", "en"))
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || !strings.Contains(s.WikipediaURL, "{lang}") {
+			return nil, fmt.Errorf("provider_settings.wikidata.wikipedia_url: %q is not an http(s) URL with {lang} in it", s.WikipediaURL)
+		}
+		wiki = strings.TrimSuffix(s.WikipediaURL, "/")
+	}
 	hc := &http.Client{Timeout: 2 * time.Minute}
 	if d.HTTP != nil {
 		hc.Transport = d.HTTP.Transport
@@ -125,7 +143,7 @@ func New(d provider.Deps) (*Client, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Client{base: base, http: hc, log: log, pause: 10 * time.Second}, nil
+	return &Client{base: base, wiki: wiki, http: hc, log: log, pause: 10 * time.Second}, nil
 }
 
 // Name implements provider.Provider.
@@ -177,26 +195,9 @@ type results struct {
 
 // list runs a list's query and orders its films.
 func (c *Client) list(ctx context.Context, l list) ([]string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/sparql?"+url.Values{"query": {l.Query()}}.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/sparql-results+json")
-	req.Header.Set("User-Agent", userAgent)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("wikidata: %s: %w: %w", l.id, err, provider.ErrUnavailable)
-	}
-	defer resp.Body.Close()
-	switch {
-	case resp.StatusCode == http.StatusNotFound:
-		return nil, fmt.Errorf("wikidata: %s: %w", l.id, provider.ErrNotFound)
-	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("wikidata: %s: %s: %w", l.id, resp.Status, provider.ErrUnavailable)
-	}
 	var r results
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
-		return nil, fmt.Errorf("wikidata: %s: %w: %w", l.id, err, provider.ErrUnavailable)
+	if err := c.get(ctx, c.base+"/sparql?"+url.Values{"query": {l.Query()}}.Encode(), "application/sparql-results+json", &r); err != nil {
+		return nil, fmt.Errorf("wikidata: %s: %w", l.id, err)
 	}
 
 	// A film comes in a row per date and number: keep the latest year
@@ -251,4 +252,30 @@ func year(s string) int {
 		return 0
 	}
 	return y
+}
+
+// get fetches u as JSON into out. A 404 is ErrNotFound; no answer, any
+// other status or a body that is not JSON is ErrUnavailable.
+func (c *Client) get(ctx context.Context, u, accept string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", accept)
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: %w", err, provider.ErrUnavailable)
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return provider.ErrNotFound
+	case resp.StatusCode != http.StatusOK:
+		return fmt.Errorf("%s: %w", resp.Status, provider.ErrUnavailable)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("%w: %w", err, provider.ErrUnavailable)
+	}
+	return nil
 }

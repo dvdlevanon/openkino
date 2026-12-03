@@ -1,0 +1,151 @@
+{
+  "note": "Wikidata's answer for heat in he, 11 rows trimmed to 10 (recorded 2026-12-03)",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/sparql",
+    "query": {
+      "query": "SELECT ?kind ?v ?vLabel ?when ?amount ?cur ?article WHERE { ?f wdt:P345 \"tt0113277\". { { ?f p:P166 ?s. ?s ps:P166 ?v. OPTIONAL { ?s pq:P585 ?when } BIND(\"award\" AS ?kind) } UNION { ?f p:P1411 ?s. ?s ps:P1411 ?v. OPTIONAL { ?s pq:P585 ?when } BIND(\"nominated\" AS ?kind) } UNION { ?f wdt:P144 ?v. BIND(\"based-on\" AS ?kind) } UNION { ?f wdt:P915 ?v. BIND(\"filmed-in\" AS ?kind) } UNION { ?f wdt:P840 ?v. BIND(\"set-in\" AS ?kind) } UNION { ?f wdt:P155 ?v. BIND(\"follows\" AS ?kind) } UNION { ?f wdt:P156 ?v. BIND(\"followed-by\" AS ?kind) } UNION { ?f p:P2130 ?s. ?s psv:P2130 ?q. ?q wikibase:quantityAmount ?amount; wikibase:quantityUnit ?u. OPTIONAL { ?u wdt:P498 ?cur } BIND(\"budget\" AS ?kind) } UNION { ?f p:P2142 ?s. ?s psv:P2142 ?q. ?q wikibase:quantityAmount ?amount; wikibase:quantityUnit ?u. OPTIONAL { ?u wdt:P498 ?cur } BIND(\"box-office\" AS ?kind) } } UNION { ?article schema:about ?f; schema:isPartOf <https://he.wikipedia.org/>. BIND(\"article\" AS ?kind) } SERVICE wikibase:label { bd:serviceParam wikibase:language \"he,mul,en\". } }"
+    }
+  },
+  "response": {
+    "body": {
+      "head": {
+        "vars": [
+          "kind",
+          "v",
+          "vLabel",
+          "when",
+          "amount",
+          "cur",
+          "article"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "kind": {
+              "type": "literal",
+              "value": "filmed-in"
+            },
+            "vLabel": {
+              "xml:lang": "he",
+              "type": "literal",
+              "value": "קליפורניה"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "filmed-in"
+            },
+            "vLabel": {
+              "xml:lang": "he",
+              "type": "literal",
+              "value": "לונג ביץ'"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "filmed-in"
+            },
+            "vLabel": {
+              "xml:lang": "he",
+              "type": "literal",
+              "value": "סנטה מוניקה"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "set-in"
+            },
+            "vLabel": {
+              "xml:lang": "he",
+              "type": "literal",
+              "value": "לוס אנג'לס"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "followed-by"
+            },
+            "vLabel": {
+              "xml:lang": "en",
+              "type": "literal",
+              "value": "Heat 2"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "based-on"
+            },
+            "vLabel": {
+              "xml:lang": "en",
+              "type": "literal",
+              "value": "L.A. Takedown"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "budget"
+            },
+            "amount": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+              "type": "literal",
+              "value": "60000000"
+            },
+            "cur": {
+              "type": "literal",
+              "value": "USD"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "box-office"
+            },
+            "amount": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+              "type": "literal",
+              "value": "187436818"
+            },
+            "cur": {
+              "type": "literal",
+              "value": "USD"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "box-office"
+            },
+            "amount": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+              "type": "literal",
+              "value": "67436818"
+            },
+            "cur": {
+              "type": "literal",
+              "value": "USD"
+            }
+          },
+          {
+            "kind": {
+              "type": "literal",
+              "value": "article"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%94%D7%99%D7%98"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -87,6 +87,7 @@ func moreCommands() []command {
 		{name: "queue", summary: "list library videos waiting for their encode (encode.sh encodes them)", run: runQueue},
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
 		{name: "shelves", summary: "fetch what Shelves need: filmographies and missing titles' cards (--dry-run)", run: runShelves},
+		{name: "trivia", summary: "fetch the facts and articles library titles lack (--dry-run)", run: runTrivia},
 		{name: "redo", summary: "put a library video back into raw/ and erase its traces, for ingest.sh: redo <address | id> (--dry-run)", run: runRedo},
 		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}
@@ -128,6 +129,26 @@ func runRefresh(ctx context.Context, stdio *IO, args []string) error {
 	}
 	defer env.Close()
 	return report(stdio, *asJSON, "refresh", env.Refresh(ctx, pos, *dry))
+}
+
+func runTrivia(ctx context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "trivia")
+	dry := fs.Bool("dry-run", false, "list what would be looked up, change nothing")
+	verbose := fs.Bool("verbose", false, "log progress to stderr")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: openkino trivia [flags] [title id | folder name…]")
+		fs.PrintDefaults()
+	}
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	env, err := openEnv(stdio, *verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	return report(stdio, *asJSON, "trivia", env.Trivia(ctx, pos, *dry))
 }
 
 // runAudio makes stopgaps for the library videos that wait for their

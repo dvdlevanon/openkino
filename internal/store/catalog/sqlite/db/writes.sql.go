@@ -352,6 +352,21 @@ func (q *Queries) InsertTitleLang(ctx context.Context, arg InsertTitleLangParams
 	return err
 }
 
+const insertTitleTrivia = `-- name: InsertTitleTrivia :exec
+INSERT INTO title_trivia (title_id, language, doc) VALUES (?1, ?2, ?3)
+`
+
+type InsertTitleTriviaParams struct {
+	TitleID  string
+	Language string
+	Doc      string
+}
+
+func (q *Queries) InsertTitleTrivia(ctx context.Context, arg InsertTitleTriviaParams) error {
+	_, err := q.db.ExecContext(ctx, insertTitleTrivia, arg.TitleID, arg.Language, arg.Doc)
+	return err
+}
+
 const insertVideo = `-- name: InsertVideo :exec
 INSERT INTO videos (id, title_id, episode_id, file, duration_ms, width, height, hdr, size_bytes,
                     container, video_codec, bit_depth, fps, source_name, source_size,

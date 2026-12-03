@@ -39,7 +39,7 @@ Four layers, each built and tested before the next: primitives → admin CLI →
 
 | Kind | What it is | Examples |
 | --- | --- | --- |
-| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`, `CuratedProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists, Wikidata the curated lists |
+| Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`, `CuratedProvider`, `TriviaProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists, Wikidata the curated lists and the trivia (with Wikipedia's articles) |
 | Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`; later auto-sync |
 | Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
 | Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
@@ -164,6 +164,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
 | `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
+| `trivia [ids]` | Fetch the trivia library titles (all, or those named) lack in a metadata language into `meta.json`: facts from Wikidata and the Wikipedia article (see Trivia); a search that found nothing waits 30 days, a busy service is asked twice more and else left for the next run; `--dry-run` |
 | `audio [ids]` | A stopgap for library videos waiting for their encode: audio browsers cannot play (AC-3, DTS, TrueHD…) becomes AAC and the original language's track goes first, the video copied as is (see below); `--dry-run` |
 | `subs requests` | Run queued subtitle searches (quota left them pending, or "find more" without internet) |
 
@@ -173,7 +174,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 
 1. **Plan:** `scan`; `identify --no-ask` matches every job it can by itself, and leaves the rest waiting; then `identify` asks about those, one after another, each headed with its place (`── question 3 of 9 ──`): ambiguous matches and duplicates.
 2. **Process**, per job: `probe` → `encode` (subtitle extraction, and a remux only when the video is already AV1) → `meta`, `people`, `images` → `subs fetch`, `subs convert`, `subs pick` → `place`. Video encodes are left for `encode.sh`.
-3. `build` once at the end, then a summary: added, failed, why, and what `encode.sh` and `subs.sh` have left. Nothing slow runs here: audio stopgaps and encodes belong to `encode.sh`, queued subtitle searches to `subs.sh`, so a bulk ingest is not held up.
+3. `shelves`, then `trivia` (what titles lack, new ones and those from before trivia existed), then `build` once at the end, then a summary: added, failed, why, and what `encode.sh` and `subs.sh` have left. Nothing slow runs here: audio stopgaps and encodes belong to `encode.sh`, queued subtitle searches to `subs.sh`, so a bulk ingest is not held up.
 
 **`encode.sh`** (bash) works video by video: it takes the first video of `queue --ids` (read again before each, so a new order counts); if browsers cannot play its audio it first runs `audio` on it (the stopgap, minutes, so it plays with sound while it encodes) and `build`; then `encode`, then `build` so the UI shows it encoded; then the next. It runs until the queue is empty, or for `--limit N` titles or `--hours H` (it finishes the title it is on); arguments are passed on. Ctrl-C drops the half-written file and keeps the source; the next run starts that title over. Run from a terminal (often on another machine, with the drive mounted); only one runs at a time: a second stops at once (`encode` exits 3). It runs beside `ingest.sh` and `refresh.sh`. A video that an `audio` run by hand is changing is skipped (`encode` exits 4) and tried again once the rest are done, after a minute's wait.
 
@@ -189,6 +190,9 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 - A poster in each metadata language, and one without text.
 - Subtitle candidates in each subtitle language that has none, searched and picked as in `subs fetch` and `subs pick`.
 - The probe details the technical details show (colour, codec profile, audio layout and sample rate), for videos probed before they were kept: the file is probed again, locally.
+- Trivia in each metadata language, as `trivia` fetches it.
+
+**Trivia.** From Wikidata (CC0, no key; the `wikidata` provider, configured for `trivia` by default) by the title's IMDb id, one SPARQL query per language: awards won and nominations (with their year), the work it adapts, where it is set and was filmed, the films before and after it, its budget and box office (the largest figure; US dollars before other currencies), names in the language (else in any, else English), and its Wikipedia article in that language. The article (CC BY-SA 4.0, credited and linked on the page) comes from Wikipedia's plain-text extracts (`wikipedia_url`, `https://{lang}.wikipedia.org` by default): its lead and every section but the story (spoilers), the cast, the episodes and an article's apparatus (see also, notes, references, external links…), each section within 5,000 characters and all of it within 40,000. Which sections to leave out is known for English and Hebrew; in another language only the lead is kept. `meta.json` keeps it per language (`trivia`), `catalog.db` in `title_trivia`, read one title at a time.
 
 Rules:
 
@@ -256,6 +260,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `id_mappings` | `ok-` ids → IMDb ids found later |
 | `filmographies` | Person + film (TMDB id) + job (director, producer, actor with billing): from `people/<nm>/filmography.json` |
 | `outside_titles` | Every film a filmography or list names, owned or not: TMDB and IMDb id, kind, title, release date, votes, rating; with its card (overview, poster, texts per language) when a shelf lacks it |
+| `title_trivia` | A title's trivia in each metadata language (facts and article, as JSON); read for one title's page, not held in memory |
 | `lists`, `list_titles` | An outside list (from `lists/<id>.json`; its kind, decade or genre) and its titles in rank order: IMDb id, kind, title, year, votes, rating |
 | `search` | FTS5 index over titles, people and companies |
 | `title_langs`, `episode_langs`, `person_bios` | Title, overview and poster; episode title and overview; bio, per metadata language (the main tables hold the default language's) |
@@ -317,6 +322,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/progress/{videoId}` | Save position and the time really played since the last save; marks watched past 90% |
 | `DELETE /api/progress/{videoId}` | Take a video off Continue watching: forget its position and time played (watched stays) |
 | `PUT /api/watched/{videoId}` | Mark or unmark watched |
+| `GET /api/titles/{id}/trivia` | A title's facts in the profile's metadata language (else the next there is) and its article in the first language that has one, each saying its language |
 | `PUT /api/ratings/{id}`, `DELETE …` | The profile rates a movie, a series or an episode 1 to 10 (`{"rating": n}`), or takes it back; the guest's are accepted, not kept. Titles, episodes, videos and history rows carry `my_rating` (videos and history rows also `rate_id`, what they rate); `GET /api/titles` takes `rating=` (`none`, or a number for that or more) and `sort=-rating` |
 | `PUT /api/subtitles/{videoId}/choice` | Choose a subtitle (or set the series default) |
 | `PUT /api/subtitles/{videoId}/sync` | Save the sync map |
@@ -347,7 +353,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | --- | --- |
 | Who's watching | Profile picker, no passwords; guest keeps no history |
 | Home | "Surprise me" random pick in a slim band on top (no banner), then continue watching (most recent first; resume is there), suggestion rows each with its reason, recently added, then a row per genre (biggest first, its titles drawn from the whole genre in the order of the profile's home seed; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
-| Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom; ten stars for the profile's rating (a click rates, a click on the rating it has takes it back); a series has them too, and each episode a small "★ 8" that opens them |
+| Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom; ten stars for the profile's rating (a click rates, a click on the rating it has takes it back); a series has them too, and each episode a small "★ 8" that opens them. Below the shelves, "Trivia & background": the facts by kind (a few each, the rest on a click), the article's lead and its sections, each opened on a click, and the sources (Wikipedia, credited, linked; Wikidata); a series page too |
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
 | People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
@@ -559,7 +565,7 @@ Fourteen phases, bottom up (the last nine, Refresh, Deferred encode, Languages, 
 | 57 | Shelves | Producers, franchises (TMDB collection, shared with task 51) and series seasons | e2e: a franchise shelf of 2 of 3; a series missing a season |
 | 58 | Shelves | Actors (lead roles) | Unit and e2e: billing past three does not count |
 | 59 | Ratings and trivia | Ratings: `ratings` in `state.db`, `PUT`/`DELETE /api/ratings/{id}`, `my_rating` in the views, Browse's filter and sort; ten stars on the movie and series pages, each episode, History and the player's end; English and Hebrew | e2e `TestAPIRatings`; browser test `TestUIRatings`: rate on the page, an episode, History, the end of a film; Browse narrows and sorts; the guest sees none |
-| 60 | Ratings and trivia | Trivia: facts from Wikidata and background from Wikipedia, fetched at ingest and `refresh`, kept in `meta.json`, shown on the title page with their sources | e2e with recorded Wikidata and Wikipedia answers |
+| 60 | Ratings and trivia | Trivia: `TriviaProvider` (Wikidata facts and the Wikipedia article), `trivia` (from `ingest.sh`) and `refresh` into `meta.json`, `title_trivia` in `catalog.db`, `GET /api/titles/{id}/trivia`, "Trivia & background" on the movie and series pages; English and Hebrew | Unit: facts, money, the sections kept per language, busy and missing services. e2e `TestTrivia` with recorded answers: English and Hebrew, a second run asks nothing, the page shows facts and opens a section |
 
 **Future phases** (not planned in detail yet)
 

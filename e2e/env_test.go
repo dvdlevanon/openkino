@@ -27,6 +27,13 @@ type env struct {
 	ListsURL, CuratedURL string
 }
 
+// useWiki points the Wikidata provider (curated lists, trivia) and
+// Wikipedia at their fakes.
+func (e *env) useWiki() {
+	e.CuratedURL = e.Wiki.URL()
+	e.WriteConfig(e.Config())
+}
+
 // useLists points the IMDb and Wikidata providers at their fakes, so
 // shelves makes the outside lists.
 func (e *env) useLists() {
@@ -76,7 +83,8 @@ provider_settings:
     base_url: %s
   wikidata:
     base_url: %s
-`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL, e.CuratedURL)
+    wikipedia_url: %s/wikipedia/{lang}
+`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL, e.CuratedURL, e.CuratedURL)
 }
 
 // WriteConfig replaces the root's openkino.yaml.

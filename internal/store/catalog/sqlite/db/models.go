@@ -178,6 +178,12 @@ type TitleLang struct {
 	Poster   string
 }
 
+type TitleTrivium struct {
+	TitleID  string
+	Language string
+	Doc      string
+}
+
 type Video struct {
 	ID             string
 	TitleID        string

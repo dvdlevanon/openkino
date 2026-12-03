@@ -229,6 +229,15 @@ func putTitle(ctx context.Context, q *db.Queries, t catalog.Title) error {
 			}
 		}
 	}
+	for _, l := range slices.Sorted(maps.Keys(t.Trivia)) {
+		doc, err := json.Marshal(t.Trivia[l])
+		if err != nil {
+			return fmt.Errorf("trivia %s: %w", l, err)
+		}
+		if err := q.InsertTitleTrivia(ctx, db.InsertTitleTriviaParams{TitleID: t.ID, Language: l, Doc: string(doc)}); err != nil {
+			return fmt.Errorf("trivia %s: %w", l, err)
+		}
+	}
 	for _, l := range slices.Sorted(maps.Keys(t.Langs)) {
 		x := t.Langs[l]
 		if err := q.InsertTitleLang(ctx, db.InsertTitleLangParams{TitleID: t.ID, Language: l, Title: x.Title, Overview: x.Overview, Poster: x.Poster}); err != nil {
@@ -307,7 +316,24 @@ func (s *Store) PutIDMapping(ctx context.Context, okID, imdbID string) error {
 	})
 }
 
-// Title returns a title with everything that belongs to it.
+// Trivia reads a title's trivia, by language.
+func (s *Store) Trivia(ctx context.Context, titleID string) (map[string]catalog.Trivia, error) {
+	rows, err := s.q.ListTitleTrivia(ctx, titleID)
+	if err != nil {
+		return nil, fmt.Errorf("trivia of %s: %w", titleID, err)
+	}
+	out := make(map[string]catalog.Trivia, len(rows))
+	for _, r := range rows {
+		var t catalog.Trivia
+		if err := json.Unmarshal([]byte(r.Doc), &t); err != nil {
+			return nil, fmt.Errorf("trivia of %s in %s: %w", titleID, r.Language, err)
+		}
+		out[r.Language] = t
+	}
+	return out, nil
+}
+
+// Title returns a title with everything that belongs to it, but its trivia.
 func (s *Store) Title(ctx context.Context, id string) (catalog.Title, error) {
 	var t catalog.Title
 	err := s.inReadTx(ctx, func(q *db.Queries) error {

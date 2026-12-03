@@ -23,6 +23,7 @@ const (
 	refreshPoster = "posters"
 	refreshSubs   = "subtitles"
 	refreshProbe  = "probe"
+	refreshTrivia = "trivia"
 )
 
 // Refresh brings library titles (all, or those targets name by id or
@@ -38,6 +39,7 @@ func (e *Env) Refresh(ctx context.Context, targets []string, dryRun bool) Result
 	for _, t := range titles {
 		r.text(t.dir, t.id, t.kind, t.doc, t.info, meta.IDs{})
 		r.posters(t.dir, t.id, t.kind, t.doc, t.info)
+		r.trivia(t.dir, t.id, t.doc, t.info)
 		for _, ep := range t.episodes {
 			r.text(ep.dir, ep.doc.ID, meta.KindEpisode, ep.doc, nil, titleRef(t.info))
 		}
@@ -382,6 +384,80 @@ func (r *refresher) posters(dir, item, kind string, doc meta.Doc, info *meta.Tit
 		}
 		return nil
 	})
+}
+
+// Trivia fetches the facts and articles library titles (all, or those
+// targets name) lack in a metadata language, as Refresh does with the
+// rest: a search that found nothing waits LookupWait. ingest.sh runs it,
+// so titles added before trivia existed get theirs with no command.
+func (e *Env) Trivia(ctx context.Context, targets []string, dryRun bool) Results {
+	r := &refresher{e: e, ctx: ctx, dry: dryRun, stopped: map[string]string{}, left: map[string]int{}}
+	for _, t := range r.titles(targets) {
+		r.trivia(t.dir, t.id, t.doc, t.info)
+	}
+	return r.finish()
+}
+
+// trivia fills a title's missing trivia, one language at a time. Only a
+// title with an IMDb id can be looked up.
+func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo) {
+	e := r.e
+	imdb := titleRef(info).IMDb
+	if imdb == "" {
+		return
+	}
+	has := func(l string) bool { _, ok := info.Trivia[l]; return ok }
+	want, ok := r.due(item, refreshTrivia, provider.CapTrivia, state.LookupTrivia, e.Cfg.MetadataLangs, has)
+	if !ok {
+		return
+	}
+	set, err := e.Providers(r.ctx, provider.CapTrivia)
+	if err != nil {
+		r.failed(item, refreshTrivia, provider.CapTrivia, err)
+		return
+	}
+	var added, asked []string
+	for _, l := range want {
+		t, err := set.Trivia.Trivia(r.ctx, imdb, l)
+		if err != nil && !errors.Is(err, provider.ErrNotFound) {
+			r.failed(item, refreshTrivia, provider.CapTrivia, err)
+			break // the languages asked so far are kept and recorded
+		}
+		asked = append(asked, l)
+		if err != nil {
+			continue
+		}
+		if info.Trivia == nil {
+			info.Trivia = map[string]meta.Trivia{}
+		}
+		info.Trivia[l] = triviaOf(t)
+		added = append(added, l)
+	}
+	if len(asked) == 0 {
+		return
+	}
+	r.save(item, refreshTrivia, filepath.Join(dir, meta.FileName), doc, added, asked, func() error {
+		for _, l := range asked {
+			if err := e.recordLookup(r.ctx, item, state.LookupTrivia, l, has(l)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func triviaOf(t provider.Trivia) meta.Trivia {
+	out := meta.Trivia{Source: t.Source}
+	for _, f := range t.Facts {
+		out.Facts = append(out.Facts, meta.Fact{Kind: f.Kind, Value: f.Value, Year: f.Year, Amount: f.Amount, Currency: f.Currency})
+	}
+	if a := t.Article; a != nil {
+		out.Article = &meta.Article{Title: a.Title, URL: a.URL, Lead: a.Lead}
+		for _, s := range a.Sections {
+			out.Article.Sections = append(out.Article.Sections, meta.Section{Heading: s.Heading, Level: s.Level, Text: s.Text})
+		}
+	}
+	return out
 }
 
 // save writes doc when something was added, records the searches and says

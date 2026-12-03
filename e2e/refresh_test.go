@@ -26,6 +26,7 @@ func TestRefresh(t *testing.T) {
 	e.AddRaw(testkit.Media(t, testkit.EmbeddedSubs), "Breaking Bad/Season 01/Breaking.Bad.S01E04.720p.BluRay.x264-DEMAND.mkv")
 	e.step(0, "scan")
 	e.runSteps("place")
+	e.step(0, "trivia") // as ingest.sh does after its jobs
 	e.installBinary()
 
 	// Nothing changed in the config: nothing to look up, ingest's searches
@@ -168,6 +169,7 @@ func TestRefreshQuota(t *testing.T) {
 	e.addHeat()
 	e.step(0, "scan")
 	e.runSteps("place")
+	e.step(0, "trivia") // as ingest.sh does after its jobs
 	e.WriteConfig(e.Config())
 
 	setUsage(t, e.Path("db", "state.db"), 20)

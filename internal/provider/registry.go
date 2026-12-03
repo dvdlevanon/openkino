@@ -72,6 +72,7 @@ type Set struct {
 	Subtitles SubtitleProvider
 	Lists     ListProvider
 	Curated   CuratedProvider
+	Trivia    TriviaProvider
 }
 
 // Build creates the providers named in a "providers:" config, each once even
@@ -105,6 +106,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	var subs []SubtitleProvider
 	var lists []ListProvider
 	var curated []CuratedProvider
+	var trivia []TriviaProvider
 	for _, c := range Capabilities {
 		for _, name := range providers[c] {
 			p, gerr := get(name)
@@ -124,6 +126,8 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 				lists, err = appendAs(lists, p, c)
 			case CapCurated:
 				curated, err = appendAs(curated, p, c)
+			case CapTrivia:
+				trivia, err = appendAs(trivia, p, c)
 			}
 			if err != nil {
 				return nil, err
@@ -136,6 +140,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	set.Subtitles = &SubtitleChain{chain[SubtitleProvider]{list: subs, cap: CapSubtitles, log: logger}}
 	set.Lists = &ListChain{chain[ListProvider]{list: lists, cap: CapLists, log: logger}}
 	set.Curated = &CuratedChain{chain[CuratedProvider]{list: curated, cap: CapCurated, log: logger}}
+	set.Trivia = &TriviaChain{chain[TriviaProvider]{list: trivia, cap: CapTrivia, log: logger}}
 	return &set, nil
 }
 

@@ -1,5 +1,6 @@
 <script>
   import Rate from '../components/Rate.svelte';
+  import Trivia from '../components/Trivia.svelte';
   import Credits from '../components/Credits.svelte';
   import EncodeNext from '../components/EncodeNext.svelte';
   import GenreLinks from '../components/GenreLinks.svelte';
@@ -179,6 +180,7 @@
     </Row>
   {/if}
   <Links data={linked} only="shelves" />
+  <Trivia id={title.id} />
   <Credits {title} />
 </div>
 
