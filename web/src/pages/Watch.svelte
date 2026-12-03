@@ -3,6 +3,7 @@
   import SubtitleOverlay from '../components/SubtitleOverlay.svelte';
   import PlayerPanel from '../components/PlayerPanel.svelte';
   import InfoDrawer from '../components/InfoDrawer.svelte';
+  import Rate from '../components/Rate.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { router, navigate, backLink } from '../lib/router.svelte.js';
@@ -239,7 +240,7 @@
     idleTimer = setTimeout(() => (idle = playing && !panel && !info), 3000);
   }
   function key(e) {
-    if (e.target.closest?.('input, select, textarea')) return;
+    if (e.target.closest?.('input, select, textarea, [data-rate]')) return;
     const k = e.key;
     if (k === ' ' || k === 'k') toggle();
     else if (k === 'ArrowLeft') skip(-10);
@@ -394,6 +395,12 @@
     {#if error}<p class="error banner" role="alert">{error}</p>{/if}
     {#if blocked || ended}
       <div class="center">
+        {#if ended && video?.rate_id && session.profile?.keep_history}
+          <div class="how" data-how>
+            <span>{t('rate.how')}</span>
+            <Rate id={video.rate_id} value={video.my_rating} size={30} onchange={(n) => (video.my_rating = n)} />
+          </div>
+        {/if}
         {#if ended && next}
           <a class="btn primary big" href={links.watch(next.video_id)} data-replace>{upNextReason(next)}</a>
         {/if}
@@ -487,6 +494,10 @@
   .accent { border-color: var(--accent); color: var(--accent); }
   .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; pointer-events: none; }
   .center > * { pointer-events: auto; }
+  .how {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 22px; border-radius: 16px;
+    background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 18px; font-weight: 600;
+  }
   .play-big {
     width: 96px; height: 96px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent);
     display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);

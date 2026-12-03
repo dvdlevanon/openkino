@@ -682,6 +682,56 @@ func TestJourneyRuns(t *testing.T) {
 	}
 }
 
+func TestRatings(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := s.CreateProfile(ctx, "Noa", "#E87F7F", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Ratings(ctx, p.ID); err != nil || len(got) != 0 {
+		t.Fatalf("new profile: %v %v", got, err)
+	}
+	for _, bad := range []int{0, 11, -1} {
+		if err := s.SetRating(ctx, p.ID, "tt0133093", bad); err == nil {
+			t.Errorf("rating %d: no error", bad)
+		}
+	}
+	if err := s.SetRating(ctx, p.ID, "tt0133093", 8); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRating(ctx, p.ID, "tt0903747-s01e04", 10); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRating(ctx, q.ID, "tt0133093", 3); err != nil {
+		t.Fatal(err)
+	}
+	// Rating again replaces it, with the new time.
+	c.set(t0.Add(time.Hour))
+	if err := s.SetRating(ctx, p.ID, "tt0133093", 9); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Ratings(ctx, p.ID)
+	if err != nil || len(got) != 2 || got["tt0133093"].Rating != 9 || !got["tt0133093"].At.Equal(t0.Add(time.Hour)) || got["tt0903747-s01e04"].Rating != 10 {
+		t.Fatalf("ratings: %+v %v", got, err)
+	}
+	if other, _ := s.Ratings(ctx, q.ID); len(other) != 1 || other["tt0133093"].Rating != 3 {
+		t.Errorf("another profile's are its own: %+v", other)
+	}
+	for range 2 { // clearing twice is no error
+		if err := s.ClearRating(ctx, p.ID, "tt0133093"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := s.Ratings(ctx, p.ID); len(got) != 1 {
+		t.Errorf("after clearing: %+v", got)
+	}
+}
+
 func TestUnwanted(t *testing.T) {
 	s, c := newStore(t)
 	ctx := context.Background()

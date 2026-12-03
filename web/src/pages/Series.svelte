@@ -1,4 +1,5 @@
 <script>
+  import Rate from '../components/Rate.svelte';
   import Credits from '../components/Credits.svelte';
   import EncodeNext from '../components/EncodeNext.svelte';
   import GenreLinks from '../components/GenreLinks.svelte';
@@ -104,6 +105,7 @@
         <GenreLinks genres={title.genres} />
         {#if creators}<span>{t('series.created-by', { names: creators })}</span>{/if}
       </div>
+      <Rate id={title.id} value={title.my_rating} />
       {#if title.overview}<p class="overview" dir="auto">{title.overview}</p>{/if}
       <EncodeNext titleId={title.id} />
       <div class="actions">
@@ -156,6 +158,7 @@
               </div>
               <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>
             </a>
+            <Rate id={e.id} value={e.my_rating} compact />
             <button class="btn ghost mark" onclick={() => toggleWatched(e)} aria-pressed={!!e.progress?.watched}
               aria-label={t(e.progress?.watched ? 'series.mark-unwatched-label' : 'series.mark-watched-label', { n: e.number })}>
               {e.progress?.watched ? '✓' : t('movie.mark-watched')}

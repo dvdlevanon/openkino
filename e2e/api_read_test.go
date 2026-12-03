@@ -34,6 +34,7 @@ type summaryJSON struct {
 	Genres   []string          `json:"genres"`
 	Poster   map[string]string `json:"poster"`
 	Watched  bool              `json:"watched"`
+	MyRating int               `json:"my_rating"`
 	Progress *struct {
 		PositionMS int64 `json:"position_ms"`
 		Watched    bool  `json:"watched"`

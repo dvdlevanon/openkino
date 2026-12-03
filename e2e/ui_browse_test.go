@@ -276,3 +276,76 @@ func TestUIBrowseConditions(t *testing.T) {
 	pb.noHorizontalScroll()
 	pb.shot("phone")
 }
+
+// Ratings: the movie page's ten stars, the episode's compact one, History,
+// the end of playback, Browse's filter and sort; none for the guest.
+func TestUIRatings(t *testing.T) {
+	s := libraryEnv(t).serve()
+	dana := s.newProfile("Dana")
+	s.do(http.MethodPut, "/api/watched/tt0903747-s01e04", dana, map[string]bool{"watched": true}, nil)
+	b := s.browser(desktop)
+	b.as("Dana")
+
+	// The movie page: hover shows, a click rates.
+	b.open("/title/tt0113277")
+	b.wait(`!!document.querySelector('[data-rate="tt0113277"] [data-star="8"]')`)
+	b.see("Rate it")
+	b.click(`[data-rate="tt0113277"] [data-star="8"]`)
+	b.wait(`document.querySelector('[data-rate="tt0113277"]').dataset.mine === "8"`)
+	b.see("8/10")
+	var tv titleJSON
+	s.get("/api/titles/tt0113277", dana, 200, &tv)
+	if tv.MyRating != 8 {
+		t.Errorf("saved: %d", tv.MyRating)
+	}
+	// A click on the rating it has takes it back; then 9.
+	b.click(`[data-rate="tt0113277"] [data-star="8"]`)
+	b.wait(`document.querySelector('[data-rate="tt0113277"]').dataset.mine === "0"`)
+	b.click(`[data-rate="tt0113277"] [data-star="9"]`)
+	b.wait(`document.querySelector('[data-rate="tt0113277"]').dataset.mine === "9"`)
+	b.shot("movie")
+
+	// The episode, on the series page: a small button opens the stars.
+	b.open("/title/tt0903747?season=1")
+	b.click(`[data-rate="tt0903747-s01e04"] .chip`)
+	b.click(`[data-rate="tt0903747-s01e04"] [data-star="7"]`)
+	b.wait(`document.querySelector('[data-rate="tt0903747-s01e04"] .chip b')?.textContent === "7"`)
+	b.shot("episode")
+
+	// History shows it, and rates there too.
+	b.open("/history")
+	b.wait(`document.querySelector('main li [data-rate="tt0903747-s01e04"] .chip b')?.textContent === "7"`)
+	b.shot("history")
+
+	// Browse: at least 9, then by rating.
+	b.open("/browse")
+	b.see("My rating")
+	b.click(`[data-filter=rating] input[value="9"]`)
+	b.wait(`location.search === "?rating=9" && document.querySelectorAll('.results .card').length === 1`)
+	b.see("★ 9/10")
+	b.shot("browse")
+	b.click(`[data-filter=rating] input[value="none"]`)
+	b.wait(`location.search === "?rating=none" && !document.querySelector('[aria-busy=true]') && document.querySelectorAll('.results .card').length === 1 && document.querySelector('.results .card .name').textContent === "Breaking Bad"`)
+
+	// The end of the movie asks how it was.
+	b.open("/watch/tt0113277")
+	b.wait(`!!document.querySelector('video') && document.querySelector('video').readyState >= 1`)
+	b.eval(`(() => { document.querySelector('video').dispatchEvent(new Event('ended')); return true })()`)
+	b.see("How was it?")
+	b.shot("end")
+	b.click(`[data-how] [data-star="10"]`)
+	b.wait(`document.querySelector('[data-how] [data-rate]').dataset.mine === "10"`)
+	s.get("/api/titles/tt0113277", dana, 200, &tv)
+	if tv.MyRating != 10 {
+		t.Errorf("after the end: %d", tv.MyRating)
+	}
+
+	// The guest rates nothing.
+	b.as("Guest")
+	b.open("/title/tt0113277")
+	b.see("Heat")
+	b.wait(`!document.querySelector('[data-rate]')`)
+	b.open("/browse")
+	b.see("2 titles")
+	b.wait(`!document.querySelector('[data-filter=rating]')`)
+}

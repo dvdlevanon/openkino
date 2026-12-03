@@ -62,6 +62,7 @@
 | 56 | Shelves: IMDb lists | done | See below. e2e `TestShelvesLists`; unit `TestRated` (imdb), `TestMakeLists`, `TestMakeListShelves` (shelf) |
 | 57 | Shelves: producers, franchises, series seasons | partly done | Producers done (unit `TestProducers`); franchises and series seasons wait for feedback |
 | 58 | Shelves: actors | planned | |
+| 59 | Ratings: per profile, 1 to 10, movies, series and episodes; Browse's filter and sort | done | `ratings` in `state.db` (migration 0016; `state.Ratings`); `PUT`/`DELETE /api/ratings/{id}` (a title or an episode id, else 404; the guest's accepted, not kept); `my_rating` in titles, episodes, videos and history (`rate_id` says what a video or a history row rates); `GET /api/titles?rating=none|N&sort=-rating`. UI: `Rate.svelte` (ten stars; compact "★ 8" for episode and History rows), the movie and series pages, the player's end ("How was it?"), Browse's "My rating". e2e `TestAPIRatings`, browser `TestUIRatings`; unit `TestRatings` (state) |
 
 **Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phase 13 (Shelves) tasks 53-56 and producers are done; franchises, series seasons (57) and actors (58) wait for feedback. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 

@@ -85,9 +85,16 @@ func (s *Server) watchingOf(ctx context.Context, p state.Profile) (*watching, []
 			hist = append(hist, h)
 		}
 	}
-	w := &watching{byVideo: map[string]state.Progress{}}
+	rated, err := s.State.Ratings(ctx, p.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &watching{byVideo: map[string]state.Progress{}, rated: map[string]int{}}
 	for _, h := range hist {
 		w.byVideo[h.VideoID] = h
+	}
+	for id, r := range rated {
+		w.rated[id] = r.Rating
 	}
 	return w, hist, nil
 }
@@ -333,6 +340,17 @@ func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("status: %q must be watched, unwatched or in-progress", status))
 		return
 	}
+	// rating: the profile's own, "none" for not rated, a number for that
+	// or more.
+	rating, atLeast := q.Get("rating"), 0
+	if rating != "" && rating != "none" {
+		n, err := strconv.Atoi(rating)
+		if err != nil || n < 1 || n > 10 {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("rating: %q must be none or 1 to 10", rating))
+			return
+		}
+		atLeast = n
+	}
 	var list []*catalog.Title
 	for _, t := range lib.order {
 		// Type, subtitles and watched narrow whatever the conditions find.
@@ -353,6 +371,9 @@ func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 		}
+		if mine := wt.rating(t.ID); rating == "none" && mine > 0 || atLeast > 0 && mine < atLeast {
+			continue
+		}
 		list = append(list, t)
 	}
 	switch sortBy {
@@ -363,8 +384,10 @@ func (s *Server) getTitles(w http.ResponseWriter, r *http.Request) {
 		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return cmp.Compare(b.Year, a.Year) })
 	case "added", "-added":
 		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return b.AddedAt.Compare(a.AddedAt) })
+	case "-rating": // the profile's, best first, not rated last
+		slices.SortStableFunc(list, func(a, b *catalog.Title) int { return cmp.Compare(wt.rating(b.ID), wt.rating(a.ID)) })
 	default:
-		writeError(w, http.StatusBadRequest, fmt.Errorf("sort: %q must be title, year, -year or added", sortBy))
+		writeError(w, http.StatusBadRequest, fmt.Errorf("sort: %q must be title, year, -year, added or -rating", sortBy))
 		return
 	}
 	if size <= 0 || size > 200 {
@@ -586,8 +609,11 @@ type videoView struct {
 	Chosen      []choiceView   `json:"subtitle_choice"` // per language: this video's, else the series default
 	DefaultLang string         `json:"default_subtitle_language"`
 	Progress    *progressView  `json:"progress,omitempty"`
-	Style       styleView      `json:"subtitle_style"`
-	Requests    []requestView  `json:"subtitle_requests,omitempty"`
+	// RateID is what rating this video rates: the movie, or the episode.
+	RateID   string        `json:"rate_id"`
+	MyRating int           `json:"my_rating,omitempty"`
+	Style    styleView     `json:"subtitle_style"`
+	Requests []requestView `json:"subtitle_requests,omitempty"`
 }
 
 // techView is what the technical details show beyond videoView's size and
@@ -651,8 +677,9 @@ func (s *Server) videoView(ctx context.Context, ref videoRef, p state.Profile, w
 		DurationMS: v.Duration.Milliseconds(), Width: v.Width, Height: v.Height, HDR: v.HDR, SizeBytes: v.SizeBytes,
 		Tech:  techOf(*v),
 		Audio: []audioView{}, Subtitles: []subtitleView{}, Chosen: []choiceView{}, DefaultLang: s.Cfg.SubtitleLang,
-		Style: profileOfState(p).Style,
+		Style: profileOfState(p).Style, RateID: rateID(ref),
 	}
+	out.MyRating = wt.rating(out.RateID)
 	for _, a := range v.AudioTracks {
 		out.Audio = append(out.Audio, audioView{Index: a.Index, Language: a.Language, Label: a.Label, Channels: a.Channels, Codec: a.Codec,
 			Layout: a.Layout, SampleRate: a.SampleRate, BitRate: a.BitRate})
@@ -754,6 +781,7 @@ type episodeView struct {
 	DurationMS int64         `json:"duration_ms"`
 	Subtitles  []string      `json:"subtitle_languages"`
 	Progress   *progressView `json:"progress,omitempty"`
+	MyRating   int           `json:"my_rating,omitempty"`
 }
 
 func (s *Server) getSeason(w http.ResponseWriter, r *http.Request) {
@@ -789,6 +817,7 @@ func (s *Server) getSeason(w http.ResponseWriter, r *http.Request) {
 		if p, ok := wt.byVideo[e.ID]; ok {
 			ev.Progress = progressOf(p)
 		}
+		ev.MyRating = wt.rating(e.ID)
 		out = append(out, ev)
 	}
 	if len(out) == 0 {
@@ -924,6 +953,8 @@ type historyView struct {
 	VideoID  string       `json:"video_id"`
 	Episode  string       `json:"episode,omitempty"`
 	Progress progressView `json:"progress"`
+	RateID   string       `json:"rate_id"` // the movie, or the episode
+	MyRating int          `json:"my_rating,omitempty"`
 }
 
 func (s *Server) getHistory(w http.ResponseWriter, r *http.Request) {
@@ -942,7 +973,9 @@ func (s *Server) getHistory(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		out = append(out, historyView{Title: summary(ref.title, wt), VideoID: h.VideoID, Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
+		rid := rateID(ref)
+		out = append(out, historyView{Title: summary(ref.title, wt), VideoID: h.VideoID, Episode: episodeLabel(ref.episode),
+			Progress: *progressOf(h), RateID: rid, MyRating: wt.rating(rid)})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

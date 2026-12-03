@@ -13,6 +13,7 @@
   import { meta, src, initials } from '../lib/format.js';
   import { read, write, apiParams, flip, switched, has, key } from '../lib/browse.js';
   import { t } from '../lib/i18n.js';
+  import { session } from '../lib/profile.svelte.js';
   import { genreName as wordGenre, kindName } from '../lib/words.js';
 
   const q = $derived(router.query);
@@ -21,6 +22,7 @@
     kind: q.get('kind') || '',
     status: q.get('status') || '',
     sublang: q.get('sublang') || '',
+    rating: q.get('rating') || '',
     sort: q.get('sort') || 'title',
     page: Number(q.get('page')) || 1,
   });
@@ -29,7 +31,7 @@
     const s = next.toString();
     navigate('/browse' + (s ? '?' + s : ''), { replace: true });
   }
-  // set changes plain parameters (type, status, subtitles, sort, page).
+  // set changes plain parameters (type, status, subtitles, rating, sort, page).
   function set(changes) {
     const next = router.query;
     for (const [k, v] of Object.entries(changes)) {
@@ -50,7 +52,7 @@
   // until the new one is in.
   const query = $derived.by(() => {
     const p = apiParams(st.conds, st.match);
-    for (const k of ['kind', 'status', 'sublang', 'sort']) if (f[k]) p.set(k, f[k]);
+    for (const k of ['kind', 'status', 'sublang', 'rating', 'sort']) if (f[k]) p.set(k, f[k]);
     if (f.page > 1) p.set('page', f.page);
     return p.toString();
   });
@@ -239,6 +241,14 @@
           <label><input type="radio" name="status" checked={f.status === v} onchange={() => set({ status: v })} />{label}</label>
         {/each}
       </fieldset>
+      {#if session.profile?.keep_history}
+        <fieldset data-filter="rating">
+          <legend>{t('browse.rating')}</legend>
+          {#each [['', t('browse.rating-any')], ['9', t('browse.rating-min', { n: 9 })], ['8', t('browse.rating-min', { n: 8 })], ['7', t('browse.rating-min', { n: 7 })], ['5', t('browse.rating-min', { n: 5 })], ['none', t('browse.rating-none')]] as [v, label]}
+            <label><input type="radio" name="rating" value={v} checked={f.rating === v} onchange={() => set({ rating: v })} />{label}</label>
+          {/each}
+        </fieldset>
+      {/if}
       {#if langs.length}
         <fieldset>
           <legend>{t('browse.has-subtitles')}</legend>
@@ -261,6 +271,7 @@
             <option value="-year">{t('browse.sort-newest')}</option>
             <option value="year">{t('browse.sort-oldest')}</option>
             <option value="added">{t('row.recently-added.label')}</option>
+            {#if session.profile?.keep_history}<option value="-rating">{t('browse.sort-rating')}</option>{/if}
           </select>
         </label>
       </div>
@@ -273,7 +284,7 @@
       {:else}
         <Grid>
           {#each page.items as x (x.id)}
-            <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} note={x.watched ? t('status.watched') : ''} showProgress />
+            <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} note={[x.my_rating ? '★ ' + t('rate.of-ten', { n: x.my_rating }) : '', x.watched ? t('status.watched') : ''].filter(Boolean).join(' · ')} showProgress />
           {/each}
         </Grid>
         {#if pages > 1}

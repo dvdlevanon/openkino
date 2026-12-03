@@ -255,10 +255,28 @@ type Unwanted interface {
 	UnwantedTitles(ctx context.Context) (map[string]time.Time, error)
 }
 
+// Rating is a profile's rating of a movie, a series or an episode.
+type Rating struct {
+	ItemID string // title id, or episode id (tt…-s01e04)
+	Rating int    // 1 to 10
+	At     time.Time
+}
+
+// Ratings keeps what each profile thought of what it watched.
+type Ratings interface {
+	// SetRating rates an item 1 to 10, replacing an earlier rating.
+	SetRating(ctx context.Context, profileID int64, itemID string, rating int) error
+	// ClearRating takes a rating back; none is no error.
+	ClearRating(ctx context.Context, profileID int64, itemID string) error
+	// Ratings are the profile's ratings, by item id.
+	Ratings(ctx context.Context, profileID int64) (map[string]Rating, error)
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
 	Watching
+	Ratings
 	Journeys
 	Unwanted
 	Subtitles

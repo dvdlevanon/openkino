@@ -568,6 +568,39 @@ func (s *Store) JourneyRuns(ctx context.Context, profileID int64) (map[string]ti
 	return out, nil
 }
 
+// SetRating rates an item for a profile, 1 to 10.
+func (s *Store) SetRating(ctx context.Context, profileID int64, itemID string, rating int) error {
+	if rating < 1 || rating > 10 {
+		return fmt.Errorf("rating %d: must be 1 to 10", rating)
+	}
+	err := s.q.SetRating(ctx, db.SetRatingParams{ProfileID: profileID, ItemID: itemID, Rating: int64(rating), At: s.nowUnix()})
+	if err != nil {
+		return fmt.Errorf("rate %s for profile %d: %w", itemID, profileID, err)
+	}
+	return nil
+}
+
+// ClearRating takes a profile's rating back.
+func (s *Store) ClearRating(ctx context.Context, profileID int64, itemID string) error {
+	if err := s.q.DeleteRating(ctx, db.DeleteRatingParams{ProfileID: profileID, ItemID: itemID}); err != nil {
+		return fmt.Errorf("clear rating of %s for profile %d: %w", itemID, profileID, err)
+	}
+	return nil
+}
+
+// Ratings are a profile's ratings, by item id.
+func (s *Store) Ratings(ctx context.Context, profileID int64) (map[string]state.Rating, error) {
+	rows, err := s.q.Ratings(ctx, profileID)
+	if err != nil {
+		return nil, fmt.Errorf("ratings of profile %d: %w", profileID, err)
+	}
+	out := make(map[string]state.Rating, len(rows))
+	for _, r := range rows {
+		out[r.ItemID] = state.Rating{ItemID: r.ItemID, Rating: int(r.Rating), At: time.Unix(r.At, 0).UTC()}
+	}
+	return out, nil
+}
+
 // SetUnwanted marks a title unwanted.
 func (s *Store) SetUnwanted(ctx context.Context, titleID string) error {
 	if err := s.q.SetUnwanted(ctx, db.SetUnwantedParams{TitleID: titleID, At: s.nowUnix()}); err != nil {

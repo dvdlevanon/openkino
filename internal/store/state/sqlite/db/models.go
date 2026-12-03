@@ -58,6 +58,13 @@ type Progress struct {
 	PlayedMs   int64
 }
 
+type Rating struct {
+	ProfileID int64
+	ItemID    string
+	Rating    int64
+	At        int64
+}
+
 type SubtitleAccountUsage struct {
 	Account   string
 	Day       string

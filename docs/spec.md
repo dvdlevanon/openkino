@@ -274,6 +274,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `encode_queue` | Video id → position, as people ordered the encode queue; titles not in it come after, oldest first |
 | `journey_runs` | Profile + journey id → when it last started it (Start, Start again) |
 | `unwanted` | Title id → when the house said it does not want it (Shelves leave it out; for everyone) |
+| `ratings` | Profile + item id (a movie, a series as a whole, or an episode) → the profile's rating, 1 to 10, and when; a rating is about the film, so a redo keeps it |
 | `lookups` | Item (video, title or person) + kind (subtitles, text, bio, poster, card: a missing title found by its IMDb id) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
@@ -316,6 +317,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/progress/{videoId}` | Save position and the time really played since the last save; marks watched past 90% |
 | `DELETE /api/progress/{videoId}` | Take a video off Continue watching: forget its position and time played (watched stays) |
 | `PUT /api/watched/{videoId}` | Mark or unmark watched |
+| `PUT /api/ratings/{id}`, `DELETE …` | The profile rates a movie, a series or an episode 1 to 10 (`{"rating": n}`), or takes it back; the guest's are accepted, not kept. Titles, episodes, videos and history rows carry `my_rating` (videos and history rows also `rate_id`, what they rate); `GET /api/titles` takes `rating=` (`none`, or a number for that or more) and `sort=-rating` |
 | `PUT /api/subtitles/{videoId}/choice` | Choose a subtitle (or set the series default) |
 | `PUT /api/subtitles/{videoId}/sync` | Save the sync map |
 | `POST /api/subtitles/{videoId}/export` | Bake the sync map into the file |
@@ -345,12 +347,12 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | --- | --- |
 | Who's watching | Profile picker, no passwords; guest keeps no history |
 | Home | "Surprise me" random pick in a slim band on top (no banner), then continue watching (most recent first; resume is there), suggestion rows each with its reason, recently added, then a row per genre (biggest first, its titles drawn from the whole genre in the order of the profile's home seed; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
-| Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom |
+| Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom; ten stars for the profile's rating (a click rates, a click on the rating it has takes it back); a series has them too, and each episode a small "★ 8" that opens them |
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
 | People | Everyone in the library's credits in one role (tabs: actors, directors, writers, producers), by name, with photos; a sticky bar of letters jumps to the first name starting with one (letters nobody's name starts with are greyed out). No typing needed |
-| Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first |
-| Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style |
+| Browse | Conditions from four tabs: genres, decades and years, actors and crew (photos by role, a box to type in, an A–Z bar, as on People), companies (logos on light tiles, the same box and bar). The conditions in force sit in a bar at the top: each switched off (kept, crossed out) or on with a click, removed with ✕, joined all by AND or all by OR (a two-way switch, or a click on any AND/OR between them), with the live title count. Type, watched and subtitles in a language always narrow the result; sort; all in the URL. With conditions on arrival (a link, a bookmark) the tabs start closed, so the results come first. "My rating" narrows too (any, 9, 8, 7 or 5 or more, not rated yet) and sorts; a card shows the profile's rating |
+| Player | Native video element, ±10s, timeline, the mouse wheel over the picture turns the volume (5% a notch, the level shown for a moment); subtitles drawn by openkino; side panel with candidates, live sync anchors, export, audio track, per-profile subtitle style. At the end, "How was it?" with the ten stars |
 | Series | Every series in the library. On top, "Your series": the ones the profile is part way through, the latest watched first, each with a ▶ button for its next episode ("S2 E5") that plays it; the poster opens the series page at that season. Then all series as posters with their seasons and episodes in the library and, once started, a bar of the episodes watched. Filters: all, not started, watching, finished; sort: recently added (the default), name, year. All in the URL |
 | Shelves | See Shelves |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
@@ -494,7 +496,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Thirteen phases, bottom up (the last eight, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys and Shelves, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Fourteen phases, bottom up (the last nine, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys, Shelves, and Ratings and trivia, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -556,6 +558,8 @@ Thirteen phases, bottom up (the last eight, Refresh, Deferred encode, Languages,
 | 56 | Shelves | `ListProvider` with IMDb's datasets; the lists in `lists/`, monthly; their shelves | e2e: a small fixture dataset makes the Top 250 and decade lists in the right order; a second run within the month downloads nothing |
 | 57 | Shelves | Producers, franchises (TMDB collection, shared with task 51) and series seasons | e2e: a franchise shelf of 2 of 3; a series missing a season |
 | 58 | Shelves | Actors (lead roles) | Unit and e2e: billing past three does not count |
+| 59 | Ratings and trivia | Ratings: `ratings` in `state.db`, `PUT`/`DELETE /api/ratings/{id}`, `my_rating` in the views, Browse's filter and sort; ten stars on the movie and series pages, each episode, History and the player's end; English and Hebrew | e2e `TestAPIRatings`; browser test `TestUIRatings`: rate on the page, an episode, History, the end of a film; Browse narrows and sorts; the guest sees none |
+| 60 | Ratings and trivia | Trivia: facts from Wikidata and background from Wikipedia, fetched at ingest and `refresh`, kept in `meta.json`, shown on the title page with their sources | e2e with recorded Wikidata and Wikipedia answers |
 
 **Future phases** (not planned in detail yet)
 
@@ -592,6 +596,7 @@ None right now.
 | 2026-11-29 | Journeys (phase 12): runs of titles made by rules (directors, actors, eras; then franchises, topics, box sets) on their own page between Browse and People, by kind, then group, then journey; progress per profile counts from Start, so re-watching works |
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
+| 2026-12-03 | Ratings and trivia (phase 14): each profile rates movies, series and episodes 1 to 10 (on their pages, at the end of playback, in History) and Browse filters and sorts by it; the title page gets facts and background from Wikidata and Wikipedia |
 | 2026-12-02 | A list's cover is a mosaic of nine posters from across the whole list (a glimpse of all it holds), not a blur with its sign; journey and shelf names wrap to two or three lines instead of being cut |
 | 2026-12-02 | A list shelf wears its own cover (its sign and name), never one film's poster, and its page says what the list is and links to its sources. Fixed: a decade's and a genre's lists weighed votes against a wrong mean and put little-known films first; lists made by older rules are made again at once |
 | 2026-12-02 | More lists for Shelves: the best of 15 genres and the Top 50 miniseries from IMDb's datasets, and curated lists from Wikidata (Oscar winners and Best Picture nominees, Palme d'Or, Golden Lion, Golden Bear, the Criterion Collection, the National Film Registry). Golden Globes and BAFTA are left out: Wikidata lacks a third of their winners; AFI's lists, Sight & Sound and "1001 Movies" are not on it in a usable form |

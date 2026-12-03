@@ -1,4 +1,5 @@
 <script>
+  import Rate from '../components/Rate.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { session } from '../lib/profile.svelte.js';
@@ -38,6 +39,7 @@
             <span class="st" class:watched={h.progress.watched}>{status(h.progress) || t('history.started')}</span>
             <span class="muted date">{when(h.progress.updated_at)}</span>
           </a>
+          <Rate id={h.rate_id} value={h.my_rating} compact />
         </li>
       {/each}
     </ol>
@@ -46,9 +48,13 @@
 
 <style>
   h1 { font-size: 28px; margin-bottom: 24px; }
+  li { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+  li:hover { background: var(--surface-2); }
+  li a { flex: 1; min-width: 0; }
+  li > :global(.rate) { margin-inline-end: 10px; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   a { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 10px; border-radius: 12px; }
-  a:hover { background: var(--surface-2); color: inherit; }
+  a:hover { color: inherit; }
   .thumb {
     flex: 0 0 160px; height: 90px; border-radius: 8px; background-size: cover; background-position: center;
     display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;

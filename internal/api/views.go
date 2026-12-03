@@ -67,7 +67,8 @@ type titleSummary struct {
 	Backdrop   imageView     `json:"backdrop,omitempty"`
 	AddedAt    time.Time     `json:"added_at"`
 	Watched    bool          `json:"watched"`
-	Progress   *progressView `json:"progress,omitempty"` // a movie's, or the series' latest episode
+	Progress   *progressView `json:"progress,omitempty"`  // a movie's, or the series' latest episode
+	MyRating   int           `json:"my_rating,omitempty"` // the profile's, 1 to 10 (a series' as a whole)
 }
 
 func summary(t *catalog.Title, w *watching) titleSummary {
@@ -80,6 +81,7 @@ func summary(t *catalog.Title, w *watching) titleSummary {
 		s.Genres = append(s.Genres, g.Name)
 	}
 	s.Watched = w.titleWatched(t)
+	s.MyRating = w.rating(t.ID)
 	if p, ok := w.latest(t); ok {
 		s.Progress = progressOf(p)
 	}
@@ -94,9 +96,19 @@ func summaries(ts []*catalog.Title, w *watching) []titleSummary {
 	return out
 }
 
-// watching is a profile's progress, by video id.
+// watching is a profile's progress, by video id, and its ratings, by
+// title or episode id.
 type watching struct {
 	byVideo map[string]state.Progress
+	rated   map[string]int
+}
+
+// rating is the profile's rating of a title or an episode; 0 for none.
+func (w *watching) rating(id string) int {
+	if w == nil {
+		return 0
+	}
+	return w.rated[id]
 }
 
 func (w *watching) titleWatched(t *catalog.Title) bool {

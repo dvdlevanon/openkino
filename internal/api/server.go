@@ -109,6 +109,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))
 	mux.HandleFunc("DELETE /api/progress/{videoId}", s.withProfile(s.deleteProgress))
 	mux.HandleFunc("PUT /api/watched/{videoId}", s.withProfile(s.putWatched))
+	mux.HandleFunc("PUT /api/ratings/{id}", s.withProfile(s.putRating))
+	mux.HandleFunc("DELETE /api/ratings/{id}", s.withProfile(s.deleteRating))
 	mux.HandleFunc("PUT /api/audio/{videoId}", s.withProfile(s.putAudio))
 	mux.HandleFunc("PUT /api/subtitles/{videoId}/choice", s.putSubtitleChoice)
 	mux.HandleFunc("PUT /api/subtitles/{videoId}/sync", s.putSync)

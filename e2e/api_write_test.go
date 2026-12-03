@@ -337,3 +337,125 @@ func TestAPIPeekIsNotAStart(t *testing.T) {
 		t.Errorf("negative played_ms: %d", code)
 	}
 }
+
+// A profile rates a movie, a series and an episode, 1 to 10; Browse
+// filters and sorts by it; the guest's are not kept.
+func TestAPIRatings(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+	dana := s.newProfile("Dana")
+	noa := s.newProfile("Noa")
+
+	for _, c := range []struct {
+		id string
+		r  int
+	}{{"tt0113277", 8}, {"tt0903747", 9}, {"tt0903747-s01e04", 10}} {
+		if code := s.do(http.MethodPut, "/api/ratings/"+c.id, dana, map[string]int{"rating": c.r}, nil); code != 200 {
+			t.Fatalf("rate %s: %d", c.id, code)
+		}
+	}
+	s.do(http.MethodPut, "/api/ratings/tt0113277", noa, map[string]int{"rating": 3}, nil)
+
+	var tv titleJSON
+	s.get("/api/titles/tt0113277", dana, 200, &tv)
+	if tv.MyRating != 8 {
+		t.Errorf("Heat for Dana: %d", tv.MyRating)
+	}
+	s.get("/api/titles/tt0113277", noa, 200, &tv)
+	if tv.MyRating != 3 {
+		t.Errorf("Heat for Noa: %d", tv.MyRating)
+	}
+	var eps []struct {
+		ID       string `json:"id"`
+		MyRating int    `json:"my_rating"`
+	}
+	s.get("/api/titles/tt0903747/seasons/1", dana, 200, &eps)
+	if len(eps) != 1 || eps[0].MyRating != 10 {
+		t.Errorf("the episode: %+v", eps)
+	}
+	var v struct {
+		RateID   string `json:"rate_id"`
+		MyRating int    `json:"my_rating"`
+	}
+	s.get("/api/videos/tt0903747-s01e04", dana, 200, &v)
+	if v.RateID != "tt0903747-s01e04" || v.MyRating != 10 {
+		t.Errorf("the episode's video: %+v", v)
+	}
+	s.get("/api/videos/tt0113277", dana, 200, &v)
+	if v.RateID != "tt0113277" || v.MyRating != 8 {
+		t.Errorf("the movie's video: %+v", v)
+	}
+
+	// Browse: by rating, at least; not rated; best first.
+	var page pageJSON
+	for _, c := range []struct {
+		q    string
+		want []string
+	}{
+		{"rating=9", []string{"tt0903747"}},
+		{"rating=8", []string{"tt0903747", "tt0113277"}},
+		{"rating=none", nil},
+		{"sort=-rating", []string{"tt0903747", "tt0113277"}},
+	} {
+		s.get("/api/titles?"+c.q, dana, 200, &page)
+		if !slices.Equal(ids(page.Items), c.want) {
+			t.Errorf("%s: %v, want %v", c.q, ids(page.Items), c.want)
+		}
+	}
+	s.get("/api/titles?rating=none", noa, 200, &page)
+	if !slices.Equal(ids(page.Items), []string{"tt0903747"}) {
+		t.Errorf("Noa, not rated: %v", ids(page.Items))
+	}
+	s.get("/api/titles?sort=-rating", noa, 200, &page)
+	if !slices.Equal(ids(page.Items), []string{"tt0113277", "tt0903747"}) {
+		t.Errorf("Noa, best first: %v", ids(page.Items))
+	}
+
+	// History carries what each row rates.
+	s.do(http.MethodPut, "/api/watched/tt0903747-s01e04", dana, map[string]bool{"watched": true}, nil)
+	var hist []struct {
+		RateID   string `json:"rate_id"`
+		MyRating int    `json:"my_rating"`
+	}
+	s.get("/api/history", dana, 200, &hist)
+	if len(hist) != 1 || hist[0].RateID != "tt0903747-s01e04" || hist[0].MyRating != 10 {
+		t.Errorf("history: %+v", hist)
+	}
+
+	// Taking one back.
+	if code := s.do(http.MethodDelete, "/api/ratings/tt0113277", dana, nil, nil); code != 204 {
+		t.Errorf("clear: %d", code)
+	}
+	s.get("/api/titles?rating=none", dana, 200, &page)
+	if !slices.Equal(ids(page.Items), []string{"tt0113277"}) {
+		t.Errorf("after clearing: %v", ids(page.Items))
+	}
+
+	// The guest's rating is accepted, not kept.
+	if code := s.do(http.MethodPut, "/api/ratings/tt0113277", guest, map[string]int{"rating": 5}, nil); code != 200 {
+		t.Errorf("guest: %d", code)
+	}
+	tv = titleJSON{}
+	s.get("/api/titles/tt0113277", guest, 200, &tv)
+	if tv.MyRating != 0 {
+		t.Errorf("guest kept %d", tv.MyRating)
+	}
+
+	var bad apiError
+	for _, c := range []struct {
+		method, path string
+		body         any
+		code         int
+	}{
+		{http.MethodPut, "/api/ratings/tt0113277", map[string]int{"rating": 0}, 400},
+		{http.MethodPut, "/api/ratings/tt0113277", map[string]int{"rating": 11}, 400},
+		{http.MethodPut, "/api/ratings/tt9999999", map[string]int{"rating": 5}, 404},
+		{http.MethodDelete, "/api/ratings/tt9999999", nil, 404},
+		{http.MethodGet, "/api/titles?rating=11", nil, 400},
+		{http.MethodGet, "/api/titles?rating=good", nil, 400},
+	} {
+		if code := s.do(c.method, c.path, dana, c.body, &bad); code != c.code {
+			t.Errorf("%s %s %v: %d, want %d (%s)", c.method, c.path, c.body, code, c.code, bad.Error)
+		}
+	}
+}
