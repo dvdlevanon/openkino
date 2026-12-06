@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import Movie from './Movie.svelte';
   import Series from './Series.svelte';
   import { api } from '../lib/api.js';
@@ -11,7 +12,7 @@
   async function load() {
     try {
       title = await api.get('/api/titles/' + encodeURIComponent(id));
-      document.title = title.title + ' · openkino';
+      nameThisPage(title.title);
     } catch (e) {
       error = e.status === 404 ? t('title.not-found') : e.message;
     }

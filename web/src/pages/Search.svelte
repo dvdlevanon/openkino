@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import { api } from '../lib/api.js';
@@ -9,6 +10,7 @@
   import { kindName } from '../lib/words.js';
 
   const q = router.query.get('q')?.trim() || '';
+  nameThisPage(q ? t('search.results', { q }) : t('search.label'));
   let found = $state(null);
   let error = $state('');
   if (q) api.get('/api/search?q=' + encodeURIComponent(q)).then((r) => (found = r)).catch((e) => (error = e.message));

@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   // A journey: why it exists, one big button (Start, Continue or Start
   // again), then the road of its titles in order, each marked seen this
   // time or watched before.
@@ -27,6 +28,7 @@
   });
 
   const label = $derived(j ? journeyLabel(j) : '');
+  $effect(() => nameThisPage(label));
   const kindName = $derived(j && has('journeys.kind.' + j.kind) ? t('journeys.kind.' + j.kind) : j?.kind);
   const crumbs = $derived(j ? [
     { label: t('journeys.title'), href: links.journeys() },

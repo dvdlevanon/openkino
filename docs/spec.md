@@ -21,6 +21,7 @@ openkino is an offline, Netflix-like home cinema: drop raw files into `raw/`, ru
 - AV1 video only; no live transcoding.
 - Subtitles are a first-class citizen, not a plugin or an afterthought: every title has them in any number of configured languages; ingest prepares candidates, and the UI lets people choose, download more, sync and style them, all persisted.
 - Mouse-first UI; keyboard is a nice extra. Works on browser, TV browser and phone.
+- The browser tab names the page on every move, home included: "<page> · openkino", the page being its heading (a section's name, or the title, person, company, shelf or journey once loaded), in the interface's language; never the page before's.
 - Movies and TV series.
 - Unix philosophy: small subcommands doing one job, composed by one aggregator script.
 - Convention over configuration: a fixed directory layout, minimal config. Config files are YAML; data files (meta.json, job.json) are JSON.

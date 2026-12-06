@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import { api } from '../lib/api.js';
@@ -13,7 +14,7 @@
   function load() {
     api.get('/api/companies/' + encodeURIComponent(id)).then((c) => {
       company = c;
-      document.title = c.name + ' · openkino';
+      nameThisPage(c.name);
     }).catch((e) => (error = e.status === 404 ? t('company.not-found') : e.message));
   }
   load();

@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   // A kind of journey: its groups (an era's decades) when it has them,
   // else its journeys as cards, the profile's own first.
   import Collage from '../components/Collage.svelte';
@@ -11,6 +12,7 @@
 
   let { kind, group } = $props();
   const kindName = $derived(has('journeys.kind.' + kind) ? t('journeys.kind.' + kind) : kind);
+  $effect(() => nameThisPage(group ? groupName(kind, group) : kindName));
 
   let data = $state(null);
   let error = $state('');

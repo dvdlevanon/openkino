@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   // A shelf: its films in order, owned ones as posters (a gold rim when
   // encoded and subtitled), missing ones greyed with their year. A missing
   // one opens its details and "Don't want"; unwanted ones wait in a fold.
@@ -35,6 +36,7 @@
   const kindName = $derived(sh && has('shelves.tab.' + sh.kind) ? t('shelves.tab.' + sh.kind) : sh?.kind);
   const reason = $derived(sh ? shelfReason(sh) : '');
   const label = $derived(sh ? shelfLabel(sh) : '');
+  $effect(() => nameThisPage(label));
   // A list's about box: what it is, how it was made, and its sources.
   const list = $derived(sh?.kind === 'list' ? sh.args?.list : '');
   const about = $derived(list && has('shelves.about.' + list)

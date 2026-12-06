@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import PersonPaths from '../components/PersonPaths.svelte';
@@ -18,7 +19,7 @@
     api.get('/api/people/' + encodeURIComponent(id) + '/links').then((d) => (paths = d)).catch(() => {}); // extra: none on an error
     api.get('/api/people/' + encodeURIComponent(id)).then((p) => {
       person = p;
-      document.title = p.name + ' · openkino';
+      nameThisPage(p.name);
     }).catch((e) => (error = e.status === 404 ? t('person.not-found') : e.message));
   }
   load();

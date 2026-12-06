@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   // Browse: conditions (genres, decades, years, people, companies), each
   // on or off, joined all with AND or all with OR; type, status and
   // subtitles narrow whatever they find. Everything lives in the URL, so a
@@ -140,6 +141,7 @@
       on.map(label).join(` ${joiner} `),
     ].filter(Boolean).join(' · ') || t('browse.everything'),
   );
+  $effect(() => nameThisPage(heading));
   const pages = $derived(page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1);
   const fieldName = { genre: 'browse.by-genre', decade: 'browse.decade-field', year: 'browse.by-year', person: 'browse.person-field', company: 'browse.by-company' };
 </script>

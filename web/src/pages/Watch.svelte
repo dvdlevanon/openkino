@@ -1,4 +1,5 @@
 <script>
+  import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import { onDestroy } from 'svelte';
   import SubtitleOverlay from '../components/SubtitleOverlay.svelte';
   import PlayerPanel from '../components/PlayerPanel.svelte';
@@ -65,7 +66,7 @@
       await showSubtitle(language === 'off' ? null : chosen(video, language));
       api.get('/api/titles/' + enc(video.title_id)).then((t) => {
         title = t;
-        document.title = t.title + (video.episode ? ' · ' + video.episode : '') + ' · openkino';
+        nameThisPage(t.title + (video.episode ? ' · ' + video.episode : ''));
       }).catch(() => {});
       if (seasonOf(video.id)) {
         api.get(`/api/titles/${enc(video.title_id)}/seasons/${seasonOf(video.id)}`)

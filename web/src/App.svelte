@@ -28,6 +28,7 @@
   import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
   import { setLocale } from './lib/i18n.js';
   import { themeOf, sizeOf } from './lib/themes.js';
+  import { tabTitle } from './lib/pagetitle.svelte.js';
 
   const routes = [
     ['/', Home],
@@ -66,6 +67,13 @@
   // The interface's language: the profile's, else the config's default.
   // Everything below is keyed on it, so it is drawn again when it changes.
   const ui = $derived(setLocale(currentUI()));
+
+  // The tab's title follows the page (and the interface's language); the
+  // profiles screen is its own page whatever the address.
+  $effect(() => {
+    ui;
+    document.title = tabTitle(!session.profile ? '/profiles' : router.path);
+  });
 
   // The profile's colour theme and size, on the root so the whole page
   // takes them.
