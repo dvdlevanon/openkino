@@ -459,3 +459,112 @@ func TestAPIRatings(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIWatchLater(t *testing.T) {
+	e := libraryEnv(t)
+	s := e.serve()
+	dana := s.newProfile("Dana")
+	noa := s.newProfile("Noa")
+	later := func(profile int64) []string {
+		t.Helper()
+		var list []summaryJSON
+		s.get("/api/later", profile, 200, &list)
+		for _, it := range list {
+			if !it.Later {
+				t.Errorf("%s on the list without later", it.ID)
+			}
+		}
+		out := ids(list)
+		slices.Sort(out) // added in the same second: the order is the store's to test
+		return out
+	}
+
+	for _, id := range []string{"tt0113277", "tt0903747", "tt0113277"} { // twice is fine
+		if code := s.do(http.MethodPut, "/api/later/"+id, dana, nil, nil); code != 200 {
+			t.Fatalf("add %s: %d", id, code)
+		}
+	}
+	if got := later(dana); !slices.Equal(got, []string{"tt0113277", "tt0903747"}) {
+		t.Errorf("Dana's list: %v", got)
+	}
+	if got := later(noa); len(got) != 0 {
+		t.Errorf("Noa's list is her own: %v", got)
+	}
+
+	// Every title view says whether it is on the list; home has the row.
+	var tv titleJSON
+	s.get("/api/titles/tt0113277", dana, 200, &tv)
+	if !tv.Later {
+		t.Error("Heat's page: not on the list")
+	}
+	tv = titleJSON{}
+	s.get("/api/titles/tt0113277", noa, 200, &tv)
+	if tv.Later {
+		t.Error("Heat's page for Noa: on the list")
+	}
+	var page pageJSON
+	s.get("/api/titles", dana, 200, &page)
+	for _, it := range page.Items {
+		if !it.Later {
+			t.Errorf("browse: %s not on the list", it.ID)
+		}
+	}
+	var home struct {
+		Later []summaryJSON `json:"later"`
+	}
+	s.get("/api/home", dana, 200, &home)
+	if len(home.Later) != 2 {
+		t.Errorf("home's row: %v", ids(home.Later))
+	}
+
+	// Half way through stays; watched to the end leaves.
+	put := func(video string, pos int64) {
+		t.Helper()
+		if code := s.do(http.MethodPut, "/api/progress/"+video, dana, map[string]int64{"position_ms": pos}, nil); code != 200 {
+			t.Fatalf("progress %s: %d", video, code)
+		}
+	}
+	var v videoJSON
+	s.get("/api/videos/tt0113277", dana, 200, &v)
+	put("tt0113277", v.DurationMS/2)
+	if got := later(dana); len(got) != 2 {
+		t.Errorf("half watched: %v", got)
+	}
+	put("tt0113277", v.DurationMS)
+	if got := later(dana); !slices.Equal(got, []string{"tt0903747"}) {
+		t.Errorf("Heat watched: %v", got)
+	}
+	// A series leaves once every episode is watched, marked by hand too.
+	s.do(http.MethodPut, "/api/watched/tt0903747-s01e04", dana, map[string]bool{"watched": true}, nil)
+	if got := later(dana); len(got) != 0 {
+		t.Errorf("Breaking Bad watched: %v", got)
+	}
+
+	// Taken off by hand.
+	s.do(http.MethodPut, "/api/later/tt0113277", noa, nil, nil)
+	if code := s.do(http.MethodDelete, "/api/later/tt0113277", noa, nil, nil); code != 204 {
+		t.Errorf("remove: %d", code)
+	}
+	if got := later(noa); len(got) != 0 {
+		t.Errorf("after removing: %v", got)
+	}
+
+	// The guest's is accepted, not kept.
+	if code := s.do(http.MethodPut, "/api/later/tt0113277", guest, nil, nil); code != 200 {
+		t.Errorf("guest: %d", code)
+	}
+	if got := later(guest); len(got) != 0 {
+		t.Errorf("guest kept %v", got)
+	}
+
+	var bad apiError
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPut, "/api/later/tt9999999"},
+		{http.MethodPut, "/api/later/tt0903747-s01e04"}, // an episode is not a title
+		{http.MethodDelete, "/api/later/tt9999999"},
+	} {
+		if code := s.do(c.method, c.path, dana, nil, &bad); code != 404 {
+			t.Errorf("%s %s: %d, want 404 (%s)", c.method, c.path, code, bad.Error)
+		}
+	}
+}

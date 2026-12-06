@@ -102,3 +102,9 @@ type Unwanted struct {
 	TitleID string
 	At      int64
 }
+
+type WatchLater struct {
+	ProfileID int64
+	TitleID   string
+	At        int64
+}

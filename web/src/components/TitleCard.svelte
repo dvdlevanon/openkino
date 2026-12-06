@@ -1,13 +1,17 @@
 <script>
   import Poster from './Poster.svelte';
+  import LaterButton from './LaterButton.svelte';
   import { percent } from '../lib/format.js';
   import { links } from '../lib/paths.js';
   import { t } from '../lib/i18n.js';
   // A poster card in a row or grid. href defaults to the title's page.
-  let { title, href, sub = '', note = '', progress = title.progress, showProgress = false } = $props();
+  // bookmark: its Watch later mark over the poster (off on the lists' own
+  // rows, whose cards have a ✕).
+  let { title, href, sub = '', note = '', progress = title.progress, showProgress = false, bookmark = true } = $props();
   const to = $derived(href || links.title(title.id));
 </script>
 
+<div class="tcard">
 <a class="card" href={to} title={title.title}>
   <Poster {title} />
   {#if showProgress && progress}
@@ -17,8 +21,11 @@
   {#if sub}<span class="sub">{sub}</span>{/if}
   {#if note}<span class="note">{note}</span>{/if}
 </a>
+{#if bookmark}<LaterButton id={title.id} title={title.title} value={title.later} variant="icon" />{/if}
+</div>
 
 <style>
+  .tcard { position: relative; min-width: 0; }
   .card { display: flex; flex-direction: column; gap: 8px; min-width: 0; border-radius: var(--radius); }
   .card :global(.poster) {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06);

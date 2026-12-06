@@ -1,10 +1,12 @@
 <script>
   import TitleCard from '../components/TitleCard.svelte';
   import Row from '../components/Row.svelte';
+  import RemoveButton from '../components/RemoveButton.svelte';
   import { api } from '../lib/api.js';
   import { links, query } from '../lib/paths.js';
   import { navigate } from '../lib/router.svelte.js';
   import { session, shuffle } from '../lib/profile.svelte.js';
+  import { marks, setLater } from '../lib/later.svelte.js';
   import { meta, left } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
   import { rowLabel, rowReason, itemReason, genreName, kindName } from '../lib/words.js';
@@ -49,6 +51,18 @@
     await api.del('/api/progress/' + encodeURIComponent(c.video_id)).catch(() => {});
   }
 
+  // Watch later: what is added or taken off on this page shows in its row.
+  let seen = marks.changes;
+  $effect(() => {
+    if (marks.changes === seen || !home) return;
+    seen = marks.changes;
+    api.get('/api/later').then((l) => home && (home.later = l.slice(0, 24))).catch(() => {});
+  });
+  async function unlater(x) {
+    home.later = home.later.filter((y) => y.id !== x.id);
+    await setLater(x.id, false).catch(() => {});
+  }
+
   function itemHref(it) {
     return links.page(it.title.id, it.video_id);
   }
@@ -84,12 +98,20 @@
     {#if home.continue.length}
       <Row label={t('home.continue')} id="row-continue">
         {#each home.continue as c (c.video_id)}
-          <div class="resume">
-            <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} showProgress />
-            <button class="remove" onclick={() => remove(c)} aria-label={t('home.continue-remove', { title: c.title.title })}
-              title={t('home.continue-remove', { title: c.title.title })} data-remove={c.video_id}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-            </button>
+          <div class="removable">
+            <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} bookmark={false} showProgress />
+            <RemoveButton label={t('home.continue-remove', { title: c.title.title })} onclick={() => remove(c)} data-remove={c.video_id} />
+          </div>
+        {/each}
+      </Row>
+    {/if}
+
+    {#if home.later?.length}
+      <Row label={t('nav.later')} id="row-later" href={links.later()}>
+        {#each home.later as x (x.id)}
+          <div class="removable">
+            <TitleCard title={x} sub={meta(x.year, kindName(x.kind))} bookmark={false} showProgress />
+            <RemoveButton label={t('later.remove', { title: x.title })} onclick={() => unlater(x)} data-remove={x.id} />
           </div>
         {/each}
       </Row>
@@ -138,21 +160,8 @@
   .surprise svg { transition: transform var(--dur) var(--ease); }
   .shuffle { display: none; min-width: 50px; min-height: 50px; justify-content: center; padding: 0; }
   .note { flex-basis: 100%; }
-  /* A continue card's ✕: on hover (always on touch screens). */
-  .resume { position: relative; min-width: 0; }
-  .remove {
-    position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; width: 44px; height: 44px; padding: 0;
-    display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 10, 14, 0.72); color: #fff;
-    backdrop-filter: blur(6px); opacity: 0; transform: scale(0.85);
-    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), background var(--dur-fast);
-  }
-  .resume:hover .remove, .remove:focus-visible { opacity: 1; transform: scale(1); }
-  .remove:hover { background: var(--bad); border-color: var(--bad); color: #111; }
-  .remove:active { transform: scale(0.9); }
-  @media (hover: none) and (pointer: coarse) {
-    .remove { opacity: 1; transform: none; width: 44px; height: 44px; }
-  }
+  /* A card with a ✕ (Continue watching, Watch later). */
+  .removable { position: relative; min-width: 0; }
   @media (max-width: 720px) {
     .decide { padding: 18px; border-radius: 16px; }
   }

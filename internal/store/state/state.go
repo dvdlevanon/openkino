@@ -273,11 +273,28 @@ type Ratings interface {
 	Ratings(ctx context.Context, profileID int64) (map[string]Rating, error)
 }
 
+// LaterItem is a title on a profile's Watch later list.
+type LaterItem struct {
+	TitleID string // a movie or a series
+	At      time.Time
+}
+
+// WatchLater keeps each profile's list of titles it means to watch.
+type WatchLater interface {
+	// AddLater puts a title on the list; one already there keeps its time.
+	AddLater(ctx context.Context, profileID int64, titleID string) error
+	// RemoveLater takes a title off the list; one not there is no error.
+	RemoveLater(ctx context.Context, profileID int64, titleID string) error
+	// Later is the profile's list, the latest added first.
+	Later(ctx context.Context, profileID int64) ([]LaterItem, error)
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
 	Watching
 	Ratings
+	WatchLater
 	Journeys
 	Unwanted
 	Subtitles

@@ -3,7 +3,7 @@
   import { sections } from '../lib/sections.js';
   import { t } from '../lib/i18n.js';
   // The phone's bottom tab bar.
-  const tabs = $derived(sections.map((s) => ({ label: t(s.key), href: s.href(), on: s.on(router.path), icon: s.icon })));
+  const tabs = $derived(sections.map((s) => ({ label: t(s.short || s.key), href: s.href(), on: s.on(router.path), icon: s.icon })));
 </script>
 
 <nav class="tabbar" aria-label={t('nav.sections')}>
@@ -18,7 +18,7 @@
 <style>
   .tabbar {
     display: none; position: fixed; inset-inline: 0; bottom: 0; z-index: 10;
-    grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px);
     border-top: 1px solid var(--line);
   }

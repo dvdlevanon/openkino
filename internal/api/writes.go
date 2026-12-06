@@ -319,6 +319,9 @@ func (s *Server) putProgress(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	if out.Watched && !prev.Watched {
+		s.watchedOff(r.Context(), p, ref.title)
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -357,6 +360,9 @@ func (s *Server) putWatched(w http.ResponseWriter, r *http.Request) {
 		if err := s.State.SetWatched(r.Context(), p.ID, ref.video.ID, in.Watched); err != nil {
 			writeError(w, http.StatusInternalServerError, err)
 			return
+		}
+		if in.Watched {
+			s.watchedOff(r.Context(), p, ref.title)
 		}
 	}
 	writeJSON(w, http.StatusOK, in)

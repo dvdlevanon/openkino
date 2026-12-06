@@ -89,7 +89,15 @@ func (s *Server) watchingOf(ctx context.Context, p state.Profile) (*watching, []
 	if err != nil {
 		return nil, nil, err
 	}
-	w := &watching{byVideo: map[string]state.Progress{}, rated: map[string]int{}}
+	later, err := s.State.Later(ctx, p.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &watching{byVideo: map[string]state.Progress{}, rated: map[string]int{}, later: map[string]bool{}}
+	for _, it := range later {
+		w.later[it.TitleID] = true
+		w.laterIDs = append(w.laterIDs, it.TitleID)
+	}
 	for _, h := range hist {
 		w.byVideo[h.VideoID] = h
 	}
@@ -134,10 +142,11 @@ type rowItem struct {
 }
 
 type homeView struct {
-	Continue  []resumeView `json:"continue"`
-	Rows      []rowView    `json:"rows"`
-	Genres    []genreView  `json:"genres"`
-	GenreRows []genreRow   `json:"genre_rows"` // a row per genre, biggest first
+	Continue  []resumeView   `json:"continue"`
+	Later     []titleSummary `json:"later"` // the profile's Watch later list, the latest added first
+	Rows      []rowView      `json:"rows"`
+	Genres    []genreView    `json:"genres"`
+	GenreRows []genreRow     `json:"genre_rows"` // a row per genre, biggest first
 }
 
 // genreRow is a genre's titles on the home page, newest first; Count is
@@ -169,7 +178,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	home := homeView{Continue: []resumeView{}, Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt, uint64(p.HomeSeed))}
+	home := homeView{Continue: []resumeView{}, Later: laterOf(lib, wt, laterLimit), Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt, uint64(p.HomeSeed))}
 	for _, h := range hist {
 		if h.Watched || h.Position <= 0 || len(home.Continue) == 10 {
 			continue

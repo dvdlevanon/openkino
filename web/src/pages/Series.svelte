@@ -1,5 +1,6 @@
 <script>
   import Rate from '../components/Rate.svelte';
+  import LaterButton from '../components/LaterButton.svelte';
   import Trivia from '../components/Trivia.svelte';
   import Credits from '../components/Credits.svelte';
   import EncodeNext from '../components/EncodeNext.svelte';
@@ -118,6 +119,7 @@
         {:else if title.watched}
           <span class="muted done">{t('series.all-watched')}</span>
         {/if}
+        <LaterButton id={title.id} title={title.title} value={title.later} />
         {#if langs.length}
           <label class="seriesubs">
             <span>{t('series.subtitles')}</span>

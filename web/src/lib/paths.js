@@ -54,6 +54,7 @@ export const links = {
   people: (role) => '/people' + query({ role: role === 'actor' ? '' : role }),
   search: (q) => '/search' + query({ q }),
   history: () => '/history',
+  later: () => '/later',
   // journeys: the kinds; a kind (with a group for eras); one journey.
   journeys: (kind, group) => '/journeys' + (kind ? '/' + seg(kind) + (group ? '/' + seg(group) : '') : ''),
   journey: (id) => '/journey/' + seg(id),

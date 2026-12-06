@@ -20,6 +20,7 @@
   import Shelves from './pages/Shelves.svelte';
   import Shelf from './pages/Shelf.svelte';
   import Watch from './pages/Watch.svelte';
+  import Later from './pages/Later.svelte';
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
@@ -36,6 +37,7 @@
     ['/browse', Browse],
     ['/search', Search],
     ['/history', History],
+    ['/later', Later],
     ['/queue', Queue],
     ['/admin', Admin],
     ['/people', People],

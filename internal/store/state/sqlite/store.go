@@ -601,6 +601,35 @@ func (s *Store) Ratings(ctx context.Context, profileID int64) (map[string]state.
 	return out, nil
 }
 
+// AddLater puts a title on a profile's Watch later list.
+func (s *Store) AddLater(ctx context.Context, profileID int64, titleID string) error {
+	if err := s.q.AddLater(ctx, db.AddLaterParams{ProfileID: profileID, TitleID: titleID, At: s.nowUnix()}); err != nil {
+		return fmt.Errorf("add %s to watch later of profile %d: %w", titleID, profileID, err)
+	}
+	return nil
+}
+
+// RemoveLater takes a title off a profile's Watch later list.
+func (s *Store) RemoveLater(ctx context.Context, profileID int64, titleID string) error {
+	if err := s.q.RemoveLater(ctx, db.RemoveLaterParams{ProfileID: profileID, TitleID: titleID}); err != nil {
+		return fmt.Errorf("remove %s from watch later of profile %d: %w", titleID, profileID, err)
+	}
+	return nil
+}
+
+// Later is a profile's Watch later list, the latest added first.
+func (s *Store) Later(ctx context.Context, profileID int64) ([]state.LaterItem, error) {
+	rows, err := s.q.Later(ctx, profileID)
+	if err != nil {
+		return nil, fmt.Errorf("watch later of profile %d: %w", profileID, err)
+	}
+	out := make([]state.LaterItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, state.LaterItem{TitleID: r.TitleID, At: time.Unix(r.At, 0).UTC()})
+	}
+	return out, nil
+}
+
 // SetUnwanted marks a title unwanted.
 func (s *Store) SetUnwanted(ctx context.Context, titleID string) error {
 	if err := s.q.SetUnwanted(ctx, db.SetUnwantedParams{TitleID: titleID, At: s.nowUnix()}); err != nil {

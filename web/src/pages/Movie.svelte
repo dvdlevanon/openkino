@@ -8,6 +8,7 @@
   import Links from '../components/Links.svelte';
   import JourneyPanel from '../components/JourneyPanel.svelte';
   import Rate from '../components/Rate.svelte';
+  import LaterButton from '../components/LaterButton.svelte';
   import Trivia from '../components/Trivia.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
@@ -63,6 +64,7 @@
           </div>
         </div>
         <div class="buttons">
+          <LaterButton id={title.id} title={title.title} value={title.later} />
           {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>{t('movie.from-start')}</a>{/if}
           {#if video}
             <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ ' + t('status.watched') : t('movie.mark-as-watched')}</button>

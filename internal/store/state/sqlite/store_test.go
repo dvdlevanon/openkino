@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -729,6 +730,58 @@ func TestRatings(t *testing.T) {
 	}
 	if got, _ := s.Ratings(ctx, p.ID); len(got) != 1 {
 		t.Errorf("after clearing: %+v", got)
+	}
+}
+
+func TestWatchLater(t *testing.T) {
+	s, c := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := s.CreateProfile(ctx, "Noa", "#E87F7F", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(items []state.LaterItem) string {
+		var out []string
+		for _, it := range items {
+			out = append(out, it.TitleID)
+		}
+		return strings.Join(out, " ")
+	}
+	if got, err := s.Later(ctx, p.ID); err != nil || len(got) != 0 {
+		t.Fatalf("new profile: %v %v", got, err)
+	}
+	for i, id := range []string{"tt0113277", "tt0903747", "tt0133093"} {
+		c.set(t0.Add(time.Duration(i) * time.Hour))
+		if err := s.AddLater(ctx, p.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Adding again keeps its place and time.
+	c.set(t0.Add(5 * time.Hour))
+	if err := s.AddLater(ctx, p.ID, "tt0113277"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLater(ctx, q.ID, "tt0113277"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Later(ctx, p.ID)
+	if err != nil || ids(got) != "tt0133093 tt0903747 tt0113277" || !got[2].At.Equal(t0) {
+		t.Fatalf("latest first: %+v %v", got, err)
+	}
+	for range 2 { // removing twice is no error
+		if err := s.RemoveLater(ctx, p.ID, "tt0903747"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := s.Later(ctx, p.ID); ids(got) != "tt0133093 tt0113277" {
+		t.Errorf("after removing: %+v", got)
+	}
+	if other, _ := s.Later(ctx, q.ID); ids(other) != "tt0113277" {
+		t.Errorf("another profile's are its own: %+v", other)
 	}
 }
 

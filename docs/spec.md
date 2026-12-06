@@ -280,6 +280,7 @@ Two SQLite files: `catalog.db` is derived from `library/` and can be deleted and
 | `journey_runs` | Profile + journey id → when it last started it (Start, Start again) |
 | `unwanted` | Title id → when the house said it does not want it (Shelves leave it out; for everyone) |
 | `ratings` | Profile + item id (a movie, a series as a whole, or an episode) → the profile's rating, 1 to 10, and when; a rating is about the film, so a redo keeps it |
+| `watch_later` | Profile + title id (a movie or a series) → when it went on the profile's Watch later list; taken off when the profile has watched it all, or by hand; a redo keeps it |
 | `lookups` | Item (video, title or person) + kind (subtitles, text, bio, poster, card: a missing title found by its IMDb id) + language → when it was last searched and whether anything was found |
 
 Subtitle choice and sync map live only in `state.db`; the server and `gc` read them from there. `state.db` is the one file to back up.
@@ -324,6 +325,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/watched/{videoId}` | Mark or unmark watched |
 | `GET /api/titles/{id}/trivia` | A title's facts in the profile's metadata language (else the next there is) and its article in the first language that has one, each saying its language |
 | `PUT /api/ratings/{id}`, `DELETE …` | The profile rates a movie, a series or an episode 1 to 10 (`{"rating": n}`), or takes it back; the guest's are accepted, not kept. Titles, episodes, videos and history rows carry `my_rating` (videos and history rows also `rate_id`, what they rate); `GET /api/titles` takes `rating=` (`none`, or a number for that or more) and `sort=-rating` |
+| `GET /api/later`, `PUT /api/later/{id}`, `DELETE …` | The profile's Watch later list (title summaries, the latest added first), a movie or a series put on it or taken off (else 404); the guest's are accepted, not kept. Title summaries carry `later`; home has `later` (up to 24). A video becoming watched takes its title off once all of it is watched |
 | `PUT /api/subtitles/{videoId}/choice` | Choose a subtitle (or set the series default) |
 | `PUT /api/subtitles/{videoId}/sync` | Save the sync map |
 | `POST /api/subtitles/{videoId}/export` | Bake the sync map into the file |
@@ -352,7 +354,7 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Screen | What it shows |
 | --- | --- |
 | Who's watching | Profile picker, no passwords; guest keeps no history |
-| Home | "Surprise me" random pick in a slim band on top (no banner), then continue watching (most recent first; resume is there), suggestion rows each with its reason, recently added, then a row per genre (biggest first, its titles drawn from the whole genre in the order of the profile's home seed; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
+| Home | "Surprise me" random pick in a slim band on top (no banner), then continue watching (most recent first; resume is there), Watch later (the latest added first, each card with a ✕; its heading leads to the list's page), suggestion rows each with its reason, recently added, then a row per genre (biggest first, its titles drawn from the whole genre in the order of the profile's home seed; its heading and "See all" lead to Browse). Sideways rows have arrows and mouse drag, no scrollbar |
 | Movie | Video/backdrop with play, info, audio + subtitle choice before playing; "Up next" on the right; cast, director/producers, companies at the bottom; ten stars for the profile's rating (a click rates, a click on the rating it has takes it back); a series has them too, and each episode a small "★ 8" that opens them. Below the shelves, "Trivia & background": the facts by kind (a few each, the rest on a click), the article's lead and its sections, each opened on a click, and the sources (Wikipedia, credited, linked; Wikidata); a series page too |
 | Series | Seasons as tabs, episodes with progress, series-wide subtitle default |
 | Person | Bio, photo, their titles in the library, filter by role |
@@ -363,7 +365,8 @@ The starting point is the [screen mockups](https://claude.ai/artifact/YShhSwB4Q1
 | Shelves | See Shelves |
 | Queues | Two tabs. **Encode queue:** titles waiting for their encode, in order, with estimates; anyone can reorder them, and a title page has "encode next". It only orders; encodes run from `encode.sh`. **Subtitle searches** (`?show=subtitles`): the queued searches `subs.sh` runs, oldest first, each with its language, when it was queued and why it waits (view only). Reached from an icon in the header, next to the profile, not from the main navigation |
 | Phone | Same screens in a single column with a bottom tab bar; below 480px wide the top bar has only its icons (the tab bar's Home replaces the wordmark) |
-| Navigation | Home, Browse (movies and series, filtered by type there), Series, Journeys, Shelves, People. History is an icon in the top bar beside the queues and the profile, so the bar keeps six sections; on a narrow phone the admin icon gives way to it |
+| Watch later | The profile's own list of movies and series to watch, the latest added first, each card with a ✕ that takes it off. A title goes on from its page (a button beside the others) or from any title card (a bookmark over the poster, shown on hover and on a card already on the list, always on touch screens); the same bookmark takes it off. A movie leaves once watched (to the end or marked), a series once every episode is; a redo keeps it. The guest keeps none, so sees no bookmarks |
+| Navigation | Home, Watch later, Browse (movies and series, filtered by type there), Series, Journeys, Shelves, People. History is an icon in the top bar beside the queues and the profile, so the bar keeps seven sections (the phone's tab bar says "Later"); on a narrow phone the admin icon gives way to it |
 | Top bar | On a computer, two tiers: Back, the logo (a film frame with a play sign, in the theme's accent) and "openkino", search, the tools in groups (only what plays and shuffle; language and theme; history, queues and admin) and the profile; below them the six sections as big tabs with icons, the current one tinted in the accent. A phone keeps one row and the bottom tab bar |
 
 **Behaviour**
@@ -502,7 +505,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Fourteen phases, bottom up (the last nine, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys, Shelves, and Ratings and trivia, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Fifteen phases, bottom up (the last ten, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys, Shelves, Ratings and trivia, and Watch later, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -566,6 +569,7 @@ Fourteen phases, bottom up (the last nine, Refresh, Deferred encode, Languages, 
 | 58 | Shelves | Actors (lead roles) | Unit and e2e: billing past three does not count |
 | 59 | Ratings and trivia | Ratings: `ratings` in `state.db`, `PUT`/`DELETE /api/ratings/{id}`, `my_rating` in the views, Browse's filter and sort; ten stars on the movie and series pages, each episode, History and the player's end; English and Hebrew | e2e `TestAPIRatings`; browser test `TestUIRatings`: rate on the page, an episode, History, the end of a film; Browse narrows and sorts; the guest sees none |
 | 60 | Ratings and trivia | Trivia: `TriviaProvider` (Wikidata facts and the Wikipedia article), `trivia` (from `ingest.sh`) and `refresh` into `meta.json`, `title_trivia` in `catalog.db`, `GET /api/titles/{id}/trivia`, "Trivia & background" on the movie and series pages; English and Hebrew | Unit: facts, money, the sections kept per language, busy and missing services. e2e `TestTrivia` with recorded answers: English and Hebrew, a second run asks nothing, the page shows facts and opens a section |
+| 61 | Watch later | `watch_later` in `state.db`, `GET /api/later`, `PUT`/`DELETE /api/later/{id}`, `later` in title summaries and home; taken off when watched in full; the Watch later section (home row, page, nav and tab bar), a button on the movie and series pages and a bookmark on every title card; English and Hebrew | Unit `TestWatchLater` (state); e2e `TestAPIWatchLater`: per profile, a movie leaves at its end, a series when all its episodes are watched, the guest keeps none; browser `TestUILater`: add from a page and a card, home's row follows, the page's ✕, the phone's tab |
 
 **Future phases** (not planned in detail yet)
 
@@ -603,6 +607,7 @@ None right now.
 | 2026-11-29 | Identify reads more names and settles more series: `1of6` and `S01.EP01` are episodes, a leading `BBC` is not the title, an `.nfo` title that is only the start of the file name gives way to the file's; a series no year tells apart is settled by its episode's title, else by the "of N" count |
 | 2026-11-29 | Home: no resume banner (continue watching is a row); the home rows' order comes from a seed kept per profile, changed by the top bar's shuffle, instead of changing on every visit; the mouse wheel over the player turns the volume |
 | 2026-12-03 | Ratings and trivia (phase 14): each profile rates movies, series and episodes 1 to 10 (on their pages, at the end of playback, in History) and Browse filters and sorts by it; the title page gets facts and background from Wikidata and Wikipedia |
+| 2026-12-06 | Watch later (phase 15): each profile keeps a list of movies and series to watch, added from a title's page or any card's bookmark, shown as a home row and its own section; a title leaves once watched in full, or by its ✕ |
 | 2026-12-02 | A list's cover is a mosaic of nine posters from across the whole list (a glimpse of all it holds), not a blur with its sign; journey and shelf names wrap to two or three lines instead of being cut |
 | 2026-12-02 | A list shelf wears its own cover (its sign and name), never one film's poster, and its page says what the list is and links to its sources. Fixed: a decade's and a genre's lists weighed votes against a wrong mean and put little-known films first; lists made by older rules are made again at once |
 | 2026-12-02 | More lists for Shelves: the best of 15 genres and the Top 50 miniseries from IMDb's datasets, and curated lists from Wikidata (Oscar winners and Best Picture nominees, Palme d'Or, Golden Lion, Golden Bear, the Criterion Collection, the National Film Registry). Golden Globes and BAFTA are left out: Wikidata lacks a third of their winners; AFI's lists, Sight & Sound and "1001 Movies" are not on it in a usable form |
