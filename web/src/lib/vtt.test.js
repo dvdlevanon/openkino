@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ms, line, parse, active } from './vtt.js';
+import { ms, line, parse, active, isRTL, reversed, swapEdges } from './vtt.js';
 
 test('ms', () => {
   assert.equal(ms('00:00:01.200'), 1200);
@@ -31,8 +31,38 @@ test('parse', () => {
   assert.equal(cues[0].start, 200);
   assert.equal(cues[0].end, 900);
   assert.equal(cues[0].lines.length, 2);
-  assert.equal(cues[0].lines[0][0].text, 'אל תיקשר');
-  assert.equal(cues[1].lines[0][0].i, true);
+  assert.equal(cues[0].lines[0].runs[0].text, 'אל תיקשר');
+  assert.equal(cues[0].lines[0].rtl, true);
+  assert.equal(cues[1].lines[0].runs[0].i, true);
+  assert.equal(cues[1].lines[0].rtl, false);
+});
+
+test('isRTL', () => {
+  assert.equal(isRTL('מה קרה?'), true);
+  assert.equal(isRTL('Netflix זה כל מה שיש'), true);
+  assert.equal(isRTL('He said שלום.'), false);
+  assert.equal(isRTL('مرحبا!'), true);
+  assert.equal(isRTL('...?!'), false);
+});
+
+test('swapEdges', () => {
+  assert.equal(swapEdges('?מה קרה'), 'מה קרה?');
+  assert.equal(swapEdges('?אתה בא -'), '- אתה בא?');
+  assert.equal(swapEdges('<i>!בוא נלך</i>'), '<i>בוא נלך!</i>');
+  assert.equal(swapEdges('.ואז הלכנו...'), '...ואז הלכנו.');
+  assert.equal(swapEdges('טום &amp; ג׳רי'), 'טום &amp; ג׳רי');
+  assert.equal(swapEdges('?!'), '?!');
+});
+
+// A file written for a left-to-right player gets its punctuation back at
+// the end of each Hebrew line; a right one, or an English one, is kept.
+test('parse fixes reversed right-to-left files', () => {
+  const texts = (vtt) => parse(vtt).map((c) => c.lines.map((l) => l.runs.map((r) => r.text).join('')).join('|'));
+  const vtt = (...lines) => 'WEBVTT\n' + lines.map((l, i) => `\n00:00:0${i}.000 --> 00:00:0${i}.900\n${l}\n`).join('');
+  assert.deepEqual(texts(vtt('?מה קרה', '.אני נוסע\n?אתה בא -', 'Hello.')), ['מה קרה?', 'אני נוסע.|- אתה בא?', 'Hello.']);
+  assert.deepEqual(texts(vtt('מה קרה?', '...ואז הלכנו.', '- כן.')), ['מה קרה?', '...ואז הלכנו.', '- כן.']);
+  assert.deepEqual(texts(vtt('...and then', 'Fine.')), ['...and then', 'Fine.']);
+  assert.equal(reversed([{ text: ['?מה'] }, { text: ['כן.'] }, { text: ['.לא'] }]), true);
 });
 
 test('active', () => {

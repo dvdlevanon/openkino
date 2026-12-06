@@ -1,6 +1,6 @@
 // Lookups the screens share, fetched once per page load.
 import { api } from './api.js';
-import { t, locale, isRTL as rtlLang } from './i18n.js';
+import { t, locale } from './i18n.js';
 
 let genres;
 
@@ -37,9 +37,6 @@ export function nativeName(code) {
     return code;
   }
 }
-
-// isRTL: the language is written right to left.
-export const isRTL = rtlLang;
 
 // sourceName says where a subtitle came from.
 export function sourceName(source) {

@@ -60,6 +60,7 @@ func Convert(in Input) (Result, error) {
 	if len(kept) == 0 {
 		return Result{}, ErrNoCues
 	}
+	kept = FixRTL(kept)
 	return Result{VTT: WriteVTT(kept), Cues: kept, Format: format, Encoding: enc, Dropped: dropped}, nil
 }
 

@@ -152,7 +152,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `shelves` | Fetch what Shelves need (see Shelves): the filmographies of the people with a shelf into `people/<nm>/filmography.json`, the outside lists into `lists/`, and a card for each title a shelf lacks into `missing/<id>/card.json` (with its poster). Only what is missing or stale (a filmography 90 days old) is fetched, so a second run makes no network calls; `--dry-run` counts. It says how it goes on stderr, a line at most every 10 seconds (filmographies checked, the lists' download, cards made and about how long is left). `ingest.sh` and `refresh.sh` run it before their `build`; a failure (no internet) leaves the shelves as they were |
 | `images` | Make resized JPEG copies |
 | `subs fetch` | Search and download subtitle candidates (see Subtitles) |
-| `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged |
+| `subs convert` | SRT/ASS/SUB → UTF-8 WebVTT; detect the text encoding (windows-1255 and others) and, with `LanguageDetector`, the language when it isn't tagged. A file whose right-to-left lines were written for a left-to-right player (most of them start with their closing punctuation, `?מה קרה`) gets each such line's leading and trailing punctuation swapped back (`מה קרה?`, a trailing dialogue dash to the start) |
 | `subs pick` | `SubtitleScorer` brain ranks candidates into `meta.json`; the best becomes the default in `state.db` |
 | `subs export` | Bake a title's sync map into its `.vtt` file |
 | `place` | Verify the job, write the final `meta.json`, move it into `library/` with its video (the source itself, when the encode is deferred), and clean the rest out of `raw/`: the release's folder goes to the trash whole once it holds nothing else to ingest (no other video, no file still downloading; archives, images and notes go with it); otherwise only the job's files |
@@ -236,7 +236,7 @@ Subtitles are part of every title, not an add-on. For each language in the confi
 - **Choose:** all candidates with source and score; the choice is saved per title (or per series as the default for its episodes), shared by all profiles.
 - **Sync while watching:** a sync map of anchors, each a time and an offset, e.g. `00:00 → +1s`, `20:23 → +2s`. Between anchors the offset either holds (a jump, for a different cut) or slides to the next anchor (fixes drift). Pause where it's off, nudge ±0.1s or ±1s, and an anchor is added there. Shared by all profiles.
 - **Export:** bakes the sync map into the `.vtt` file and clears the map.
-- **Style, per profile:** size, colour, outline and font. openkino draws subtitles itself over the video rather than using the browser's built-in renderer, for full control and correct right-to-left text.
+- **Style, per profile:** size, colour, outline and font. openkino draws subtitles itself over the video rather than using the browser's built-in renderer, for full control and correct right-to-left text. Each line takes its direction from most of its letters (a Hebrew line starting with an English word is still right to left), and a file converted before the converter swapped back reversed punctuation is fixed the same way as it is drawn.
 - **Find more:** searches OpenSubtitles live when the server has internet; without it, the request is queued for `subs.sh`. Internet helps but is never required.
 - The chosen file and its sync map are what `gc` keeps; unchosen candidates are removed after 30 days.
 

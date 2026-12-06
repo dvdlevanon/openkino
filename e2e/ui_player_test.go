@@ -81,7 +81,14 @@ func TestUIPlayer(t *testing.T) {
 	// Drawn by openkino, right to left.
 	b.seekTo(0.5)
 	b.cue("אל תיקשר לשום דבר")
-	b.wait(`document.querySelector('.cue')?.dir === "rtl" && document.querySelector('.cue')?.lang === "he"`)
+	b.wait(`document.querySelector('.cue')?.lang === "he" && [...document.querySelectorAll('.cue .line')].every(l => l.dir === "rtl")`)
+	// Each line ends on the left: the full stop of "שאתה לא מוכן לעזוב." is left of its first letter.
+	b.wait(`(() => {
+		const t = document.querySelectorAll('.cue .line')[1]?.lastElementChild?.firstChild;
+		if (!t) return false;
+		const at = (i) => { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); return r.getBoundingClientRect() };
+		return t.data.endsWith('.') && at(t.length - 1).right <= at(0).left;
+	})()`)
 
 	// Too early by a second: nudge +1s here. An anchor at this point holds +1s.
 	b.clickText("Audio & subtitles")

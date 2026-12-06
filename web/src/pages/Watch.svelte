@@ -11,7 +11,6 @@
   import { seasonOf } from '../lib/media.js';
   import { t, locale } from '../lib/i18n.js';
   import { upNextReason } from '../lib/words.js';
-  import { isRTL } from '../lib/catalog.js';
   import { chosen, pickLanguage } from '../lib/subs.js';
   import { parse, active } from '../lib/vtt.js';
   import { apply, nudge } from '../lib/syncmap.js';
@@ -380,7 +379,7 @@
       <video bind:this={el} src={video.url} preload="auto" playsinline onloadedmetadata={onMeta} ontimeupdate={onTime}
         onplay={() => { playing = true; ended = false; wake(); }} onpause={() => { playing = false; save(); wake(); }}
         onended={onEnded} onclick={clickPicture} ondblclick={doubleClickPicture}></video>
-      <SubtitleOverlay cues={showing} {style} rtl={isRTL(language)} lang={language} raised={!idle} />
+      <SubtitleOverlay cues={showing} {style} lang={language} raised={!idle} />
     {/if}
 
     <div class="hud top">

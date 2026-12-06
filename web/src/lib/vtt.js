@@ -45,7 +45,8 @@ export function line(text) {
 }
 
 // parse returns the cues of a WebVTT file in start order: {start, end} in
-// milliseconds and lines of runs.
+// milliseconds and lines, each {runs, rtl}: its text runs and whether most of
+// its letters are right-to-left.
 export function parse(text) {
   const cues = [];
   const blocks = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/);
@@ -59,9 +60,75 @@ export function parse(text) {
     const end = ms(m[2]);
     const body = lines.slice(at + 1).filter((l) => l.trim() !== '');
     if (end <= start || !body.length) continue;
-    cues.push({ start, end, lines: body.map(line) });
+    cues.push({ start, end, text: body });
+  }
+  const fix = reversed(cues);
+  for (const c of cues) {
+    c.lines = c.text.map((l) => {
+      const runs = line(fix && isRTL(visible(l)) ? swapEdges(l) : l);
+      return { runs, rtl: isRTL(runs.map((r) => r.text).join('')) };
+    });
+    delete c.text;
   }
   return cues.sort((a, b) => a.start - b.start);
+}
+
+// Many right-to-left subtitle files (Hebrew, Arabic) are written for
+// players that lay every line out left to right: their closing punctuation
+// comes first and their dialogue dash last ("?מה קרה" for "מה קרה?").
+// The converter fixes them (subconv.FixRTL); files converted before it are
+// fixed here, the same way.
+const sentenceEnd = /[.,!?:…]/;
+const edge = /^[.,!?:…\-–— ]$/;
+const rtlLetter = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+
+// isRTL tells whether most of a line's letters are right-to-left ones.
+export function isRTL(text) {
+  let rtl = 0;
+  let ltr = 0;
+  for (const ch of text) {
+    if (!/\p{L}/u.test(ch)) continue;
+    if (rtlLetter.test(ch)) rtl++;
+    else ltr++;
+  }
+  return rtl > ltr;
+}
+
+const visible = (l) => decode(l.replace(/<[^>]*>/g, '')).trim();
+
+// reversed tells whether a file's right-to-left lines were written for a
+// left-to-right player: more of them start with a sentence's closing
+// punctuation than end with it.
+export function reversed(cues) {
+  let starts = 0;
+  let ends = 0;
+  for (const c of cues) {
+    for (const l of c.text) {
+      const v = [...visible(l)];
+      if (!v.length || !isRTL(v.join(''))) continue;
+      const first = sentenceEnd.test(v[0]);
+      const last = sentenceEnd.test(v.at(-1));
+      if (first && !last) starts++;
+      else if (last && !first) ends++;
+    }
+  }
+  return starts > ends;
+}
+
+// swapEdges moves a line's leading punctuation to its end and its trailing
+// punctuation to its start, each run reversed so it reads the same way.
+// Opening tags at the start and closing tags at the end stay in place.
+export function swapEdges(l) {
+  const [, open, body, close] = /^((?:<[ibu]>)*)(.*?)((?:<\/[ibu]>)*)$/.exec(l);
+  const r = [...body];
+  let a = 0;
+  while (a < r.length && edge.test(r[a])) a++;
+  if (a === r.length) return l; // punctuation only
+  let b = r.length;
+  while (b > a && edge.test(r[b - 1])) b--;
+  const lead = r.slice(0, a).reverse().join('');
+  const trail = r.slice(b).reverse().join('');
+  return open + (trail + r.slice(a, b).join('') + lead).trim() + close;
 }
 
 // active returns the cues showing at time t (milliseconds), cues being in
