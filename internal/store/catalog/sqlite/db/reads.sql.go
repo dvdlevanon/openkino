@@ -104,12 +104,13 @@ func (q *Queries) ListAudioTracks(ctx context.Context, videoID string) ([]AudioT
 }
 
 const listBiosOf = `-- name: ListBiosOf :many
-SELECT language, bio FROM person_bios WHERE person_id = ?1 ORDER BY language
+SELECT language, bio, source FROM person_bios WHERE person_id = ?1 ORDER BY language
 `
 
 type ListBiosOfRow struct {
 	Language string
 	Bio      string
+	Source   string
 }
 
 func (q *Queries) ListBiosOf(ctx context.Context, personID string) ([]ListBiosOfRow, error) {
@@ -121,7 +122,7 @@ func (q *Queries) ListBiosOf(ctx context.Context, personID string) ([]ListBiosOf
 	var items []ListBiosOfRow
 	for rows.Next() {
 		var i ListBiosOfRow
-		if err := rows.Scan(&i.Language, &i.Bio); err != nil {
+		if err := rows.Scan(&i.Language, &i.Bio, &i.Source); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -457,7 +458,7 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 }
 
 const listPersonBios = `-- name: ListPersonBios :many
-SELECT person_id, language, bio FROM person_bios ORDER BY person_id, language
+SELECT person_id, language, bio, source FROM person_bios ORDER BY person_id, language
 `
 
 func (q *Queries) ListPersonBios(ctx context.Context) ([]PersonBio, error) {
@@ -469,7 +470,12 @@ func (q *Queries) ListPersonBios(ctx context.Context) ([]PersonBio, error) {
 	var items []PersonBio
 	for rows.Next() {
 		var i PersonBio
-		if err := rows.Scan(&i.PersonID, &i.Language, &i.Bio); err != nil {
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Language,
+			&i.Bio,
+			&i.Source,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

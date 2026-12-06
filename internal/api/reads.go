@@ -843,11 +843,14 @@ type creditedTitle struct {
 }
 
 type personPage struct {
-	ID     string                     `json:"id"`
-	Name   string                     `json:"name"`
-	Bio    string                     `json:"bio,omitempty"`
-	Photo  imageView                  `json:"photo,omitempty"`
-	Titles map[string][]creditedTitle `json:"titles"` // by role
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Bio  string `json:"bio,omitempty"`
+	// BioSource is the article the bio is the lead of; none for the
+	// people provider's own.
+	BioSource string                     `json:"bio_source,omitempty"`
+	Photo     imageView                  `json:"photo,omitempty"`
+	Titles    map[string][]creditedTitle `json:"titles"` // by role
 }
 
 func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
@@ -867,7 +870,7 @@ func (s *Server) getPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	role := r.URL.Query().Get("role")
-	out := personPage{ID: p.ID, Name: p.Name, Bio: p.Bio, Photo: picture(imgPerson, p.ID, p.Photo, "photo"), Titles: map[string][]creditedTitle{}}
+	out := personPage{ID: p.ID, Name: p.Name, Bio: p.Bio, BioSource: bioSource(p), Photo: picture(imgPerson, p.ID, p.Photo, "photo"), Titles: map[string][]creditedTitle{}}
 	for _, c := range lib.byPerson[id] {
 		if role != "" && c.credit.Role != role {
 			continue

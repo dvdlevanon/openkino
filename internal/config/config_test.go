@@ -31,6 +31,7 @@ func TestParseDefaults(t *testing.T) {
 			CapLists:     {"imdb"},
 			CapCurated:   {"wikidata"},
 			CapTrivia:    {"wikidata"},
+			CapBios:      {"wikidata"},
 		},
 		ProviderSettings: map[string]Settings{},
 		TrashDays:        DefaultTrashDays,

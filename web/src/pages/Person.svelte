@@ -67,6 +67,7 @@
         <span class="kicker">{roles.map((r) => roleNames[r].toUpperCase()).join(' · ')}</span>
         <h1>{person.name}</h1>
         {#if person.bio}<p class="bio" dir="auto">{person.bio}</p>{/if}
+        {#if person.bio && person.bio_source}<a class="src" href={person.bio_source} target="_blank" rel="noopener noreferrer" data-bio-source>{t('bio.from-wikipedia')}</a>{/if}
         <PersonPaths data={paths} />
       </div>
     </section>
@@ -113,6 +114,8 @@
   .info { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
   .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
   h1 { font-size: clamp(32px, 4vw, 48px); font-weight: 700; }
+  .src { align-self: flex-start; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .src:hover { color: var(--accent); }
   .bio { margin: 0; max-width: 720px; font-size: 16px; line-height: 1.6; color: var(--soft); white-space: pre-line; }
   .titles { margin-top: 40px; }
   .bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }

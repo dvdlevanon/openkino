@@ -214,6 +214,7 @@ export default {
   "trivia.more": ({ n }) => `${n} more`,
   "trivia.less": 'Show fewer',
   "trivia.in-language": ({ language }) => `In ${language}`,
+  "bio.from-wikipedia": 'From Wikipedia, the free encyclopedia (CC BY-SA 4.0)',
   "trivia.from-wikipedia": 'Background from Wikipedia, the free encyclopedia (CC BY-SA 4.0)',
   "trivia.read-all": 'The whole article',
   "trivia.facts-from": 'Facts from Wikidata',

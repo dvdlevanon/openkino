@@ -86,7 +86,7 @@ VALUES (sqlc.arg(episode_id), sqlc.arg(language), sqlc.arg(title), sqlc.arg(over
 DELETE FROM person_bios WHERE person_id = sqlc.arg(person_id);
 
 -- name: InsertPersonBio :exec
-INSERT INTO person_bios (person_id, language, bio) VALUES (sqlc.arg(person_id), sqlc.arg(language), sqlc.arg(bio));
+INSERT INTO person_bios (person_id, language, bio, source) VALUES (sqlc.arg(person_id), sqlc.arg(language), sqlc.arg(bio), sqlc.arg(source));
 
 -- name: InsertFilmCredit :exec
 INSERT OR REPLACE INTO filmographies (person_id, tmdb_id, job, billing)

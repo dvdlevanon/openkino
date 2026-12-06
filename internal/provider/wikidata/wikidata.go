@@ -42,7 +42,7 @@ const userAgent = "openkino (https://github.com/dvdlevanon/openkino)"
 // Factory registers the provider.
 var Factory = provider.Factory{
 	Name: Name,
-	Caps: []string{provider.CapCurated, provider.CapTrivia},
+	Caps: []string{provider.CapCurated, provider.CapTrivia, provider.CapBios},
 	New:  func(d provider.Deps) (provider.Provider, error) { return New(d) },
 }
 

@@ -129,12 +129,13 @@ type SubtitleRequest struct {
 
 // Lookup kinds: what was searched for, in a language.
 const (
-	LookupSubtitles = "subtitles" // subtitles for a video
-	LookupText      = "text"      // a title's or an episode's title, overview and tagline
-	LookupBio       = "bio"       // a person's bio
-	LookupPoster    = "poster"    // a title's poster in a language (or none: xx)
-	LookupCard      = "card"      // a missing title (Shelves) by its IMDb id
-	LookupTrivia    = "trivia"    // a title's facts and article
+	LookupSubtitles  = "subtitles"   // subtitles for a video
+	LookupText       = "text"        // a title's or an episode's title, overview and tagline
+	LookupBio        = "bio"         // a person's bio
+	LookupPoster     = "poster"      // a title's poster in a language (or none: xx)
+	LookupCard       = "card"        // a missing title (Shelves) by its IMDb id
+	LookupTrivia     = "trivia"      // a title's facts and article
+	LookupArticleBio = "bio-article" // a person's bio from an encyclopedia article (apart from the people provider's)
 )
 
 // Lookup is the last search for something in one language.

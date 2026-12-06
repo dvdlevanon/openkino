@@ -88,6 +88,7 @@ func moreCommands() []command {
 		{name: "refresh", summary: "bring library titles up to date with the config (--dry-run)", run: runRefresh},
 		{name: "shelves", summary: "fetch what Shelves need: filmographies and missing titles' cards (--dry-run)", run: runShelves},
 		{name: "trivia", summary: "fetch the facts and articles library titles lack (--dry-run)", run: runTrivia},
+		{name: "bios", summary: "fill the bios people lack in a metadata language from Wikipedia (--dry-run)", run: runBios},
 		{name: "redo", summary: "put a library video back into raw/ and erase its traces, for ingest.sh: redo <address | id> (--dry-run)", run: runRedo},
 		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}
@@ -149,6 +150,25 @@ func runTrivia(ctx context.Context, stdio *IO, args []string) error {
 	}
 	defer env.Close()
 	return report(stdio, *asJSON, "trivia", env.Trivia(ctx, pos, *dry))
+}
+
+func runBios(ctx context.Context, stdio *IO, args []string) error {
+	fs, asJSON := newFlags(stdio, "bios")
+	dry := fs.Bool("dry-run", false, "count what would be looked up, change nothing")
+	verbose := fs.Bool("verbose", false, "log progress to stderr")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected arguments: %v", pos)
+	}
+	env, err := openEnv(stdio, *verbose)
+	if err != nil {
+		return err
+	}
+	defer env.Close()
+	return report(stdio, *asJSON, "bios", env.Bios(ctx, *dry, func(line string) { fmt.Fprintln(stdio.Stderr, "bios: "+line) }))
 }
 
 // runAudio makes stopgaps for the library videos that wait for their

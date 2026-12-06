@@ -154,7 +154,7 @@ func (s *Store) PutPerson(ctx context.Context, p catalog.Person) error {
 			return err
 		}
 		for _, l := range slices.Sorted(maps.Keys(p.Bios)) {
-			if err := q.InsertPersonBio(ctx, db.InsertPersonBioParams{PersonID: p.ID, Language: l, Bio: p.Bios[l]}); err != nil {
+			if err := q.InsertPersonBio(ctx, db.InsertPersonBioParams{PersonID: p.ID, Language: l, Bio: p.Bios[l], Source: p.BioSources[l]}); err != nil {
 				return fmt.Errorf("person %s bio %s: %w", p.ID, l, err)
 			}
 		}
@@ -477,6 +477,12 @@ func (s *Store) Person(ctx context.Context, id string) (catalog.Person, error) {
 			out.Bios = map[string]string{}
 		}
 		out.Bios[b.Language] = b.Bio
+		if b.Source != "" {
+			if out.BioSources == nil {
+				out.BioSources = map[string]string{}
+			}
+			out.BioSources[b.Language] = b.Source
+		}
 	}
 	return out, nil
 }
@@ -521,16 +527,22 @@ func (s *Store) People(ctx context.Context) ([]catalog.Person, error) {
 	if err != nil {
 		return nil, err
 	}
-	byPerson := map[string]map[string]string{}
+	byPerson, sources := map[string]map[string]string{}, map[string]map[string]string{}
 	for _, b := range bios {
 		if byPerson[b.PersonID] == nil {
 			byPerson[b.PersonID] = map[string]string{}
 		}
 		byPerson[b.PersonID][b.Language] = b.Bio
+		if b.Source != "" {
+			if sources[b.PersonID] == nil {
+				sources[b.PersonID] = map[string]string{}
+			}
+			sources[b.PersonID][b.Language] = b.Source
+		}
 	}
 	out := make([]catalog.Person, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Bios: byPerson[p.ID], Photo: p.Photo.String, TMDBID: p.TmdbID.Int64})
+		out = append(out, catalog.Person{ID: p.ID, Name: p.Name, Bio: p.Bio, Bios: byPerson[p.ID], BioSources: sources[p.ID], Photo: p.Photo.String, TMDBID: p.TmdbID.Int64})
 	}
 	return out, nil
 }

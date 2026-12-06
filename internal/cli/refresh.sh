@@ -35,6 +35,9 @@ done
 say "shelves: filmographies and missing titles' cards"
 "$ok" shelves # a failure (no internet) leaves the shelves as they were
 
+say "bios: from Wikipedia, in the languages people lack one in"
+"$ok" bios # a failure (no internet) leaves them for the next run
+
 say "catalog"
 "$ok" build || exit 1
 exit "$status"

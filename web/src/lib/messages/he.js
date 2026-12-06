@@ -212,6 +212,7 @@ export default {
   "trivia.more": ({ n }) => `עוד ${n}`,
   "trivia.less": 'פחות',
   "trivia.in-language": ({ language }) => `ב${language}`,
+  "bio.from-wikipedia": 'מתוך ויקיפדיה, האנציקלופדיה החופשית (CC BY-SA 4.0)',
   "trivia.from-wikipedia": 'הרקע מוויקיפדיה, האנציקלופדיה החופשית (CC BY-SA 4.0)',
   "trivia.read-all": 'הערך המלא',
   "trivia.facts-from": 'הנתונים מוויקינתונים',

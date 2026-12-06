@@ -1,0 +1,75 @@
+{
+  "note": "Wikidata's answer for the Hebrew Wikipedia articles about the fixture library's people (recorded 2026-12-06)",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/sparql",
+    "query": {
+      "query": "SELECT ?imdb ?article WHERE { VALUES ?imdb { \"nm0000134\" \"nm0000199\" \"nm0000520\" \"nm0186505\" \"nm0666739\" } ?p wdt:P345 ?imdb. ?article schema:about ?p; schema:isPartOf <https://he.wikipedia.org/>. }"
+    }
+  },
+  "response": {
+    "body": {
+      "head": {
+        "vars": [
+          "imdb",
+          "article"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "nm0186505"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%91%D7%A8%D7%99%D7%90%D7%9F_%D7%A7%D7%A8%D7%90%D7%A0%D7%A1%D7%98%D7%95%D7%9F"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "nm0000134"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%A8%D7%95%D7%91%D7%A8%D7%98_%D7%93%D7%94_%D7%A0%D7%99%D7%A8%D7%95"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "nm0000199"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%90%D7%9C_%D7%A4%D7%A6%27%D7%99%D7%A0%D7%95"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "nm0000520"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%9E%D7%99%D7%99%D7%A7%D7%9C_%D7%9E%D7%90%D7%9F_(%D7%91%D7%9E%D7%90%D7%99)"
+            }
+          },
+          {
+            "imdb": {
+              "type": "literal",
+              "value": "nm0666739"
+            },
+            "article": {
+              "type": "uri",
+              "value": "https://he.wikipedia.org/wiki/%D7%90%D7%A8%D7%95%D7%9F_%D7%A4%D7%95%D7%9C"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

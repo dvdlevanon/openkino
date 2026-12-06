@@ -210,8 +210,9 @@ type shelfDetail struct {
 // shelfPerson is who a person's shelf is about: their bio and how many
 // library titles they have in each role.
 type shelfPerson struct {
-	Bio   string         `json:"bio,omitempty"`
-	Roles map[string]int `json:"roles"`
+	Bio       string         `json:"bio,omitempty"`
+	BioSource string         `json:"bio_source,omitempty"`
+	Roles     map[string]int `json:"roles"`
 }
 
 func (l *library) shelfPersonOf(id string) *shelfPerson {
@@ -219,7 +220,7 @@ func (l *library) shelfPersonOf(id string) *shelfPerson {
 	if p == nil {
 		return nil
 	}
-	out := &shelfPerson{Bio: p.Bio, Roles: map[string]int{}}
+	out := &shelfPerson{Bio: p.Bio, BioSource: bioSource(p), Roles: map[string]int{}}
 	seen := map[string]bool{}
 	for _, c := range l.byPerson[id] {
 		if k := c.credit.Role + "|" + c.title.ID; !seen[k] {

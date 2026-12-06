@@ -56,6 +56,9 @@ say "shelves: filmographies and missing titles' cards"
 say "trivia: facts and articles titles lack"
 "$ok" trivia # a failure (no internet) leaves them for the next run
 
+say "bios: from Wikipedia, in the languages people lack one in"
+"$ok" bios # a failure (no internet) leaves them for the next run
+
 say "catalog"
 "$ok" build || exit 1
 

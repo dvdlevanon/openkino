@@ -27,7 +27,7 @@ func openStore(t *testing.T, path string) *Store {
 
 var (
 	deNiro = catalog.Person{ID: "nm0000134", Name: "Robert De Niro", Bio: "American actor.", Photo: "photo.jpg", TMDBID: 380,
-		Bios: map[string]string{"en": "American actor.", "he": "שחקן אמריקאי."}}
+		Bios: map[string]string{"en": "American actor.", "he": "שחקן אמריקאי."}, BioSources: map[string]string{"he": "https://he.wikipedia.org/wiki/x"}}
 	pacino  = catalog.Person{ID: "nm0000199", Name: "Al Pacino", TMDBID: 1158}
 	mann    = catalog.Person{ID: "nm0000520", Name: "Michael Mann", TMDBID: 638}
 	regency = catalog.Company{ID: "tmdb-508", Name: "Regency Enterprises", Logo: "logo.png"}

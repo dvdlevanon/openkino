@@ -245,17 +245,23 @@ func (q *Queries) InsertListTitle(ctx context.Context, arg InsertListTitleParams
 }
 
 const insertPersonBio = `-- name: InsertPersonBio :exec
-INSERT INTO person_bios (person_id, language, bio) VALUES (?1, ?2, ?3)
+INSERT INTO person_bios (person_id, language, bio, source) VALUES (?1, ?2, ?3, ?4)
 `
 
 type InsertPersonBioParams struct {
 	PersonID string
 	Language string
 	Bio      string
+	Source   string
 }
 
 func (q *Queries) InsertPersonBio(ctx context.Context, arg InsertPersonBioParams) error {
-	_, err := q.db.ExecContext(ctx, insertPersonBio, arg.PersonID, arg.Language, arg.Bio)
+	_, err := q.db.ExecContext(ctx, insertPersonBio,
+		arg.PersonID,
+		arg.Language,
+		arg.Bio,
+		arg.Source,
+	)
 	return err
 }
 

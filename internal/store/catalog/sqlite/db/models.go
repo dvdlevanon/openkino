@@ -121,6 +121,7 @@ type PersonBio struct {
 	PersonID string
 	Language string
 	Bio      string
+	Source   string
 }
 
 type Search struct {

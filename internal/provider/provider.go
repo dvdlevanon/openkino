@@ -29,10 +29,11 @@ const (
 	CapLists     = "lists"
 	CapCurated   = "curated"
 	CapTrivia    = "trivia"
+	CapBios      = "bios"
 )
 
 // Capabilities lists every capability in config order.
-var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia}
+var Capabilities = []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia, CapBios}
 
 // Errors a provider returns; anything else is treated as unavailable too.
 var (
@@ -329,6 +330,21 @@ type TriviaProvider interface {
 	// Trivia gives what it knows about the title with this IMDb id, in
 	// language; a title it does not know is ErrNotFound.
 	Trivia(ctx context.Context, imdbID, language string) (Trivia, error)
+}
+
+// Bio is a person's bio from an encyclopedia, and the page it is from.
+type Bio struct {
+	Text   string
+	Source string // the page's URL
+}
+
+// BioProvider gives people's bios from an encyclopedia.
+type BioProvider interface {
+	Provider
+	// Bios gives the bios it has in language of the people with these
+	// IMDb ids (nm…), by id; those it has none of are left out. None at
+	// all is an empty map, not an error.
+	Bios(ctx context.Context, imdbIDs []string, language string) (map[string]Bio, error)
 }
 
 // SubtitleProvider searches and downloads subtitles.

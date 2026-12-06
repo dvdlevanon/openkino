@@ -422,3 +422,14 @@ func credits(t *catalog.Title, role string) []catalog.Credit {
 	slices.SortStableFunc(out, func(a, b catalog.Credit) int { return a.BillingOrder - b.BillingOrder })
 	return out
 }
+
+// bioSource is where the bio a person is shown comes from: the link of
+// the article it is the lead of, or "" for the people provider's own.
+func bioSource(p *catalog.Person) string {
+	for lang, b := range p.Bios {
+		if b == p.Bio {
+			return p.BioSources[lang]
+		}
+	}
+	return ""
+}

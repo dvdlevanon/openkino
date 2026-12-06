@@ -136,7 +136,7 @@ func (b *builder) all() error {
 			b.problem(d, err)
 			continue
 		}
-		if err := b.st.PutPerson(b.ctx, catalog.Person{ID: p.ID, Name: p.Name, Bio: meta.PickString(p.Bio, langs), Bios: p.Bio, Photo: p.Photo, TMDBID: p.IDs.TMDB}); err != nil {
+		if err := b.st.PutPerson(b.ctx, catalog.Person{ID: p.ID, Name: p.Name, Bio: meta.PickString(p.Bio, langs), Bios: p.Bio, BioSources: p.BioSource, Photo: p.Photo, TMDBID: p.IDs.TMDB}); err != nil {
 			return err
 		}
 		b.people[p.ID] = true

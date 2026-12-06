@@ -197,7 +197,8 @@ type Person struct {
 	IDs         IDs               `json:"ids,omitzero"`
 	Name        string            `json:"name"`
 	AlsoKnownAs []string          `json:"also_known_as,omitempty"`
-	Bio         map[string]string `json:"bio,omitempty"` // by language
+	Bio         map[string]string `json:"bio,omitempty"`        // by language
+	BioSource   map[string]string `json:"bio_source,omitempty"` // by language: the article a bio is from (none: the people provider's)
 	Photo       string            `json:"photo,omitempty"`
 }
 

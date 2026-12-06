@@ -48,6 +48,7 @@ const (
 	CapLists     = "lists"
 	CapCurated   = "curated"
 	CapTrivia    = "trivia"
+	CapBios      = "bios"
 )
 
 // Config is a validated openkino.yaml with defaults applied.
@@ -127,6 +128,7 @@ type file struct {
 		Lists     []string `yaml:"lists"`
 		Curated   []string `yaml:"curated"`
 		Trivia    []string `yaml:"trivia"`
+		Bios      []string `yaml:"bios"`
 	} `yaml:"providers"`
 	ProviderSettings map[string]yaml.Node `yaml:"provider_settings"`
 	GC               struct {
@@ -257,6 +259,7 @@ func (f *file) validate() (*Config, []string) {
 			CapLists:     listOr(f.Providers.Lists, "imdb"),
 			CapCurated:   listOr(f.Providers.Curated, "wikidata"),
 			CapTrivia:    listOr(f.Providers.Trivia, "wikidata"),
+			CapBios:      listOr(f.Providers.Bios, "wikidata"),
 		},
 		ProviderSettings: map[string]Settings{},
 	}
@@ -327,7 +330,7 @@ func (f *file) validate() (*Config, []string) {
 		add("cli.width: %d must be at least %d", c.Width, minWidth)
 	}
 
-	for _, capability := range []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia} {
+	for _, capability := range []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia, CapBios} {
 		names := c.Providers[capability]
 		key := "providers." + capability
 		if len(names) == 0 {

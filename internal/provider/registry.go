@@ -73,6 +73,7 @@ type Set struct {
 	Lists     ListProvider
 	Curated   CuratedProvider
 	Trivia    TriviaProvider
+	Bios      BioProvider
 }
 
 // Build creates the providers named in a "providers:" config, each once even
@@ -107,6 +108,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	var lists []ListProvider
 	var curated []CuratedProvider
 	var trivia []TriviaProvider
+	var bios []BioProvider
 	for _, c := range Capabilities {
 		for _, name := range providers[c] {
 			p, gerr := get(name)
@@ -128,6 +130,8 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 				curated, err = appendAs(curated, p, c)
 			case CapTrivia:
 				trivia, err = appendAs(trivia, p, c)
+			case CapBios:
+				bios, err = appendAs(bios, p, c)
 			}
 			if err != nil {
 				return nil, err
@@ -141,6 +145,7 @@ func (r *Registry) Build(providers map[string][]string, deps func(name string) D
 	set.Lists = &ListChain{chain[ListProvider]{list: lists, cap: CapLists, log: logger}}
 	set.Curated = &CuratedChain{chain[CuratedProvider]{list: curated, cap: CapCurated, log: logger}}
 	set.Trivia = &TriviaChain{chain[TriviaProvider]{list: trivia, cap: CapTrivia, log: logger}}
+	set.Bios = &BioChain{chain[BioProvider]{list: bios, cap: CapBios, log: logger}}
 	return &set, nil
 }
 

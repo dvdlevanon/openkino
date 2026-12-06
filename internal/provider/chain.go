@@ -311,3 +311,43 @@ func (c *TriviaChain) Trivia(ctx context.Context, imdbID, language string) (Triv
 		return p.Trivia(ctx, imdbID, language)
 	})
 }
+
+// BioChain is a BioProvider over several, in priority order: each is
+// asked for the people the ones before had no bio of.
+type BioChain struct{ chain[BioProvider] }
+
+// Bios implements BioProvider.
+func (c *BioChain) Bios(ctx context.Context, imdbIDs []string, language string) (map[string]Bio, error) {
+	if len(c.list) == 0 {
+		return nil, fmt.Errorf("%s bios: %w", c.cap, ErrNoProviders)
+	}
+	out := map[string]Bio{}
+	left := imdbIDs
+	var failures []Failure
+	for _, p := range c.list {
+		if len(left) == 0 {
+			break
+		}
+		got, err := p.Bios(ctx, left, language)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			failures = append(failures, Failure{Provider: p.Name(), Err: err})
+			continue
+		}
+		var rest []string
+		for _, id := range left {
+			if b, ok := got[id]; ok && b.Text != "" {
+				out[id] = b
+			} else {
+				rest = append(rest, id)
+			}
+		}
+		left = rest
+	}
+	if len(failures) == len(c.list) {
+		return nil, &ChainError{Capability: c.cap, Op: "bios", Failures: failures}
+	}
+	return out, nil
+}

@@ -213,12 +213,15 @@ type Credit struct {
 
 // Person is someone in the credits.
 type Person struct {
-	ID     string
-	Name   string
-	Bio    string            // in the default language
-	Bios   map[string]string // by language
-	Photo  string            // file name in people/<id>/
-	TMDBID int64
+	ID   string
+	Name string
+	Bio  string            // in the default language
+	Bios map[string]string // by language
+	// BioSources are where bios come from, by language: an encyclopedia
+	// article's link; none for the people provider's own.
+	BioSources map[string]string
+	Photo      string // file name in people/<id>/
+	TMDBID     int64
 }
 
 // Company is a production company.

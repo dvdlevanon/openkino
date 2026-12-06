@@ -73,10 +73,10 @@ JOIN episodes e ON e.id = l.episode_id
 WHERE e.series_id = sqlc.arg(series_id) ORDER BY l.episode_id, l.language;
 
 -- name: ListPersonBios :many
-SELECT person_id, language, bio FROM person_bios ORDER BY person_id, language;
+SELECT person_id, language, bio, source FROM person_bios ORDER BY person_id, language;
 
 -- name: ListBiosOf :many
-SELECT language, bio FROM person_bios WHERE person_id = sqlc.arg(person_id) ORDER BY language;
+SELECT language, bio, source FROM person_bios WHERE person_id = sqlc.arg(person_id) ORDER BY language;
 
 -- name: ListFilmCredits :many
 SELECT * FROM filmographies ORDER BY person_id, tmdb_id, job;
