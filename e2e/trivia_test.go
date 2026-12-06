@@ -3,6 +3,7 @@ package e2e
 import (
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -67,13 +68,17 @@ func TestTrivia(t *testing.T) {
 			t.Errorf("trivia output lacks %q:\n%s", want, r.Stdout)
 		}
 	}
+	// Progress counts only the titles to look up, not those already done.
+	if !regexp.MustCompile(`trivia: \d+ of \d+ titles to look up`).MatchString(r.Stderr) || !regexp.MustCompile(`trivia: (\d+) of (\d+) titles looked up\n`).MatchString(r.Stderr) {
+		t.Errorf("progress:\n%s", r.Stderr)
+	}
 	doc, err := os.ReadFile(e.Path("library", "movies", "heat-1995-tt0113277", "meta.json"))
 	if err != nil || !strings.Contains(string(doc), `"trivia"`) || !strings.Contains(string(doc), "L.A. Takedown") {
 		t.Fatalf("meta.json: %v\n%s", err, doc)
 	}
 	// Again: nothing to ask (the fake fails the test on any request it
 	// has no answer for, and says nothing is done).
-	if r := e.Run("trivia"); r.Code != 0 || strings.Contains(r.Stdout, "added") {
+	if r := e.Run("trivia"); r.Code != 0 || strings.Contains(r.Stdout, "added") || strings.Contains(r.Stderr, "to look up") {
 		t.Errorf("second run: %s%s", r.Stdout, r.Stderr)
 	}
 	if r := e.Run("build"); r.Code != 0 {

@@ -88,6 +88,7 @@ func retry[T any](ctx context.Context, c *Client, fn func() (T, error)) (T, erro
 		if b := (*busy)(nil); errors.As(err, &b) && b.wait > wait {
 			wait = b.wait // the service said how long
 		}
+		c.log.Info("busy, asking again", "in", wait, "try", try+1, "of", Tries, "err", err)
 		select {
 		case <-ctx.Done():
 			return v, ctx.Err()

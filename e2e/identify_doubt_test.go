@@ -138,7 +138,7 @@ func TestQuestionsLast(t *testing.T) {
 			t.Errorf("no %q in:\n%s", q, r.Stderr)
 		}
 	}
-	if strings.Contains(r.Stderr, "of 3") {
+	if strings.Contains(r.Stderr, "of 3 ──") {
 		t.Errorf("counted a clear job:\n%s", r.Stderr)
 	}
 	for _, id := range []string{"heat-1995-tt0113277", "heat-1986-"} {

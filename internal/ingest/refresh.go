@@ -394,40 +394,98 @@ func (r *refresher) posters(dir, item, kind string, doc meta.Doc, info *meta.Tit
 func (e *Env) Trivia(ctx context.Context, targets []string, dryRun bool, say func(string)) Results {
 	r := &refresher{e: e, ctx: ctx, dry: dryRun, stopped: map[string]string{}, left: map[string]int{}}
 	titles := r.titles(targets)
-	start, last := e.Now(), e.Now()
-	for i, t := range titles {
-		r.trivia(t.dir, t.id, t.doc, t.info)
-		if now := e.Now(); say != nil && now.Sub(last) >= 10*time.Second {
+	// Count the titles to look up first, so progress and the time left
+	// are about them, not the titles that already have their trivia.
+	todo := 0
+	if say != nil && !dryRun {
+		for _, t := range titles {
+			if r.triviaDue(t.id, t.info) {
+				todo++
+			}
+		}
+		if todo > 0 {
+			say(fmt.Sprintf("%d of %d titles to look up", todo, len(titles)))
+		}
+	}
+	var start, last time.Time
+	looked := 0
+	for _, t := range titles {
+		if !r.trivia(t.dir, t.id, t.doc, t.info) {
+			continue
+		}
+		looked++
+		now := e.Now()
+		if start.IsZero() {
+			start, last = now, now
+		}
+		if say != nil && (now.Sub(last) >= 10*time.Second || looked == todo) {
 			last = now
-			left := now.Sub(start) / time.Duration(i+1) * time.Duration(len(titles)-i-1)
-			say(fmt.Sprintf("%d of %d titles checked, about %s left", i+1, len(titles), left.Round(time.Minute)))
+			line := fmt.Sprintf("%d of %d titles looked up", looked, max(todo, looked))
+			if looked < todo && looked > 1 {
+				per := now.Sub(start) / time.Duration(looked-1)
+				line += ", about " + timeLeft(per*time.Duration(todo-looked)) + " left"
+			}
+			say(line)
 		}
 	}
 	return r.finish()
 }
 
+// timeLeft is an estimate for reading: "under a minute", "7m", "1h20m".
+func timeLeft(d time.Duration) string {
+	if d < time.Minute {
+		return "under a minute"
+	}
+	m := int(d.Round(time.Minute).Minutes())
+	switch {
+	case m < 60:
+		return fmt.Sprintf("%dm", m)
+	case m%60 == 0:
+		return fmt.Sprintf("%dh", m/60)
+	}
+	return fmt.Sprintf("%dh%dm", m/60, m%60)
+}
+
+// triviaDue tells whether a title lacks trivia in a language whose last
+// search is not waiting, without counting or recording anything.
+func (r *refresher) triviaDue(item string, info *meta.TitleInfo) bool {
+	if titleRef(info).IMDb == "" {
+		return false
+	}
+	for _, l := range r.e.Cfg.MetadataLangs {
+		if _, ok := info.Trivia[l]; ok {
+			continue
+		}
+		if next, err := r.e.waiting(r.ctx, item, state.LookupTrivia, l); err == nil && next.IsZero() {
+			return true
+		}
+	}
+	return false
+}
+
 // trivia fills a title's missing trivia, every language it lacks in one
-// lookup. Only a title with an IMDb id can be looked up.
-func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo) {
+// lookup, and reports whether it looked. Only a title with an IMDb id can
+// be looked up.
+func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo) bool {
 	e := r.e
 	imdb := titleRef(info).IMDb
 	if imdb == "" {
-		return
+		return false
 	}
 	has := func(l string) bool { _, ok := info.Trivia[l]; return ok }
 	want, ok := r.due(item, refreshTrivia, provider.CapTrivia, state.LookupTrivia, e.Cfg.MetadataLangs, has)
 	if !ok {
-		return
+		return false
 	}
 	set, err := e.Providers(r.ctx, provider.CapTrivia)
 	if err != nil {
 		r.failed(item, refreshTrivia, provider.CapTrivia, err)
-		return
+		return true
 	}
 	got, err := set.Trivia.Trivia(r.ctx, imdb, want)
 	if err != nil && !errors.Is(err, provider.ErrNotFound) {
 		r.failed(item, refreshTrivia, provider.CapTrivia, err)
-		return
+		return true
 	}
 	var added []string
 	asked := want
@@ -450,6 +508,7 @@ func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo)
 		}
 		return nil
 	})
+	return true
 }
 
 func triviaOf(t provider.Trivia) meta.Trivia {
