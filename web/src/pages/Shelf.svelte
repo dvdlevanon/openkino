@@ -41,6 +41,16 @@
     ? t('shelves.about.' + list, { decade: Number(sh.args?.decade), genre: sh.args?.genre ? genreName(sh.args.genre) : '' })
     : '');
   const sources = $derived(list ? listSources(list, sh.args) : []);
+  // A person's shelf says who they are: the shelf's role first, then the
+  // others they have here, most titles first; the bio, folded when long.
+  const who = $derived.by(() => {
+    if (!sh?.person) return null;
+    const r = sh.person.roles || {};
+    const roles = Object.keys(r).filter((k) => has('role.' + k))
+      .sort((a, b) => Number(b === sh.kind) - Number(a === sh.kind) || r[b] - r[a]);
+    return { bio: sh.person.bio || '', roles: roles.map((k) => t('shelves.who.role', { role: t('role.' + k), n: r[k] })) };
+  });
+  let more = $state(false);
   const items = $derived(sh ? sh.items.filter((it) => !it.unwanted) : []);
   const unwanted = $derived(sh ? sh.items.filter((it) => it.unwanted) : []);
   const crumbs = $derived([
@@ -79,7 +89,17 @@
           <span class="muted">· {sh.complete ? t('shelves.complete') : t('shelves.missing-n', { n: sh.want })}</span>
         </p>
         {#if sh.gold}<p class="goldnote">{t('shelves.gold')}</p>{/if}
-        {#if sh.args?.person_id}<a class="who" href={links.person(sh.args.person_id)} data-person-link>{t('links.person', { name: sh.args.name })}</a>{/if}
+        {#if who}
+          <section class="about person" data-who={sh.args.person_id}>
+            <h2>{t('shelves.who', { name: sh.args.name })}</h2>
+            {#if who.roles.length}<p class="roles">{who.roles.join(' · ')}</p>{/if}
+            {#if who.bio}
+              <p class="bio" class:folded={!more} dir="auto">{who.bio}</p>
+              {#if who.bio.length > 360}<button class="morebtn" onclick={() => (more = !more)} aria-expanded={more}>{more ? t('shelves.who.less') : t('shelves.who.more')}</button>{/if}
+            {/if}
+            <a class="who" href={links.person(sh.args.person_id)} data-person-link>{t('links.person', { name: sh.args.name })}</a>
+          </section>
+        {:else if sh.args?.person_id}<a class="who" href={links.person(sh.args.person_id)} data-person-link>{t('links.person', { name: sh.args.name })}</a>{/if}
         {#if about}
           <section class="about" data-about={list}>
             <h2>{t('shelves.about')}</h2>
@@ -207,6 +227,11 @@
   .about h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
   .about p { margin: 0 0 10px; line-height: 1.55; }
   .about .small { font-size: 13px; }
+  .person { display: flex; flex-direction: column; align-items: flex-start; }
+  .person .roles { font-weight: 600; }
+  .person .bio { white-space: pre-line; color: var(--soft); }
+  .person .bio.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
+  .morebtn { background: none; border: 0; padding: 0; margin: -4px 0 10px; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 32px; }
   .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 14px; }
   .sources a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; text-decoration: none; }
   .sources a:hover { text-decoration: underline; }

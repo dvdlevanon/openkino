@@ -156,6 +156,10 @@ type shelfDetailJSON struct {
 		Title    *summaryJSON `json:"title"`
 		Missing  *missingJSON `json:"missing"`
 	} `json:"items"`
+	Person *struct {
+		Bio   string         `json:"bio"`
+		Roles map[string]int `json:"roles"`
+	} `json:"person"`
 }
 
 type shelvesJSON struct {
@@ -203,6 +207,10 @@ func TestAPIShelves(t *testing.T) {
 	}
 	if strings.Join(order, " ") != "tt0083190 tt0113277 missing:tt0140352 tt0369339" {
 		t.Fatalf("items: %v", order)
+	}
+	// Who the shelf is about: the bio, and their titles in the library by role.
+	if d.Person == nil || !strings.HasPrefix(d.Person.Bio, "Michael Kenneth Mann") || d.Person.Roles["director"] != 3 {
+		t.Errorf("Mann: %+v", d.Person)
 	}
 	ins := d.Items[2].Missing
 	if ins.Title != "The Insider" || ins.Year != 1999 || ins.TMDBID != 9008 || ins.Poster["200"] == "" {
@@ -293,6 +301,9 @@ func TestUIShelves(t *testing.T) {
 	b.wait(`location.pathname === "/shelf/director-nm0000520"`)
 	b.wait(`document.querySelectorAll('[data-owned]').length === 3 && !!document.querySelector('[data-missing="tt0140352"]')`)
 	b.see("Films directed by Michael Mann")
+	// Who he is: his roles, his bio, and his page.
+	b.wait(`/^Michael Kenneth Mann/.test(document.querySelector('[data-who] .bio')?.textContent || "")`)
+	b.see("Director of 3 titles here")
 
 	b.click(`[data-missing="tt0140352"]`)
 	b.wait(`!!document.querySelector('[data-details="tt0140352"]')`)

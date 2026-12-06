@@ -203,7 +203,31 @@ type shelfItem struct {
 
 type shelfDetail struct {
 	shelfCard
-	Items []shelfItem `json:"items"`
+	Items  []shelfItem  `json:"items"`
+	Person *shelfPerson `json:"person,omitempty"` // a person's shelf: who they are
+}
+
+// shelfPerson is who a person's shelf is about: their bio and how many
+// library titles they have in each role.
+type shelfPerson struct {
+	Bio   string         `json:"bio,omitempty"`
+	Roles map[string]int `json:"roles"`
+}
+
+func (l *library) shelfPersonOf(id string) *shelfPerson {
+	p := l.people[id]
+	if p == nil {
+		return nil
+	}
+	out := &shelfPerson{Bio: p.Bio, Roles: map[string]int{}}
+	seen := map[string]bool{}
+	for _, c := range l.byPerson[id] {
+		if k := c.credit.Role + "|" + c.title.ID; !seen[k] {
+			seen[k] = true
+			out.Roles[c.credit.Role]++
+		}
+	}
+	return out
 }
 
 func (l *library) shelfCardOf(sh shelf.Shelf, wt *watching) shelfCard {
@@ -374,6 +398,9 @@ func (s *Server) getShelf(w http.ResponseWriter, r *http.Request) {
 	}
 	sh := shelves[i]
 	d := shelfDetail{shelfCard: lib.shelfCardOf(sh, wt), Items: []shelfItem{}}
+	if sh.PersonID != "" {
+		d.Person = lib.shelfPersonOf(sh.PersonID)
+	}
 	for _, it := range sh.Items {
 		x := shelfItem{Owned: it.Owned, Gold: it.Gold, Unwanted: it.Unwanted}
 		if t := lib.titles[it.TitleID]; it.Owned && t != nil {
