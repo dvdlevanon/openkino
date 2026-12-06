@@ -302,14 +302,45 @@ func (c *CuratedChain) Curated(ctx context.Context) ([]Curated, error) {
 	})
 }
 
-// TriviaChain is a TriviaProvider over several, in priority order.
+// TriviaChain is a TriviaProvider over several, in priority order: each
+// is asked about the titles the ones before knew nothing about.
 type TriviaChain struct{ chain[TriviaProvider] }
 
-// Trivia implements TriviaProvider.
-func (c *TriviaChain) Trivia(ctx context.Context, imdbID string, languages []string) (map[string]Trivia, error) {
-	return try(ctx, &c.chain, "trivia", func(r map[string]Trivia) bool { return len(r) == 0 }, func(p TriviaProvider) (map[string]Trivia, error) {
-		return p.Trivia(ctx, imdbID, languages)
-	})
+// Trivia implements TriviaProvider. It fails only when every provider
+// asked failed.
+func (c *TriviaChain) Trivia(ctx context.Context, imdbIDs, languages []string) (map[string]map[string]Trivia, error) {
+	if len(c.list) == 0 {
+		return nil, fmt.Errorf("%s trivia: %w", c.cap, ErrNoProviders)
+	}
+	out := map[string]map[string]Trivia{}
+	left := imdbIDs
+	var failures []Failure
+	for _, p := range c.list {
+		if len(left) == 0 {
+			break
+		}
+		got, err := p.Trivia(ctx, left, languages)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			failures = append(failures, Failure{Provider: p.Name(), Err: err})
+			continue
+		}
+		var rest []string
+		for _, id := range left {
+			if t, ok := got[id]; ok && len(t) > 0 {
+				out[id] = t
+			} else {
+				rest = append(rest, id)
+			}
+		}
+		left = rest
+	}
+	if len(failures) == len(c.list) {
+		return nil, &ChainError{Capability: c.cap, Op: "trivia", Failures: failures}
+	}
+	return out, nil
 }
 
 // BioChain is a BioProvider over several, in priority order: each is

@@ -83,8 +83,9 @@ provider_settings:
     base_url: %s
   wikidata:
     base_url: %s
+    api_url: %s
     wikipedia_url: %s/wikipedia/{lang}
-`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL, e.CuratedURL, e.CuratedURL)
+`, fakes.TMDBAPIKey, e.TMDB.URL(), e.Subs.URL(), fakes.OpenSubtitlesAPIKey, e.ListsURL, e.CuratedURL, e.CuratedURL, e.CuratedURL)
 }
 
 // WriteConfig replaces the root's openkino.yaml.

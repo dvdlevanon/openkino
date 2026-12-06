@@ -1,0 +1,266 @@
+{
+  "note": "Wikidata's API for Heat and Breaking Bad (trimmed to the facts trivia reads; recorded 2026-12-06)",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/w/api.php",
+    "query": {
+      "action": "wbgetentities",
+      "ids": "Q125019989|Q133248754|Q133255718|Q13476486|Q1522|Q16739|Q3025728|Q3473898|Q34804|Q387047|Q47164|Q65|Q7243511|Q838121|Q917117|Q989439|Q99",
+      "props": "labels"
+    }
+  },
+  "response": {
+    "body": {
+      "entities": {
+        "Q125019989": {
+          "id": "Q125019989",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Heat 2"
+            }
+          },
+          "type": "item"
+        },
+        "Q133248754": {
+          "id": "Q133248754",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "308 Negra Arroyo Lane"
+            }
+          },
+          "type": "item"
+        },
+        "Q133255718": {
+          "id": "Q133255718",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "3828 Piermont Drive Northeast"
+            }
+          },
+          "type": "item"
+        },
+        "Q13476486": {
+          "id": "Q13476486",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "TCA Award for Individual Achievement in Drama"
+            },
+            "he": {
+              "language": "he",
+              "value": "פרסי איגוד מבקרי הטלוויזיה למשחק הטוב ביותר"
+            }
+          },
+          "type": "item"
+        },
+        "Q1522": {
+          "id": "Q1522",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "New Mexico"
+            },
+            "he": {
+              "language": "he",
+              "value": "ניו מקסיקו"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "New Mexico"
+            }
+          },
+          "type": "item"
+        },
+        "Q16739": {
+          "id": "Q16739",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Long Beach"
+            },
+            "he": {
+              "language": "he",
+              "value": "לונג ביץ'"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "Long Beach"
+            }
+          },
+          "type": "item"
+        },
+        "Q3025728": {
+          "id": "Q3025728",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Satellite Award for Best Television Series – Drama"
+            },
+            "he": {
+              "language": "he",
+              "value": "פרס סטלייט לסדרת הדרמה הטובה ביותר"
+            }
+          },
+          "type": "item"
+        },
+        "Q3473898": {
+          "id": "Q3473898",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Satellite Award for Best Actor – Television Series Drama"
+            },
+            "he": {
+              "language": "he",
+              "value": "פרס סטלייט לשחקן הטוב ביותר – סדרת דרמה"
+            }
+          },
+          "type": "item"
+        },
+        "Q34804": {
+          "id": "Q34804",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Albuquerque"
+            },
+            "he": {
+              "language": "he",
+              "value": "אלבקרקי"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "Albuquerque"
+            }
+          },
+          "type": "item"
+        },
+        "Q387047": {
+          "id": "Q387047",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Malibu"
+            },
+            "he": {
+              "language": "he",
+              "value": "מאליבו"
+            }
+          },
+          "type": "item"
+        },
+        "Q47164": {
+          "id": "Q47164",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Santa Monica"
+            },
+            "he": {
+              "language": "he",
+              "value": "סנטה מוניקה"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "Santa Monica"
+            }
+          },
+          "type": "item"
+        },
+        "Q65": {
+          "id": "Q65",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Los Angeles"
+            },
+            "he": {
+              "language": "he",
+              "value": "לוס אנג'לס"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "Los Angeles"
+            }
+          },
+          "type": "item"
+        },
+        "Q7243511": {
+          "id": "Q7243511",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Primetime Emmy Award for Outstanding Single-Camera Picture Editing for a Drama Series"
+            }
+          },
+          "type": "item"
+        },
+        "Q838121": {
+          "id": "Q838121",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Peabody Awards"
+            },
+            "he": {
+              "language": "he",
+              "value": "פרס פיבודי"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "Peabody Awards"
+            }
+          },
+          "type": "item"
+        },
+        "Q917117": {
+          "id": "Q917117",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "L.A. Takedown"
+            }
+          },
+          "type": "item"
+        },
+        "Q989439": {
+          "id": "Q989439",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "Primetime Emmy Award for Outstanding Lead Actor in a Drama Series"
+            },
+            "he": {
+              "language": "he",
+              "value": "פרס אמי לשחקן הטוב ביותר בסדרת דרמה"
+            }
+          },
+          "type": "item"
+        },
+        "Q99": {
+          "id": "Q99",
+          "labels": {
+            "en": {
+              "language": "en",
+              "value": "California"
+            },
+            "he": {
+              "language": "he",
+              "value": "קליפורניה"
+            },
+            "mul": {
+              "language": "mul",
+              "value": "California"
+            }
+          },
+          "type": "item"
+        }
+      },
+      "success": 1
+    }
+  }
+}

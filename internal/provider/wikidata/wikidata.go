@@ -33,6 +33,10 @@ const Name = "wikidata"
 // DefaultBaseURL is Wikidata's query service.
 const DefaultBaseURL = "https://query.wikidata.org"
 
+// DefaultAPIURL is Wikidata's own site, whose API (/w/api.php) reads
+// items without the query service's limit on work.
+const DefaultAPIURL = "https://www.wikidata.org"
+
 // DefaultWikipediaURL is where each language's Wikipedia is.
 const DefaultWikipediaURL = "https://{lang}.wikipedia.org"
 
@@ -52,6 +56,9 @@ type Settings struct {
 	// WikipediaURL is where a language's Wikipedia is, {lang} standing
 	// for the language: https://{lang}.wikipedia.org by default.
 	WikipediaURL string `yaml:"wikipedia_url"`
+	// APIURL is Wikidata's site, whose API trivia reads:
+	// https://www.wikidata.org by default.
+	APIURL string `yaml:"api_url"`
 }
 
 // How a list is ordered.
@@ -95,10 +102,14 @@ func (l list) Query() string {
 // Client queries Wikidata.
 type Client struct {
 	base  string
+	api   string // Wikidata's API site
 	wiki  string // Wikipedia, with {lang}
 	http  *http.Client
 	log   *slog.Logger
 	pause time.Duration // before trying a list again
+	// currency is the ISO code of each currency item met (one client
+	// is used by one step at a time).
+	currency map[string]string
 }
 
 // Tries is how many times a list is asked for before it is left out: the
@@ -135,6 +146,14 @@ func New(d provider.Deps) (*Client, error) {
 		}
 		wiki = strings.TrimSuffix(s.WikipediaURL, "/")
 	}
+	api := DefaultAPIURL
+	if s.APIURL != "" {
+		u, err := url.Parse(s.APIURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("provider_settings.wikidata.api_url: %q is not an http(s) URL", s.APIURL)
+		}
+		api = strings.TrimSuffix(s.APIURL, "/")
+	}
 	hc := &http.Client{Timeout: 2 * time.Minute}
 	if d.HTTP != nil {
 		hc.Transport = d.HTTP.Transport
@@ -143,7 +162,7 @@ func New(d provider.Deps) (*Client, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Client{base: base, wiki: wiki, http: hc, log: log, pause: 10 * time.Second}, nil
+	return &Client{base: base, api: api, wiki: wiki, http: hc, log: log, pause: 10 * time.Second}, nil
 }
 
 // Name implements provider.Provider.

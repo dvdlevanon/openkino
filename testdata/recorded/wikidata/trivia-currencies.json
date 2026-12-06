@@ -1,0 +1,69 @@
+{
+  "note": "Wikidata's API for Heat and Breaking Bad (trimmed to the facts trivia reads; recorded 2026-12-06)",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/w/api.php",
+    "query": {
+      "action": "wbgetentities",
+      "ids": "Q4917",
+      "props": "claims"
+    }
+  },
+  "response": {
+    "body": {
+      "entities": {
+        "Q4917": {
+          "claims": {
+            "P498": [
+              {
+                "id": "q4917$cbc725a1-4931-a1b7-0fbe-a08e1b9b7024",
+                "mainsnak": {
+                  "datatype": "external-id",
+                  "datavalue": {
+                    "type": "string",
+                    "value": "USD"
+                  },
+                  "hash": "599606a2956e2296a921cf2f325f21449f9daac8",
+                  "property": "P498",
+                  "snaktype": "value"
+                },
+                "rank": "normal",
+                "references": [
+                  {
+                    "hash": "841f8bf5de36dbe919240d8e83f1cb8a24aa883a",
+                    "snaks": {
+                      "P248": [
+                        {
+                          "datatype": "wikibase-item",
+                          "datavalue": {
+                            "type": "wikibase-entityid",
+                            "value": {
+                              "entity-type": "item",
+                              "id": "Q37431",
+                              "numeric-id": 37431
+                            }
+                          },
+                          "hash": "f11458d65e66d08ce89e5a436acf59d539932e04",
+                          "property": "P248",
+                          "snaktype": "value"
+                        }
+                      ]
+                    },
+                    "snaks-order": [
+                      "P248"
+                    ]
+                  }
+                ],
+                "type": "statement"
+              }
+            ]
+          },
+          "id": "Q4917",
+          "type": "item"
+        }
+      },
+      "success": 1
+    }
+  }
+}

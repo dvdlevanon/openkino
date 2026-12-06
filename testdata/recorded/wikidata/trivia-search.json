@@ -1,0 +1,34 @@
+{
+  "note": "Wikidata's API for Heat and Breaking Bad (trimmed to the facts trivia reads; recorded 2026-12-06)",
+  "public": true,
+  "request": {
+    "method": "GET",
+    "path": "/w/api.php",
+    "query": {
+      "list": "search",
+      "srsearch": "haswbstatement:P345=tt0113277|P345=tt0903747"
+    }
+  },
+  "response": {
+    "body": {
+      "batchcomplete": true,
+      "query": {
+        "search": [
+          {
+            "ns": 0,
+            "pageid": 1424,
+            "title": "Q1079"
+          },
+          {
+            "ns": 0,
+            "pageid": 44443,
+            "title": "Q42198"
+          }
+        ],
+        "searchinfo": {
+          "totalhits": 2
+        }
+      }
+    }
+  }
+}

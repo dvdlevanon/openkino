@@ -324,13 +324,13 @@ type Trivia struct {
 	Article *Article // nil when there is none in that language
 }
 
-// TriviaProvider gives facts and background about a title.
+// TriviaProvider gives facts and background about titles.
 type TriviaProvider interface {
 	Provider
-	// Trivia gives what it knows about the title with this IMDb id in
-	// each of languages, by language (a language it knows nothing in is
-	// left out); a title it knows nothing about is ErrNotFound.
-	Trivia(ctx context.Context, imdbID string, languages []string) (map[string]Trivia, error)
+	// Trivia gives what it knows about the titles with these IMDb ids in
+	// each of languages: by IMDb id, then by language. A title or a
+	// language it knows nothing about is left out.
+	Trivia(ctx context.Context, imdbIDs, languages []string) (map[string]map[string]Trivia, error)
 }
 
 // Bio is a person's bio from an encyclopedia, and the page it is from.

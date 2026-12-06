@@ -39,11 +39,11 @@ func (e *Env) Refresh(ctx context.Context, targets []string, dryRun bool) Result
 	for _, t := range titles {
 		r.text(t.dir, t.id, t.kind, t.doc, t.info, meta.IDs{})
 		r.posters(t.dir, t.id, t.kind, t.doc, t.info)
-		r.trivia(t.dir, t.id, t.doc, t.info)
 		for _, ep := range t.episodes {
 			r.text(ep.dir, ep.doc.ID, meta.KindEpisode, ep.doc, nil, titleRef(t.info))
 		}
 	}
+	r.triviaAll(titles, nil)
 	people := map[string]bool{}
 	for _, t := range titles {
 		for _, c := range t.info.Credits {
@@ -393,43 +393,83 @@ func (r *refresher) posters(dir, item, kind string, doc meta.Doc, info *meta.Tit
 // reports progress, a line at most every 10 seconds.
 func (e *Env) Trivia(ctx context.Context, targets []string, dryRun bool, say func(string)) Results {
 	r := &refresher{e: e, ctx: ctx, dry: dryRun, stopped: map[string]string{}, left: map[string]int{}}
-	titles := r.titles(targets)
-	// Count the titles to look up first, so progress and the time left
-	// are about them, not the titles that already have their trivia.
-	todo := 0
-	if say != nil && !dryRun {
-		for _, t := range titles {
-			if r.triviaDue(t.id, t.info) {
-				todo++
-			}
+	r.triviaAll(r.titles(targets), say)
+	return r.finish()
+}
+
+// triviaAll looks up the trivia these titles lack, triviaChunk at a time.
+func (r *refresher) triviaAll(titles []refreshTitle, say func(string)) {
+	e, ctx := r.e, r.ctx
+	type job struct {
+		t    refreshTitle
+		imdb string
+		want []string
+	}
+	var todo []job
+	for _, t := range titles {
+		imdb := titleRef(t.info).IMDb
+		if imdb == "" {
+			continue // only a title with an IMDb id can be looked up
 		}
-		if todo > 0 {
-			say(fmt.Sprintf("%d of %d titles to look up", todo, len(titles)))
+		has := func(l string) bool { _, ok := t.info.Trivia[l]; return ok }
+		if want, ok := r.due(t.id, refreshTrivia, provider.CapTrivia, state.LookupTrivia, e.Cfg.MetadataLangs, has); ok {
+			todo = append(todo, job{t, imdb, want})
 		}
 	}
-	var start, last time.Time
-	looked := 0
-	for _, t := range titles {
-		if !r.trivia(t.dir, t.id, t.doc, t.info) {
+	if len(todo) == 0 {
+		return
+	}
+	if say != nil {
+		say(fmt.Sprintf("%d of %d titles to look up", len(todo), len(titles)))
+	}
+	set, err := e.Providers(ctx, provider.CapTrivia)
+	if err != nil {
+		for _, j := range todo {
+			r.failed(j.t.id, refreshTrivia, provider.CapTrivia, err)
+		}
+		return
+	}
+	start, last, looked := e.Now(), e.Now(), 0
+	for chunk := range slices.Chunk(todo, triviaChunk) {
+		if _, stopped := r.stopped[provider.CapTrivia]; stopped || ctx.Err() != nil {
+			r.left[provider.CapTrivia] += len(chunk)
 			continue
 		}
-		looked++
-		now := e.Now()
-		if start.IsZero() {
-			start, last = now, now
+		var ids, langs []string
+		for _, j := range chunk {
+			ids = append(ids, j.imdb)
+			for _, l := range j.want {
+				if !slices.Contains(langs, l) {
+					langs = append(langs, l)
+				}
+			}
 		}
-		if say != nil && (now.Sub(last) >= 10*time.Second || looked == todo) {
+		got, err := set.Trivia.Trivia(ctx, ids, langs)
+		if err != nil {
+			for _, j := range chunk {
+				r.failed(j.t.id, refreshTrivia, provider.CapTrivia, err)
+			}
+			continue
+		}
+		for _, j := range chunk {
+			r.saveTrivia(j.t, j.want, got[j.imdb])
+		}
+		looked += len(chunk)
+		if now := e.Now(); say != nil && (now.Sub(last) >= 10*time.Second || looked == len(todo)) {
 			last = now
-			line := fmt.Sprintf("%d of %d titles looked up", looked, max(todo, looked))
-			if looked < todo && looked > 1 {
-				per := now.Sub(start) / time.Duration(looked-1)
-				line += ", about " + timeLeft(per*time.Duration(todo-looked)) + " left"
+			line := fmt.Sprintf("%d of %d titles looked up", looked, len(todo))
+			if looked < len(todo) {
+				line += ", about " + timeLeft(now.Sub(start)/time.Duration(looked)*time.Duration(len(todo)-looked)) + " left"
 			}
 			say(line)
 		}
 	}
-	return r.finish()
 }
+
+// triviaChunk is how many titles Trivia asks about at once: their trivia
+// is saved and their searches recorded before the next ones, so a stop
+// keeps what was found.
+const triviaChunk = 50
 
 // timeLeft is an estimate for reading: "under a minute", "7m", "1h20m".
 func timeLeft(d time.Duration) string {
@@ -446,69 +486,31 @@ func timeLeft(d time.Duration) string {
 	return fmt.Sprintf("%dh%dm", m/60, m%60)
 }
 
-// triviaDue tells whether a title lacks trivia in a language whose last
-// search is not waiting, without counting or recording anything.
-func (r *refresher) triviaDue(item string, info *meta.TitleInfo) bool {
-	if titleRef(info).IMDb == "" {
-		return false
-	}
-	for _, l := range r.e.Cfg.MetadataLangs {
-		if _, ok := info.Trivia[l]; ok {
-			continue
-		}
-		if next, err := r.e.waiting(r.ctx, item, state.LookupTrivia, l); err == nil && next.IsZero() {
-			return true
-		}
-	}
-	return false
-}
-
-// trivia fills a title's missing trivia, every language it lacks in one
-// lookup, and reports whether it looked. Only a title with an IMDb id can
-// be looked up.
-func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo) bool {
-	e := r.e
-	imdb := titleRef(info).IMDb
-	if imdb == "" {
-		return false
-	}
+// saveTrivia keeps what was found of a title's trivia in the languages it
+// wanted, and records each language's search.
+func (r *refresher) saveTrivia(t refreshTitle, want []string, got map[string]provider.Trivia) {
+	e, info := r.e, t.info
 	has := func(l string) bool { _, ok := info.Trivia[l]; return ok }
-	want, ok := r.due(item, refreshTrivia, provider.CapTrivia, state.LookupTrivia, e.Cfg.MetadataLangs, has)
-	if !ok {
-		return false
-	}
-	set, err := e.Providers(r.ctx, provider.CapTrivia)
-	if err != nil {
-		r.failed(item, refreshTrivia, provider.CapTrivia, err)
-		return true
-	}
-	got, err := set.Trivia.Trivia(r.ctx, imdb, want)
-	if err != nil && !errors.Is(err, provider.ErrNotFound) {
-		r.failed(item, refreshTrivia, provider.CapTrivia, err)
-		return true
-	}
 	var added []string
-	asked := want
 	for _, l := range want {
-		t, ok := got[l]
+		x, ok := got[l]
 		if !ok {
 			continue
 		}
 		if info.Trivia == nil {
 			info.Trivia = map[string]meta.Trivia{}
 		}
-		info.Trivia[l] = triviaOf(t)
+		info.Trivia[l] = triviaOf(x)
 		added = append(added, l)
 	}
-	r.save(item, refreshTrivia, filepath.Join(dir, meta.FileName), doc, added, asked, func() error {
-		for _, l := range asked {
-			if err := e.recordLookup(r.ctx, item, state.LookupTrivia, l, has(l)); err != nil {
+	r.save(t.id, refreshTrivia, filepath.Join(t.dir, meta.FileName), t.doc, added, want, func() error {
+		for _, l := range want {
+			if err := e.recordLookup(r.ctx, t.id, state.LookupTrivia, l, has(l)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	return true
 }
 
 func triviaOf(t provider.Trivia) meta.Trivia {
