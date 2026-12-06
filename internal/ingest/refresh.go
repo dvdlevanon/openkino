@@ -389,17 +389,25 @@ func (r *refresher) posters(dir, item, kind string, doc meta.Doc, info *meta.Tit
 // Trivia fetches the facts and articles library titles (all, or those
 // targets name) lack in a metadata language, as Refresh does with the
 // rest: a search that found nothing waits LookupWait. ingest.sh runs it,
-// so titles added before trivia existed get theirs with no command.
-func (e *Env) Trivia(ctx context.Context, targets []string, dryRun bool) Results {
+// so titles added before trivia existed get theirs with no command. say
+// reports progress, a line at most every 10 seconds.
+func (e *Env) Trivia(ctx context.Context, targets []string, dryRun bool, say func(string)) Results {
 	r := &refresher{e: e, ctx: ctx, dry: dryRun, stopped: map[string]string{}, left: map[string]int{}}
-	for _, t := range r.titles(targets) {
+	titles := r.titles(targets)
+	start, last := e.Now(), e.Now()
+	for i, t := range titles {
 		r.trivia(t.dir, t.id, t.doc, t.info)
+		if now := e.Now(); say != nil && now.Sub(last) >= 10*time.Second {
+			last = now
+			left := now.Sub(start) / time.Duration(i+1) * time.Duration(len(titles)-i-1)
+			say(fmt.Sprintf("%d of %d titles checked, about %s left", i+1, len(titles), left.Round(time.Minute)))
+		}
 	}
 	return r.finish()
 }
 
-// trivia fills a title's missing trivia, one language at a time. Only a
-// title with an IMDb id can be looked up.
+// trivia fills a title's missing trivia, every language it lacks in one
+// lookup. Only a title with an IMDb id can be looked up.
 func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo) {
 	e := r.e
 	imdb := titleRef(info).IMDb
@@ -416,15 +424,16 @@ func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo)
 		r.failed(item, refreshTrivia, provider.CapTrivia, err)
 		return
 	}
-	var added, asked []string
+	got, err := set.Trivia.Trivia(r.ctx, imdb, want)
+	if err != nil && !errors.Is(err, provider.ErrNotFound) {
+		r.failed(item, refreshTrivia, provider.CapTrivia, err)
+		return
+	}
+	var added []string
+	asked := want
 	for _, l := range want {
-		t, err := set.Trivia.Trivia(r.ctx, imdb, l)
-		if err != nil && !errors.Is(err, provider.ErrNotFound) {
-			r.failed(item, refreshTrivia, provider.CapTrivia, err)
-			break // the languages asked so far are kept and recorded
-		}
-		asked = append(asked, l)
-		if err != nil {
+		t, ok := got[l]
+		if !ok {
 			continue
 		}
 		if info.Trivia == nil {
@@ -432,9 +441,6 @@ func (r *refresher) trivia(dir, item string, doc meta.Doc, info *meta.TitleInfo)
 		}
 		info.Trivia[l] = triviaOf(t)
 		added = append(added, l)
-	}
-	if len(asked) == 0 {
-		return
 	}
 	r.save(item, refreshTrivia, filepath.Join(dir, meta.FileName), doc, added, asked, func() error {
 		for _, l := range asked {

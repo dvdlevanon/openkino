@@ -6,16 +6,24 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 )
 
-// SlowCall is how long an outside call takes before its line is a warning.
+// SlowCall is how long an outside call takes before its line says slow.
+// Slowness alone is no warning: some services (Wikidata) are always slow.
 const SlowCall = 5 * time.Second
+
+// MaxValue is how much of a query parameter's value a line shows: a long
+// one (a SPARQL query) is cut, so a line stays readable.
+const MaxValue = 120
 
 // Transport logs every outside HTTP call (TMDB, OpenSubtitles…) once its
 // body is read or closed: method, URL with secrets taken out, status,
-// time and size. Failures and slow calls are warnings.
+// time and size, the query readable and each long value cut. Failures
+// are warnings.
 func Transport(base http.RoundTripper, log *slog.Logger) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
@@ -31,7 +39,7 @@ type transport struct {
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
 	resp, err := t.base.RoundTrip(req)
-	call := req.Method + " " + RedactURL(req.URL)
+	call := req.Method + " " + logURL(req.URL)
 	if err != nil {
 		t.log.Warn(call, "err", err, "took", time.Since(start))
 		return nil, err
@@ -39,7 +47,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp.Body = &loggedBody{ReadCloser: resp.Body, done: func(n int64, rerr error) {
 		took := time.Since(start)
 		level := slog.LevelInfo
-		if resp.StatusCode >= 400 || rerr != nil || took >= SlowCall {
+		if resp.StatusCode >= 400 || rerr != nil {
 			level = slog.LevelWarn
 		}
 		args := []any{"status", resp.StatusCode, "took", took, "size", Size(n)}
@@ -77,6 +85,32 @@ func (b *loggedBody) Read(p []byte) (int, error) {
 func (b *loggedBody) Close() error {
 	b.once.Do(func() { b.done(b.n, nil) })
 	return b.ReadCloser.Close()
+}
+
+// logURL is u for a log line: secrets out, the query unescaped, and each
+// value past MaxValue characters cut.
+func logURL(u *url.URL) string {
+	r, err := url.Parse(RedactURL(u))
+	if err != nil || r.RawQuery == "" {
+		return RedactURL(u)
+	}
+	q := r.Query()
+	keys := make([]string, 0, len(q))
+	for k := range q {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var parts []string
+	for _, k := range keys {
+		for _, v := range q[k] {
+			if rs := []rune(v); len(rs) > MaxValue {
+				v = string(rs[:MaxValue]) + "…"
+			}
+			parts = append(parts, k+"="+v)
+		}
+	}
+	r.RawQuery = ""
+	return r.String() + "?" + strings.Join(parts, "&")
 }
 
 // reSecret matches query parameters that hold a secret.

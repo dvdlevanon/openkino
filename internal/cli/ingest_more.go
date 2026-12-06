@@ -149,7 +149,7 @@ func runTrivia(ctx context.Context, stdio *IO, args []string) error {
 		return err
 	}
 	defer env.Close()
-	return report(stdio, *asJSON, "trivia", env.Trivia(ctx, pos, *dry))
+	return report(stdio, *asJSON, "trivia", env.Trivia(ctx, pos, *dry, func(line string) { fmt.Fprintln(stdio.Stderr, "trivia: "+line) }))
 }
 
 func runBios(ctx context.Context, stdio *IO, args []string) error {

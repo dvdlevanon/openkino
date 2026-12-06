@@ -115,7 +115,8 @@ func TestTransport(t *testing.T) {
 	defer srv.Close()
 	var b bytes.Buffer
 	c := &http.Client{Transport: Transport(nil, slog.New(NewHandler(&b, Options{})))}
-	for _, p := range []string{"/ok?api_key=SECRET&q=1", "/missing"} {
+	long := url.QueryEscape("SELECT ?kind WHERE { ?f wdt:P345 \"tt0113277\". " + strings.Repeat("{ ?f wdt:P31 ?v } UNION ", 20) + "}")
+	for _, p := range []string{"/ok?api_key=SECRET&q=1", "/missing", "/slow?query=" + long} {
 		resp, err := c.Get(srv.URL + p)
 		if err != nil {
 			t.Fatal(err)
@@ -124,7 +125,7 @@ func TestTransport(t *testing.T) {
 		resp.Body.Close()
 	}
 	lines := strings.Split(strings.TrimSpace(b.String()), "\n")
-	if len(lines) != 2 {
+	if len(lines) != 3 {
 		t.Fatalf("want one line per call:\n%s", b.String())
 	}
 	if !regexp.MustCompile(`INFO  -        GET http://127\.0\.0\.1:\d+/ok\?api_key=REDACTED&q=1 status=200 took=\S+ size=5B$`).MatchString(lines[0]) {
@@ -132,6 +133,10 @@ func TestTransport(t *testing.T) {
 	}
 	if !strings.Contains(lines[1], "WARN ") || !strings.Contains(lines[1], "/missing status=404") {
 		t.Errorf("404 call: %s", lines[1])
+	}
+	// A long query is shown readable and cut.
+	if !strings.Contains(lines[2], `/slow?query=SELECT ?kind WHERE { ?f wdt:P345 "tt0113277".`) || !strings.Contains(lines[2], "… status=200") || len(lines[2]) > 300 {
+		t.Errorf("long call: %s", lines[2])
 	}
 	if strings.Contains(b.String(), "SECRET") {
 		t.Error("the key is in the log")

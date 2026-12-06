@@ -306,9 +306,9 @@ func (c *CuratedChain) Curated(ctx context.Context) ([]Curated, error) {
 type TriviaChain struct{ chain[TriviaProvider] }
 
 // Trivia implements TriviaProvider.
-func (c *TriviaChain) Trivia(ctx context.Context, imdbID, language string) (Trivia, error) {
-	return try(ctx, &c.chain, "trivia", func(r Trivia) bool { return len(r.Facts) == 0 && r.Article == nil }, func(p TriviaProvider) (Trivia, error) {
-		return p.Trivia(ctx, imdbID, language)
+func (c *TriviaChain) Trivia(ctx context.Context, imdbID string, languages []string) (map[string]Trivia, error) {
+	return try(ctx, &c.chain, "trivia", func(r map[string]Trivia) bool { return len(r) == 0 }, func(p TriviaProvider) (map[string]Trivia, error) {
+		return p.Trivia(ctx, imdbID, languages)
 	})
 }
 

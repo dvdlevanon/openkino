@@ -79,14 +79,19 @@ func (c *Client) Bios(ctx context.Context, imdbIDs []string, language string) (m
 	return out, nil
 }
 
-// retry runs fn, and again, a little later, while the service is busy.
+// retry runs fn, and again while the service is busy: after the wait it
+// asks for, else a little later each time.
 func retry[T any](ctx context.Context, c *Client, fn func() (T, error)) (T, error) {
 	v, err := fn()
 	for try := 1; try < Tries && errors.Is(err, provider.ErrUnavailable); try++ {
+		wait := c.pause * time.Duration(try)
+		if b := (*busy)(nil); errors.As(err, &b) && b.wait > wait {
+			wait = b.wait // the service said how long
+		}
 		select {
 		case <-ctx.Done():
 			return v, ctx.Err()
-		case <-time.After(c.pause * time.Duration(try)):
+		case <-time.After(wait):
 		}
 		v, err = fn()
 	}

@@ -24,6 +24,9 @@ func answer(rows ...row) []byte {
 		m := map[string]map[string]string{}
 		for k, v := range r {
 			m[k] = map[string]string{"type": "literal", "value": v}
+			if i := strings.LastIndex(v, "@"); k == "l" && i > 0 { // a name in a language: "Heat@en"
+				m[k] = map[string]string{"type": "literal", "value": v[:i], "xml:lang": v[i+1:]}
+			}
 		}
 		b = append(b, m)
 	}

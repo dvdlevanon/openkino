@@ -156,14 +156,7 @@ func (c *Client) Curated(ctx context.Context) ([]provider.Curated, error) {
 	var out []provider.Curated
 	var first error
 	for _, l := range Lists {
-		ids, err := c.list(ctx, l)
-		for try := 1; try < Tries && errors.Is(err, provider.ErrUnavailable); try++ {
-			select {
-			case <-ctx.Done():
-			case <-time.After(c.pause * time.Duration(try)):
-			}
-			ids, err = c.list(ctx, l)
-		}
+		ids, err := retry(ctx, c, func() ([]string, error) { return c.list(ctx, l) })
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -189,6 +182,7 @@ type results struct {
 	Results struct {
 		Bindings []map[string]struct {
 			Value string `json:"value"`
+			Lang  string `json:"xml:lang"`
 		} `json:"bindings"`
 	} `json:"results"`
 }
@@ -254,6 +248,19 @@ func year(s string) int {
 	return y
 }
 
+// maxWait is the longest wait for a busy service that is taken as asked.
+const maxWait = 5 * time.Minute
+
+// busy is a service asking to be left alone a while (429, 503), and for
+// how long when it says.
+type busy struct {
+	status string
+	wait   time.Duration
+}
+
+func (b *busy) Error() string { return b.status }
+func (b *busy) Unwrap() error { return provider.ErrUnavailable }
+
 // get fetches u as JSON into out. A 404 is ErrNotFound; no answer, any
 // other status or a body that is not JSON is ErrUnavailable.
 func (c *Client) get(ctx context.Context, u, accept string, out any) error {
@@ -271,6 +278,12 @@ func (c *Client) get(ctx context.Context, u, accept string, out any) error {
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return provider.ErrNotFound
+	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable:
+		b := &busy{status: resp.Status}
+		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+			b.wait = min(time.Duration(s)*time.Second, maxWait)
+		}
+		return b
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("%s: %w", resp.Status, provider.ErrUnavailable)
 	}
