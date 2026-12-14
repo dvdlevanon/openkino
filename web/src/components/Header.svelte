@@ -11,6 +11,9 @@
   import { t } from '../lib/i18n.js';
   import { typing } from '../lib/osk.svelte.js';
 
+  // tabs: the section tabs under the bar (not on the player).
+  let { tabs = true } = $props();
+
   // The bar's height, as --top-bar on the root: the player starts below it
   // and sticky things on pages stop under it.
   let bar = $state();
@@ -109,25 +112,28 @@
       </a>
     </div>
   </div>
-  <nav aria-label={t('nav.main')}>
+</header>
+{#if tabs}
+  <nav class="sections" aria-label={t('nav.main')}>
     {#each nav as n}
       <a href={n.href} class:on={n.on()} aria-current={n.on() ? 'page' : undefined}
         ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={n.icon}></path></svg>{n.label}</a>
     {/each}
   </nav>
-</header>
+{/if}
 
 <style>
-  /* Two tiers on a computer: the brand, search and the tools on top, the
-     sections below as big tabs. A phone keeps one row; its sections are in
-     the bottom tab bar. */
-  /* Always on screen: stuck to the top while the page scrolls, and above
-     the player. Its height is --top-bar on the root (see the script). */
+  /* The top bar: the brand, search, the tools and the profile, always on
+     screen: stuck to the top while the page scrolls, and above the player.
+     Its height is --top-bar on the root (see the script). Below it on a
+     computer, the sections as big tabs, part of the page (they scroll away;
+     not on the player). A phone has no tabs here: they are in the bottom
+     tab bar. */
   header {
     position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);
   }
-  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px var(--gutter) 10px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px var(--gutter); }
   /* Back, on every page but home: big, at the start, mirrored right to left. */
   .back {
     display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px;
@@ -176,7 +182,7 @@
   }
   .me:hover { transform: scale(1.06); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
   .me:active { transform: scale(0.96); }
-  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px var(--gutter) 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px var(--gutter); border-bottom: 1px solid var(--line); }
   nav a {
     display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 16px; border-radius: 999px;
     font-size: 16px; font-weight: 600; color: var(--soft); border: 1px solid transparent;

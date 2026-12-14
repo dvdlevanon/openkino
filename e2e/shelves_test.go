@@ -291,7 +291,7 @@ func TestUIShelves(t *testing.T) {
 	s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.as("Dana")
-	b.click(`header nav a[href="/shelves"]`)
+	b.click(`nav.sections a[href="/shelves"]`)
 	b.wait(`location.pathname === "/shelves"`)
 	b.wait(`document.querySelector('[data-shelf="director-nm0000520"] [data-stars]')?.dataset.stars === "2"`)
 	b.see("Michael Mann")

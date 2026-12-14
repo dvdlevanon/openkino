@@ -44,7 +44,7 @@ func TestUILater(t *testing.T) {
 	b.shot("home")
 
 	// Its own page, from the section tab: both, and the ✕ takes one off.
-	b.click(`header nav a[href="/later"]`)
+	b.click(`nav.sections a[href="/later"]`)
 	b.wait(`location.pathname === "/later" && document.querySelectorAll('.results a.card').length === 2`)
 	b.see("2 titles")
 	b.shot("page")

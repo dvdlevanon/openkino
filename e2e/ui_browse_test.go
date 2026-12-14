@@ -68,7 +68,7 @@ func TestUIBrowse(t *testing.T) {
 	}
 
 	// The header has Browse, not Movies and Series.
-	b.wait(`!!document.querySelector('header nav a[href="/browse"]') && !document.querySelector('header nav a[href*="kind="]')`)
+	b.wait(`!!document.querySelector('nav.sections a[href="/browse"]') && !document.querySelector('nav.sections a[href*="kind="]')`)
 	b.open("/browse?kind=series")
 	cards(1)
 	b.see("Breaking Bad")
@@ -180,7 +180,7 @@ func TestUIPeople(t *testing.T) {
 
 	b := s.browser(desktop)
 	b.as("Guest")
-	b.click(`header nav a[href="/people"]`)
+	b.click(`nav.sections a[href="/people"]`)
 	b.see("Robert De Niro")
 	b.wait(`document.querySelectorAll('.person').length === 4 && !!document.querySelector('.person img')`)
 	// The letters: A, B and R have people, others are greyed out.

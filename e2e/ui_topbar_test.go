@@ -12,9 +12,10 @@ const playerUnderBar = `(() => {
 // headerAtTop: the top bar is on screen, at the top.
 const headerAtTop = `(() => { const r = document.querySelector("header")?.getBoundingClientRect(); return !!r && r.top === 0 && r.height > 40 })()`
 
-// TestUITopBar: the top bar stays at the top of the window while a page
-// scrolls, and on the player, whose picture starts below it; full screen
-// covers it.
+// TestUITopBar: the top bar (one row: no section tabs) stays at the top
+// of the window while a page scrolls, and on the player, whose picture
+// starts below it; full screen covers it. The section tabs are under it,
+// scroll away with the page, and are not on the player.
 func TestUITopBar(t *testing.T) {
 	s := libraryEnv(t).serve()
 	s.newProfile("Dana")
@@ -26,17 +27,20 @@ func TestUITopBar(t *testing.T) {
 	b.open("/browse")
 	b.wait(`!!document.querySelector("main a[href='/title/tt0113277']")`)
 	b.eval(`(document.querySelector("main").style.paddingBottom = "3000px", scrollTo(0, 2000), scrollY > 1000)`)
-	b.wait(headerAtTop)
+	b.wait(headerAtTop + ` && !document.querySelector("header a[href='/series']")`)
+	b.wait(`(() => { const n = document.querySelector("nav.sections").getBoundingClientRect(); return n.bottom <= 0 })()`)
 	b.shot("scrolled")
-	b.clickText("Series") // still clickable
+	b.eval(`(scrollTo(0, 0), true)`)
+	b.wait(`(() => { const h = document.querySelector("header").getBoundingClientRect(), n = document.querySelector("nav.sections").getBoundingClientRect(); return Math.abs(n.top - h.bottom) < 2 })()`)
+	b.click(`nav.sections a[href="/series"]`)
 	b.wait(`location.pathname === "/series"`)
 
 	// On the player: the bar, then the picture to the window's bottom.
 	b.open("/watch/tt0113277")
-	b.wait(playerUnderBar)
+	b.wait(playerUnderBar + ` && !document.querySelector("nav.sections")`)
 	b.shot("player")
-	b.clickText("Home")
-	b.wait(`location.pathname === "/"`)
+	b.click(`header .logo`)
+	b.wait(`location.pathname === "/" && !!document.querySelector("nav.sections")`)
 
 	// Full screen is the picture alone.
 	b.open("/watch/tt0113277")

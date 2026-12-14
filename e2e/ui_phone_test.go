@@ -23,7 +23,7 @@ func TestUIPhone(t *testing.T) {
 
 	// Header: logo, search button, profile; the sections are in the tab bar.
 	tabbar := `getComputedStyle(document.querySelector('.tabbar')).display === "grid"`
-	headerNav := `getComputedStyle(document.querySelector('header nav')).display === "none"`
+	headerNav := `getComputedStyle(document.querySelector('nav.sections')).display === "none"`
 	tappable := `[...document.querySelectorAll('.tabbar a, header a, header button')]
 		.filter(e => e.offsetParent !== null).every(e => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)`
 

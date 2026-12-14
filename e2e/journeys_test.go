@@ -307,7 +307,7 @@ func TestUIJourneys(t *testing.T) {
 	dana := s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.as("Dana")
-	b.click(`header nav a[href="/journeys"]`)
+	b.click(`nav.sections a[href="/journeys"]`)
 	b.see("Journeys")
 	b.wait(`!!document.querySelector('a[data-kind="director"]') && !!document.querySelector('a[data-kind="actor"]') && !document.querySelector('a[data-kind="era"]')`)
 	b.wait(`!document.querySelector('#journeys-continue')`)
@@ -429,7 +429,7 @@ func TestSeriesPage(t *testing.T) {
 
 	b := s.browser(desktop)
 	b.as("Dana")
-	b.click(`header nav a[href="/series"]`)
+	b.click(`nav.sections a[href="/series"]`)
 	b.wait(`location.pathname === "/series"`)
 	b.see("Your series")
 	b.wait(`!!document.querySelector('[aria-labelledby="series-yours"] a.card[href="/title/tt0903747?season=1"]')`)
