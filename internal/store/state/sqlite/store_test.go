@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dvdlevanon/openkino/internal/store/sqlitedb"
 	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
@@ -55,7 +56,7 @@ func TestProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := state.Profile{ID: dana.ID, Name: "Dana", Color: "#3366ff", KeepHistory: true, Style: defaultStyle, CreatedAt: t0}
+	want := state.Profile{ID: dana.ID, Name: "Dana", Color: "#3366ff", KeepHistory: true, UIZoom: 100, Style: defaultStyle, CreatedAt: t0}
 	if dana != want {
 		t.Errorf("created %+v\nwant    %+v", dana, want)
 	}
@@ -563,20 +564,25 @@ func TestTheme(t *testing.T) {
 	}
 }
 
-func TestUISize(t *testing.T) {
+func TestUIZoom(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
 	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
-	if err != nil || p.UISize != "" {
-		t.Fatalf("new profile: %q %v", p.UISize, err)
+	if err != nil || p.UIZoom != 100 {
+		t.Fatalf("new profile: %d %v", p.UIZoom, err)
 	}
-	if err := s.SetUISize(ctx, p.ID, "large"); err != nil {
+	if err := s.SetUIZoom(ctx, p.ID, 175); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.Profile(ctx, p.ID); got.UISize != "large" || got.Theme != "" {
+	if got, _ := s.Profile(ctx, p.ID); got.UIZoom != 175 || got.Theme != "" {
 		t.Errorf("after setting: %+v", got)
 	}
-	if err := s.SetUISize(ctx, 999, "large"); !errors.Is(err, state.ErrNotFound) {
+	for _, bad := range []int{state.ZoomMin - 1, state.ZoomMax + 1} {
+		if err := s.SetUIZoom(ctx, p.ID, bad); err == nil {
+			t.Errorf("%d%%: accepted", bad)
+		}
+	}
+	if err := s.SetUIZoom(ctx, 999, 120); !errors.Is(err, state.ErrNotFound) {
 		t.Errorf("unknown profile: %v", err)
 	}
 }
@@ -591,7 +597,7 @@ func TestHomeSeed(t *testing.T) {
 	if err := s.SetHomeSeed(ctx, p.ID, 1<<62+7); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.Profile(ctx, p.ID); got.HomeSeed != 1<<62+7 || got.UISize != "" {
+	if got, _ := s.Profile(ctx, p.ID); got.HomeSeed != 1<<62+7 || got.UIZoom != 100 {
 		t.Errorf("after setting: %+v", got)
 	}
 	if err := s.SetHomeSeed(ctx, 999, 1); !errors.Is(err, state.ErrNotFound) {
@@ -609,7 +615,7 @@ func TestKeyboard(t *testing.T) {
 	if err := s.SetKeyboard(ctx, p.ID, "auto"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.Profile(ctx, p.ID); got.Keyboard != "auto" || got.UISize != "" {
+	if got, _ := s.Profile(ctx, p.ID); got.Keyboard != "auto" || got.UIZoom != 100 {
 		t.Errorf("after setting: %+v", got)
 	}
 	if err := s.SetKeyboard(ctx, 999, "auto"); !errors.Is(err, state.ErrNotFound) {
@@ -827,5 +833,39 @@ func TestUnwanted(t *testing.T) {
 	}
 	if got, _ := s.UnwantedTitles(ctx); len(got) != 1 || got["tmdb-50001"].IsZero() {
 		t.Errorf("after want again: %v", got)
+	}
+}
+
+// TestUIZoomMigration: the three named sizes of before become zooms.
+func TestUIZoomMigration(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "state.db")
+	ms, err := sqlitedb.Migrations(migrationFiles, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlitedb.Open(ctx, path, sqlitedb.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := sqlitedb.Migrate(ctx, db, ms[:20]); err != nil { // before ui_zoom
+		t.Fatal(err)
+	}
+	for _, p := range [][2]string{{"Small", "small"}, {"Large", "large"}, {"Normal", "normal"}, {"Unset", ""}} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO profiles (name, ui_size, created_at) VALUES (?, ?, 0)`, p[0], p[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	s := openAt(t, path, newClock(t0))
+	ps, err := s.Profiles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"Guest": 100, "Small": 90, "Large": 125, "Normal": 100, "Unset": 100}
+	for _, p := range ps {
+		if p.UIZoom != want[p.Name] {
+			t.Errorf("%s: %d%%, want %d%%", p.Name, p.UIZoom, want[p.Name])
+		}
 	}
 }

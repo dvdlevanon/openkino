@@ -149,9 +149,9 @@ func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 	return nil
 }
 
-// SetUISize sets how big a profile's web UI is drawn; "" is normal.
-func (s *Store) SetUISize(ctx context.Context, id int64, size string) error {
-	n, err := s.q.SetProfileUISize(ctx, db.SetProfileUISizeParams{ID: id, UiSize: size})
+// SetUIZoom sets how big a profile's web UI is drawn, in percent.
+func (s *Store) SetUIZoom(ctx context.Context, id int64, percent int) error {
+	n, err := s.q.SetProfileUIZoom(ctx, db.SetProfileUIZoomParams{ID: id, UiZoom: int64(percent)})
 	if err != nil {
 		return fmt.Errorf("profile %d: %w", id, err)
 	}
@@ -215,7 +215,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UISize: r.UiSize, Show: r.Show, Keyboard: r.Keyboard, HomeSeed: r.HomeSeed,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UIZoom: int(r.UiZoom), Show: r.Show, Keyboard: r.Keyboard, HomeSeed: r.HomeSeed,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},

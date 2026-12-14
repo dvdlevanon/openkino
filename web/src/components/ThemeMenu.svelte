@@ -1,11 +1,12 @@
 <script>
-  // The top bar's look drawer: the UI's size (small, normal, large), then a
+  // The top bar's look drawer: the UI's zoom (five presets, then smaller
+  // and bigger by 10% from 30% to 400%), then a
   // card per theme, each a small preview of its background and accent, then
   // when the on-screen keyboard opens (not on touch screens). A pick applies
   // at once and is saved in the active profile.
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
-  import { themes, themeOf, sizes, sizeOf } from '../lib/themes.js';
+  import { themes, themeOf, zoomOf, zoomBy, zoomPresets, zoomMin, zoomMax } from '../lib/themes.js';
   import { t } from '../lib/i18n.js';
   import { touch } from '../lib/osk.svelte.js';
 
@@ -13,18 +14,32 @@
   let box = $state();
   let error = $state('');
   const current = $derived(themeOf(session.profile));
-  const size = $derived(sizeOf(session.profile));
+  const zoom = $derived(zoomOf(session.profile));
+  // A zoom applies at once, so quick clicks on − or + each take a step
+  // from the last one; the server's answer then confirms it.
+  const setZoom = (percent) => {
+    choose({ ...session.profile, ui_zoom: percent });
+    save('zoom', { percent });
+  };
   const keyboard = $derived(session.profile?.keyboard === 'auto' ? 'auto' : '');
 
-  // save puts body to the profile's what (theme, ui-size, keyboard).
-  async function save(what, body) {
+  // save puts body to the profile's what (theme, zoom, keyboard). Saves go
+  // one after another, so the server keeps the last click; only the answer
+  // to the latest is shown.
+  let latest = 0;
+  let queue = Promise.resolve();
+  function save(what, body) {
     error = '';
-    try {
-      const p = await api.put(`/api/profiles/${session.profile.id}/${what}`, body);
-      if (session.profile?.id === p.id) choose(p);
-    } catch (e) {
-      error = e.message;
-    }
+    const n = ++latest;
+    const id = session.profile.id;
+    queue = queue.then(async () => {
+      try {
+        const p = await api.put(`/api/profiles/${id}/${what}`, body);
+        if (n === latest && session.profile?.id === p.id) choose(p);
+      } catch (e) {
+        if (n === latest) error = e.message;
+      }
+    });
   }
   function outside(e) {
     if (open && box && !box.contains(e.target)) open = false;
@@ -48,12 +63,19 @@
   {#if open}
     <div class="drawer" role="menu" aria-label={t('themes.menu')}>
       <p class="head">{t('sizes.label')}</p>
-      <div class="sizes">
-        {#each sizes as sz}
-          <button role="menuitemradio" aria-checked={size === sz.id} class="size" data-size-pick={sz.id} onclick={() => save('ui-size', { size: sz.id })}>
-            <span class="aa {sz.id}" aria-hidden="true">A</span>{t('sizes.' + sz.id)}
+      <div class="sizes five">
+        {#each zoomPresets as z, i}
+          <button role="menuitemradio" aria-checked={zoom === z} class="size" data-zoom-pick={z} onclick={() => setZoom(z)}>
+            <span class="aa" style:font-size="{11 + i * 3}px" aria-hidden="true">A</span>{t('sizes.percent', { n: z })}
           </button>
         {/each}
+      </div>
+      <div class="zoom">
+        <button class="size step" onclick={() => setZoom(zoomBy(zoom, -1))} disabled={zoom <= zoomMin}
+          aria-label={t('sizes.smaller')} title={t('sizes.smaller')} data-zoom="out">−</button>
+        <output class="now" data-zoom-now>{t('sizes.percent', { n: zoom })}</output>
+        <button class="size step" onclick={() => setZoom(zoomBy(zoom, 1))} disabled={zoom >= zoomMax}
+          aria-label={t('sizes.bigger')} title={t('sizes.bigger')} data-zoom="in">+</button>
       </div>
       <p class="head">{t('themes.label')}</p>
       <div class="grid">
@@ -107,9 +129,12 @@
   .sizes.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }
   .head.keyboard { margin-top: 14px; }
   .aa { font-weight: 700; line-height: 1; }
-  .aa.small { font-size: 13px; }
-  .aa.normal { font-size: 17px; }
-  .aa.large { font-size: 22px; }
+  .sizes.five { grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }
+  .five .size { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12px; }
+  .zoom { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .step { font-size: 22px; }
+  .step:disabled { opacity: 0.4; cursor: default; }
+  .now { text-align: center; font-size: 15px; font-weight: 700; color: var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .card {
     display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 2px solid transparent;

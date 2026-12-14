@@ -139,49 +139,78 @@ func (b *browser) shot(name string) {
 	}
 }
 
-// TestUISize: the drawer's three sizes zoom the whole page, are saved in
-// the profile, keep rows dragging under the mouse, the player filling the
-// screen and the phone's top bar tappable without sideways scroll.
+// TestUISize: the drawer's five zoom presets and its smaller and bigger
+// steps (10%, from 30% to 400%) zoom the whole page and are saved in the
+// profile; rows still drag under the mouse, the player fills the screen
+// below the bar, and a phone (at most 110%) stays tappable without
+// sideways scroll.
 func TestUISize(t *testing.T) {
 	s := libraryEnv(t).serve()
 	noa := s.newProfile("Noa")
-	path := "/api/profiles/" + strconv.FormatInt(noa, 10) + "/ui-size"
-	for _, bad := range []map[string]string{{"size": "huge"}, {"theme": "night"}} {
+	path := "/api/profiles/" + strconv.FormatInt(noa, 10) + "/zoom"
+	for _, bad := range []any{map[string]int{"percent": 29}, map[string]int{"percent": 401}, map[string]string{"size": "large"}, map[string]any{}} {
 		if code := s.do(http.MethodPut, path, noa, bad, nil); code != http.StatusBadRequest {
 			t.Errorf("%v: %d", bad, code)
 		}
 	}
+	var p struct {
+		Zoom int `json:"ui_zoom"`
+	}
+	if code := s.do(http.MethodPut, path, noa, map[string]int{"percent": 400}, &p); code != http.StatusOK || p.Zoom != 400 {
+		t.Errorf("400%%: %d %+v", code, p)
+	}
+	if code := s.do(http.MethodPut, path, noa, map[string]int{"percent": 100}, &p); code != http.StatusOK || p.Zoom != 100 {
+		t.Errorf("back to 100%%: %d %+v", code, p)
+	}
 	b := s.browser(desktop)
 	b.as("Noa")
 	b.see("Recently added")
-	b.wait(`document.documentElement.dataset.size === "normal"`)
+	b.wait(`document.documentElement.dataset.zoom === "100"`)
 	logo := func() float64 {
 		return evalAs[float64](b, `document.querySelector(".logo").getBoundingClientRect().height`)
 	}
 	normal := logo()
 	b.shot("normal")
+	zoomIs := func(z int, ratio float64) {
+		t.Helper()
+		b.wait(`document.documentElement.dataset.zoom === "` + strconv.Itoa(z) + `" && document.querySelector("[data-zoom-now]")?.textContent === "` + strconv.Itoa(z) + `%"`)
+		if r := logo() / normal; r < ratio-0.01 || r > ratio+0.01 {
+			t.Errorf("%d%%: the logo is %.2f times normal, want %.2f", z, r, ratio)
+		}
+	}
 
 	b.click(`.themes .toggle`)
-	b.wait(`document.querySelector('[data-size-pick="normal"]').getAttribute("aria-checked") === "true"`)
-	b.click(`[data-size-pick="large"]`)
-	b.wait(`document.documentElement.dataset.size === "large"`)
-	if r := logo() / normal; r < 1.24 || r > 1.26 {
-		t.Errorf("large: the logo is %.2f times normal, want 1.25", r)
-	}
+	b.wait(`document.querySelectorAll("[data-zoom-pick]").length === 5 && document.querySelector('[data-zoom-pick="100"]').getAttribute("aria-checked") === "true"`)
+	b.click(`[data-zoom-pick="150"]`)
+	zoomIs(150, 1.5)
 	b.shot("large-drawer")
-	b.click(`[data-size-pick="small"]`)
-	b.wait(`document.documentElement.dataset.size === "small"`)
-	if r := logo() / normal; r < 0.89 || r > 0.91 {
-		t.Errorf("small: the logo is %.2f times normal, want 0.9", r)
+	b.click(`[data-zoom-pick="80"]`)
+	zoomIs(80, 0.8)
+	// Smaller and bigger, a step at a time.
+	b.click(`[data-zoom="out"]`)
+	zoomIs(70, 0.7)
+	for range 4 {
+		b.click(`[data-zoom="out"]`)
 	}
-	b.click(`[data-size-pick="large"]`)
-	b.wait(`document.documentElement.dataset.size === "large"`)
+	zoomIs(30, 0.3)
+	b.wait(`document.querySelector('[data-zoom="out"]').disabled`)
+	// Quick clicks are saved in order: the server has the last one.
+	// (Polling waits for no promise: each poll asks, the next sees the answer.)
+	b.wait(`(fetch("/api/profiles").then(r => r.json()).then(ps => window.savedZoom = ps.find(p => p.name === "Noa").ui_zoom), window.savedZoom === 30)`)
+	b.click(`[data-zoom-pick="125"]`)
+	zoomIs(125, 1.25)
+	b.click(`[data-zoom="in"]`)
+	zoomIs(130, 1.3)
+	b.click(`[data-zoom-pick="125"]`)
+	zoomIs(125, 1.25)
 	b.run("close", chromedp.KeyEvent("\x1b"))
 	b.noHorizontalScroll()
 
 	// A dragged row follows the mouse at this size too.
 	b.eval(`(() => { const sc = [...document.querySelectorAll(".scroller")].find(s => s.querySelector(".track").children.length > 1); sc.id = "wide"; sc.style.width = "200px"; sc.scrollIntoView({ block: "center" }); return true })()`)
-	b.eval(`(document.querySelector("#wide .track").scrollLeft = 150, true)`)
+	// Scrolled in, once the row is wide enough to scroll (its cards may
+	// still be laying out at the new zoom).
+	b.wait(`(() => { const tr = document.querySelector("#wide .track"); tr.scrollLeft = 150; return tr.scrollLeft >= 149 })()`)
 	card := `document.querySelector("#wide .track").lastElementChild.getBoundingClientRect().x`
 	x0 := evalAs[float64](b, card)
 	b.drag("#wide .track", 60)
@@ -192,20 +221,20 @@ func TestUISize(t *testing.T) {
 	// A new load keeps it; the player still fills the screen below the
 	// top bar.
 	b.open("/watch/tt0113277")
-	b.wait(`document.documentElement.dataset.size === "large" && !!document.querySelector(".player")`)
+	b.wait(`document.documentElement.dataset.zoom === "125" && !!document.querySelector(".player")`)
 	b.wait(playerUnderBar)
 	b.shot("large-player")
 
-	// The phone: the same profile, large, still fits.
+	// The phone: the same profile, at most 110% there, still fits.
 	pb := s.browser(phone)
 	pb.as("Noa")
 	pb.see("Recently added")
-	pb.wait(`document.documentElement.dataset.size === "large"`)
+	pb.wait(`document.documentElement.dataset.zoom === "125" && getComputedStyle(document.documentElement).zoom === "1.1"`)
 	pb.noHorizontalScroll()
 	pb.wait(`[...document.querySelectorAll("header a, header button, .tabbar a")].filter(e => e.offsetParent !== null)
 		.every(e => e.getBoundingClientRect().width >= 44 && e.getBoundingClientRect().height >= 44)`)
 	pb.click(`.themes .toggle`)
-	pb.wait(`!!document.querySelector('[data-size-pick="large"]')`)
+	pb.wait(`!!document.querySelector('[data-zoom-pick="125"]')`)
 	pb.noHorizontalScroll()
 	pb.shot("phone-large-drawer")
 }

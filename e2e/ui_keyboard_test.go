@@ -79,7 +79,7 @@ func TestUIKeyboard(t *testing.T) {
 	noa := s.newProfile("Noa")
 	// At the large size the page is zoomed: the drag must still follow the
 	// mouse.
-	if code := s.do(http.MethodPut, "/api/profiles/"+strconv.FormatInt(noa, 10)+"/ui-size", noa, map[string]string{"size": "large"}, nil); code != http.StatusOK {
+	if code := s.do(http.MethodPut, "/api/profiles/"+strconv.FormatInt(noa, 10)+"/zoom", noa, map[string]int{"percent": 125}, nil); code != http.StatusOK {
 		t.Fatalf("large: %d", code)
 	}
 	b := s.browser(desktop)

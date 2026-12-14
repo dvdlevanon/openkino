@@ -28,7 +28,7 @@
   import { session, refresh } from './lib/profile.svelte.js';
   import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
   import { setLocale } from './lib/i18n.js';
-  import { themeOf, sizeOf } from './lib/themes.js';
+  import { themeOf, zoomOf } from './lib/themes.js';
   import { tabTitle } from './lib/pagetitle.svelte.js';
 
   const routes = [
@@ -80,7 +80,9 @@
   // takes them.
   $effect(() => {
     document.documentElement.dataset.theme = themeOf(session.profile);
-    document.documentElement.dataset.size = sizeOf(session.profile);
+    const z = zoomOf(session.profile);
+    document.documentElement.dataset.zoom = z;
+    document.documentElement.style.setProperty('--z', z / 100);
   });
 </script>
 

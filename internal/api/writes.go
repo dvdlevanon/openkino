@@ -133,13 +133,40 @@ func (s *Server) putTheme(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "theme", "the themes", Themes, s.State.SetTheme)
 }
 
-// UISizes are how big the web UI can be drawn (web/src/lib/themes.js).
-var UISizes = []string{"small", "normal", "large"}
-
-// putUISize sets how big a profile's web UI is: one of UISizes, or "" for
-// normal.
-func (s *Server) putUISize(w http.ResponseWriter, r *http.Request) {
-	s.putChoice(w, r, "size", "the sizes", UISizes, s.State.SetUISize)
+// putZoom sets how big a profile's web UI is drawn: {"percent": n}, n
+// from state.ZoomMin to state.ZoomMax (100 is normal).
+func (s *Server) putZoom(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no profile %q", r.PathValue("id")))
+		return
+	}
+	var in struct {
+		Percent *int `json:"percent"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if in.Percent == nil || *in.Percent < state.ZoomMin || *in.Percent > state.ZoomMax {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("percent must be from %d to %d", state.ZoomMin, state.ZoomMax))
+		return
+	}
+	err = s.State.SetUIZoom(r.Context(), id, *in.Percent)
+	switch {
+	case errors.Is(err, state.ErrNotFound):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	p, err := s.State.Profile(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileOfState(p))
 }
 
 // Shows are which titles a profile's lists can show besides all ("").

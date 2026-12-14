@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/api"
 	"github.com/dvdlevanon/openkino/internal/config"
+	"github.com/dvdlevanon/openkino/internal/store/state"
 )
 
 // TestUILangs: the interface languages the config accepts are the ones the
@@ -32,8 +34,8 @@ func TestUILangs(t *testing.T) {
 	}
 }
 
-// TestThemes: the themes and sizes the server accepts are the ones the UI
-// draws.
+// TestThemes: the themes and zoom bounds the server accepts are the ones
+// the UI draws.
 func TestThemes(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("src", "lib", "themes.js"))
 	if err != nil {
@@ -46,12 +48,10 @@ func TestThemes(t *testing.T) {
 	if !slices.Equal(got, api.Themes) {
 		t.Errorf("web/src/lib/themes.js has %v; api.Themes is %v", got, api.Themes)
 	}
-	var sizes []string
-	for _, m := range regexp.MustCompile(`\{ id: '(\w+)' \}`).FindAllStringSubmatch(string(src), -1) {
-		sizes = append(sizes, m[1])
-	}
-	if !slices.Equal(sizes, api.UISizes) {
-		t.Errorf("web/src/lib/themes.js has sizes %v; api.UISizes is %v", sizes, api.UISizes)
+	for name, want := range map[string]int{"zoomMin": state.ZoomMin, "zoomMax": state.ZoomMax} {
+		if !strings.Contains(string(src), fmt.Sprintf("export const %s = %d;", name, want)) {
+			t.Errorf("web/src/lib/themes.js: %s is not %d (state.%s)", name, want, strings.ToUpper(name[:1])+name[1:])
+		}
 	}
 	css, err := os.ReadFile(filepath.Join("src", "app.css"))
 	if err != nil {

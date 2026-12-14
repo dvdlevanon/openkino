@@ -26,18 +26,23 @@ export function themeOf(profile) {
   return themes.find((t) => t.color === c)?.id ?? defaultTheme;
 }
 
-// The sizes the whole UI can be drawn at (text, icons, spacing, posters):
-// app.css zooms the page by --zoom under :root[data-size=…]. The server
-// keeps the same ids (api.UISizes).
-export const sizes = [
-  { id: 'small' },
-  { id: 'normal' },
-  { id: 'large' },
-];
+// The UI's zoom, in percent (text, icons, spacing, posters alike): app.css
+// zooms the page by --zoom, set from it. The server keeps the same bounds
+// (state.ZoomMin, state.ZoomMax).
+export const zoomMin = 30;
+export const zoomMax = 400;
+export const zoomStep = 10;
+export const zoomPresets = [80, 90, 100, 125, 150];
 
-const sizeIds = new Set(sizes.map((s) => s.id));
+// zoomOf is the zoom a profile sees: its own, else 100.
+export function zoomOf(profile) {
+  const z = profile?.ui_zoom;
+  return Number.isInteger(z) && z >= zoomMin && z <= zoomMax ? z : 100;
+}
 
-// sizeOf is the size a profile sees: its own choice, else normal.
-export function sizeOf(profile) {
-  return sizeIds.has(profile?.ui_size) ? profile.ui_size : 'normal';
+// zoomBy is the zoom one step bigger (dir 1) or smaller (-1) than z: the
+// next multiple of the step, within the bounds.
+export function zoomBy(z, dir) {
+  const next = dir > 0 ? Math.floor(z / zoomStep) * zoomStep + zoomStep : Math.ceil(z / zoomStep) * zoomStep - zoomStep;
+  return Math.max(zoomMin, Math.min(zoomMax, next));
 }

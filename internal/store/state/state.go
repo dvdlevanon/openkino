@@ -29,9 +29,9 @@ type Profile struct {
 	// Theme is the profile's colour theme in the web UI; "" means the
 	// theme of its colour.
 	Theme string
-	// UISize is how big the web UI is drawn: "small", "normal" or
-	// "large"; "" means normal.
-	UISize string
+	// UIZoom is how big the web UI is drawn, in percent (ZoomMin to
+	// ZoomMax; 100 is normal).
+	UIZoom int
 	// Show is which titles the profile's lists show: "playable" (only
 	// those a browser plays now) or "" (all).
 	Show string
@@ -44,6 +44,12 @@ type Profile struct {
 	Style     SubtitleStyle
 	CreatedAt time.Time
 }
+
+// ZoomMin and ZoomMax bound a profile's UI zoom, in percent.
+const (
+	ZoomMin = 30
+	ZoomMax = 400
+)
 
 // SubtitleStyle is how a profile wants subtitles drawn.
 type SubtitleStyle struct {
@@ -165,8 +171,8 @@ type Profiles interface {
 	SetUILang(ctx context.Context, id int64, language string) error
 	// SetTheme sets the profile's colour theme; "" is its colour's.
 	SetTheme(ctx context.Context, id int64, theme string) error
-	// SetUISize sets how big the profile's web UI is; "" is normal.
-	SetUISize(ctx context.Context, id int64, size string) error
+	// SetUIZoom sets how big the profile's web UI is, in percent.
+	SetUIZoom(ctx context.Context, id int64, percent int) error
 	// SetShow sets which titles the profile's lists show; "" is all.
 	SetShow(ctx context.Context, id int64, show string) error
 	// SetKeyboard sets when the profile's on-screen keyboard opens; "" is

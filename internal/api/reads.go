@@ -35,9 +35,8 @@ type profileView struct {
 	// Theme is the profile's colour theme in the web UI; "" means the
 	// theme of its colour.
 	Theme string `json:"theme"`
-	// UISize is how big the web UI is drawn: small, normal or large; ""
-	// means normal.
-	UISize string `json:"ui_size"`
+	// UIZoom is how big the web UI is drawn, in percent (100: normal).
+	UIZoom int `json:"ui_zoom"`
 	// Show is which titles lists show: "playable" (only those a browser
 	// plays now) or "" (all).
 	Show string `json:"show"`
@@ -56,7 +55,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, Show: p.Show, Keyboard: p.Keyboard, HomeSeed: p.HomeSeed,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UIZoom: p.UIZoom, Show: p.Show, Keyboard: p.Keyboard, HomeSeed: p.HomeSeed,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 

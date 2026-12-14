@@ -27,8 +27,8 @@ UPDATE profiles SET ui_lang = sqlc.arg(ui_lang) WHERE id = sqlc.arg(id);
 -- name: SetProfileTheme :execrows
 UPDATE profiles SET theme = sqlc.arg(theme) WHERE id = sqlc.arg(id);
 
--- name: SetProfileUISize :execrows
-UPDATE profiles SET ui_size = sqlc.arg(ui_size) WHERE id = sqlc.arg(id);
+-- name: SetProfileUIZoom :execrows
+UPDATE profiles SET ui_zoom = sqlc.arg(ui_zoom) WHERE id = sqlc.arg(id);
 
 -- name: SetProfileHomeSeed :execrows
 UPDATE profiles SET home_seed = sqlc.arg(home_seed) WHERE id = sqlc.arg(id);

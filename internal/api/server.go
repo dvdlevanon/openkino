@@ -103,7 +103,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/profiles/{id}/metadata-language", s.putMetadataLang)
 	mux.HandleFunc("PUT /api/profiles/{id}/ui-language", s.putUILang)
 	mux.HandleFunc("PUT /api/profiles/{id}/theme", s.putTheme)
-	mux.HandleFunc("PUT /api/profiles/{id}/ui-size", s.putUISize)
+	mux.HandleFunc("PUT /api/profiles/{id}/zoom", s.putZoom)
 	mux.HandleFunc("PUT /api/profiles/{id}/show", s.putShow)
 	mux.HandleFunc("PUT /api/profiles/{id}/keyboard", s.putKeyboard)
 	mux.HandleFunc("POST /api/profiles/{id}/shuffle", s.postShuffle)

@@ -101,14 +101,13 @@
   :root { --dur-fast: 0ms; --dur: 0ms; }
 }
 * { box-sizing: border-box; }
-/* The profile's size: the whole page is zoomed, text, icons and layout
-   alike. Lengths in vh and vw grow with it; divide them by --zoom. */
-:root { --zoom: 1; }
-:root[data-size='small'] { --zoom: 0.9; }
-:root[data-size='large'] { --zoom: 1.25; }
-/* Narrow phones: the top bar's six icons must still fit. */
+/* The profile's zoom (--z, set by App.svelte): the whole page is zoomed,
+   text, icons and layout alike. Lengths in vh and vw grow with it; divide
+   them by --zoom. */
+:root { --zoom: var(--z, 1); }
+/* Narrow phones: the top bar's icons must still fit, so at most 110%. */
 @media (max-width: 480px) {
-  :root[data-size='large'] { --zoom: 1.1; }
+  :root { --zoom: min(var(--z, 1), 1.1); }
 }
 html { background: var(--bg); zoom: var(--zoom); }
 html, body { margin: 0; color: var(--text); font-family: var(--font); }

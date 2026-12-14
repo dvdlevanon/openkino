@@ -43,10 +43,10 @@ type Profile struct {
 	MetadataLang string
 	UiLang       string
 	Theme        string
-	UiSize       string
 	HomeSeed     int64
 	Show         string
 	Keyboard     string
+	UiZoom       int64
 }
 
 type Progress struct {
