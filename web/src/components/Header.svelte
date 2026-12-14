@@ -11,6 +11,19 @@
   import { t } from '../lib/i18n.js';
   import { typing } from '../lib/osk.svelte.js';
 
+  // The bar's height, as --top-bar on the root: the player starts below it
+  // and sticky things on pages stop under it.
+  let bar = $state();
+  $effect(() => {
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => root.setProperty('--top-bar', bar.offsetHeight + 'px'));
+    ro.observe(bar);
+    return () => {
+      ro.disconnect();
+      root.removeProperty('--top-bar');
+    };
+  });
+
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
   let timer;
 
@@ -50,7 +63,7 @@
   }
 </script>
 
-<header>
+<header bind:this={bar}>
   <div class="top">
     {#if router.path !== '/'}
       <a class="back" href={above(router.path)} onclick={backLink} aria-label={t('watch.back')} title={t('watch.back')} data-back>
@@ -108,7 +121,12 @@
   /* Two tiers on a computer: the brand, search and the tools on top, the
      sections below as big tabs. A phone keeps one row; its sections are in
      the bottom tab bar. */
-  header { border-bottom: 1px solid var(--line); background: linear-gradient(color-mix(in srgb, var(--bg) 40%, transparent), transparent); }
+  /* Always on screen: stuck to the top while the page scrolls, and above
+     the player. Its height is --top-bar on the root (see the script). */
+  header {
+    position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);
+  }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px var(--gutter) 10px; }
   /* Back, on every page but home: big, at the start, mirrored right to left. */
   .back {

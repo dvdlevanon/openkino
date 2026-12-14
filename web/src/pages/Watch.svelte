@@ -463,7 +463,9 @@
 </div>
 
 <style>
-  .player { position: fixed; inset: 0; display: flex; background: #000; color: var(--text); }
+  /* Below the top bar, which stays; full screen covers it (the browser's
+     own :fullscreen style puts the player at the screen's edges). */
+  .player { position: fixed; inset: var(--top-bar, 0px) 0 0 0; display: flex; background: #000; color: var(--text); }
   .stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
   video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   .hud { position: absolute; inset-inline: 0; transition: opacity 0.3s; }

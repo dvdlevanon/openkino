@@ -187,7 +187,8 @@ func TestUIPeople(t *testing.T) {
 	b.wait(`!document.querySelector('button[aria-label="Jump to R"]').disabled && document.querySelector('button[aria-label="Jump to C"]').disabled`)
 	b.eval(`(document.querySelector(".page").style.paddingBottom = "3000px") === "3000px"`) // room to scroll: the library is small
 	b.click(`button[aria-label="Jump to R"]`)
-	b.wait(`Math.abs(document.getElementById("letter-R").getBoundingClientRect().top - 64) < 40`)
+	// Just under the top bar and the sticky letters.
+	b.wait(`Math.abs(document.getElementById("letter-R").getBoundingClientRect().top - document.querySelector("header").getBoundingClientRect().bottom - 64) < 40`)
 	// Directors.
 	b.click(`a[href="/people?role=director"]`)
 	b.see("Michael Mann")

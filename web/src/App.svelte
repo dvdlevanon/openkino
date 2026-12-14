@@ -91,7 +91,7 @@
   {#if !session.profile || router.path === '/profiles'}
     <Profiles />
   {:else}
-    {#if !bare}<Header />{/if}
+    <Header />
     <main id="main" class:bare>
       <!-- A new page on each address, except Browse, which follows its own
            query so its pickers keep their place; and when the profile's

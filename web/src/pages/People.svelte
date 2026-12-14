@@ -74,7 +74,7 @@
   .tabs .pill { display: inline-flex; align-items: center; }
   .tabs .pill[aria-current='page'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .letters {
-    position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 2px;
+    position: sticky; top: var(--top-bar, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 2px;
     padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line);
   }
   .letters button {
@@ -85,7 +85,7 @@
   .letters button:disabled { color: var(--border); cursor: default; }
   .count { margin: 12px 0 0; font-size: 13px; }
   /* Room for the sticky bar when a letter is jumped to. */
-  .group { scroll-margin-top: 64px; }
+  .group { scroll-margin-top: calc(var(--top-bar, 0px) + 64px); }
   h2 { font-size: 22px; margin: 28px 0 14px; color: var(--accent); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 20px; }
   .person { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

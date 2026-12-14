@@ -189,10 +189,11 @@ func TestUISize(t *testing.T) {
 		t.Errorf("the mouse moved 60px, the card %.1fpx", moved)
 	}
 
-	// A new load keeps it; the player still fills the screen.
+	// A new load keeps it; the player still fills the screen below the
+	// top bar.
 	b.open("/watch/tt0113277")
 	b.wait(`document.documentElement.dataset.size === "large" && !!document.querySelector(".player")`)
-	b.eval(`(() => { const r = document.querySelector(".player").getBoundingClientRect(); return Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2 })()`)
+	b.wait(playerUnderBar)
 	b.shot("large-player")
 
 	// The phone: the same profile, large, still fits.
