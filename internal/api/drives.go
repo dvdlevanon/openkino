@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,11 +11,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/drivecopy"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
+	"github.com/dvdlevanon/openkino/internal/store/state"
 	"github.com/dvdlevanon/openkino/internal/tool/drives"
 )
 
@@ -262,20 +265,231 @@ func (s *Server) deleteCopy(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, fmt.Errorf("no copy %d", id))
 }
 
-// postCopy copies a title to a folder on a drive: {"id": movie, series or
-// episode id, "season": n (a series' season; 0: all), "dir": folder}. It
-// checks the folder is writable and the files fit, then queues the copy.
+// copyIn is what to copy: a movie, series or episode id, and a series'
+// season (0: all of it).
+type copyIn struct {
+	ID     string `json:"id"`
+	Season int    `json:"season"`
+}
+
+// copyNameView is how a copy is named in a metadata language.
+type copyNameView struct {
+	Lang   string `json:"lang"`
+	Label  string `json:"label"`
+	Folder string `json:"folder"` // the first video's folder
+	File   string `json:"file"`   // and its file name
+}
+
+// copySubView is a subtitle to offer: for a movie or an episode, each
+// version (file set); for a series or a season, each language (each
+// episode's shown version).
+type copySubView struct {
+	File      string  `json:"file,omitempty"`
+	Language  string  `json:"language"`
+	Source    string  `json:"source,omitempty"`
+	Score     float64 `json:"score,omitempty"`
+	Confirmed bool    `json:"confirmed,omitempty"`
+	Shown     bool    `json:"shown,omitempty"` // the version the player shows in its language
+	Videos    int     `json:"videos,omitempty"`
+	Default   bool    `json:"default"`
+}
+
+type copyPreview struct {
+	NameLang  string         `json:"name_lang"` // the profile's metadata language
+	Names     []copyNameView `json:"names"`     // one per metadata language, different names only
+	Videos    int            `json:"videos"`
+	Bytes     int64          `json:"bytes"` // the videos'
+	Subtitles []copySubView  `json:"subtitles"`
+}
+
+// copySource is a video to copy, its subtitles best first, and per
+// language the version the player shows: the chosen one, else the best.
+type copySource struct {
+	ref       videoRef
+	subs      []catalog.Subtitle
+	shown     map[string]string
+	confirmed map[string]bool
+}
+
+// copySources reads the videos' subtitles and choices: the video's own,
+// unless the series' default overrides one it did not confirm (as the
+// player does).
+func (s *Server) copySources(ctx context.Context, refs []videoRef) ([]copySource, error) {
+	var out []copySource
+	for _, ref := range refs {
+		src := copySource{ref: ref, subs: slices.Clone(ref.video.Subtitles), shown: map[string]string{}, confirmed: map[string]bool{}}
+		slices.SortStableFunc(src.subs, func(a, b catalog.Subtitle) int { return cmp.Compare(b.Score, a.Score) })
+		own, err := s.State.SubtitleChoices(ctx, ref.video.ID)
+		if err != nil {
+			return nil, err
+		}
+		chosen := map[string]state.SubtitleChoice{}
+		for _, c := range own {
+			chosen[c.Language] = c
+		}
+		if ref.episode != nil {
+			series, err := s.State.SubtitleChoices(ctx, ref.title.ID)
+			if err != nil {
+				return nil, err
+			}
+			for _, c := range series {
+				if !chosen[c.Language].Confirmed {
+					chosen[c.Language] = c
+				}
+			}
+		}
+		for _, sub := range src.subs {
+			if _, ok := src.shown[sub.Language]; !ok {
+				src.shown[sub.Language] = sub.File
+			}
+			if c, ok := chosen[sub.Language]; ok && c.File == sub.File {
+				src.shown[sub.Language], src.confirmed[sub.Language] = sub.File, c.Confirmed
+			}
+		}
+		out = append(out, src)
+	}
+	return out, nil
+}
+
+// copyNames is a video's folder and file name.
+func copyNames(ref videoRef) (dir, name string) {
+	if ref.episode == nil {
+		name = drivecopy.MovieName(ref.title.Title, ref.title.Year)
+		return name, name
+	}
+	return drivecopy.EpisodeDir(ref.title.Title, ref.title.Year, ref.episode.Season),
+		drivecopy.EpisodeName(ref.title.Title, ref.episode.Season, ref.episode.Number, ref.episode.Title)
+}
+
+// nameLib is the library named in a metadata language ("": the
+// profile's), or false for a language the config does not fetch.
+func (s *Server) nameLib(w http.ResponseWriter, r *http.Request, lang string) (*library, bool) {
+	base, err := s.catalog.get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err)
+		return nil, false
+	}
+	if lang == "" {
+		return base.localized(s.langsFor(r)), true
+	}
+	if !slices.Contains(s.Cfg.MetadataLangs, lang) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("names in %q: not one of the metadata languages %v", lang, s.Cfg.MetadataLangs))
+		return nil, false
+	}
+	return base.localized(langOrder(lang, s.Cfg.MetadataLangs)), true
+}
+
+// getCopyPreview is what the copy dialog offers for a title (?id=,
+// ?season=): its names in each metadata language, and its subtitles, the
+// one the player shows in ?subs= (the language this browser watches in;
+// else the configured default, else the first) ticked.
+func (s *Server) getCopyPreview(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	in := copyIn{ID: q.Get("id")}
+	in.Season, _ = strconv.Atoi(q.Get("season"))
+	out := copyPreview{NameLang: s.langsFor(r)[0], Names: []copyNameView{}, Subtitles: []copySubView{}}
+	var refs []videoRef
+	for _, lang := range langOrder(out.NameLang, s.Cfg.MetadataLangs) {
+		lib, ok := s.nameLib(w, r, lang)
+		if !ok {
+			return
+		}
+		label, rs := copyTarget(lib, in.ID, in.Season)
+		if len(rs) == 0 {
+			writeError(w, http.StatusNotFound, fmt.Errorf("nothing to copy for %q", in.ID))
+			return
+		}
+		if refs == nil {
+			refs = rs
+		}
+		dir, name := copyNames(rs[0])
+		if !slices.ContainsFunc(out.Names, func(n copyNameView) bool { return n.Label == label && n.Folder == dir && n.File == name }) {
+			out.Names = append(out.Names, copyNameView{Lang: lang, Label: label, Folder: dir,
+				File: name + strings.ToLower(filepath.Ext(rs[0].video.File))})
+		}
+	}
+	srcs, err := s.copySources(r.Context(), refs)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	var langs []string
+	for _, src := range srcs {
+		out.Bytes += src.ref.video.SizeBytes
+		for _, sub := range src.subs {
+			if !slices.Contains(langs, sub.Language) {
+				langs = append(langs, sub.Language)
+			}
+		}
+	}
+	out.Videos = len(srcs)
+	wanted := q.Get("subs")
+	switch {
+	case wanted == "off":
+		wanted = ""
+	case slices.Contains(langs, wanted):
+	case slices.Contains(langs, s.Cfg.SubtitleLang):
+		wanted = s.Cfg.SubtitleLang
+	case len(langs) > 0:
+		wanted = langs[0]
+	}
+	if !perLanguage(in.ID, refs) {
+		src := srcs[0]
+		for _, sub := range src.subs {
+			shown := src.shown[sub.Language] == sub.File
+			out.Subtitles = append(out.Subtitles, copySubView{File: sub.File, Language: sub.Language, Source: sub.Source, Score: sub.Score,
+				Confirmed: shown && src.confirmed[sub.Language], Shown: shown, Default: shown && sub.Language == wanted})
+		}
+	} else {
+		for _, l := range langs {
+			n := 0
+			for _, src := range srcs {
+				if src.shown[l] != "" {
+					n++
+				}
+			}
+			out.Subtitles = append(out.Subtitles, copySubView{Language: l, Videos: n, Default: l == wanted})
+		}
+	}
+	// The default language first, then as the video has them.
+	slices.SortStableFunc(out.Subtitles, func(a, b copySubView) int {
+		return cmp.Compare(boolInt(b.Language == wanted), boolInt(a.Language == wanted))
+	})
+	writeJSON(w, http.StatusOK, out)
+}
+
+// perLanguage: a series or a season offers its subtitles by language
+// (each episode's shown version); a movie or an episode by file.
+func perLanguage(id string, refs []videoRef) bool {
+	return len(refs) != 1 || refs[0].video.ID != id
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// postCopy copies a title to a folder on a drive: {"id", "season",
+// "dir": folder, "name_lang": the names' language ("": the profile's),
+// "files": subtitle files (one video), "languages": subtitle languages
+// (each video's shown version)}. The title gets a folder of its own in
+// dir. It checks the folder is writable and the files fit, then queues
+// the copy.
 func (s *Server) postCopy(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ID     string `json:"id"`
-		Season int    `json:"season"`
-		Dir    string `json:"dir"`
+		copyIn
+		Dir       string   `json:"dir"`
+		NameLang  string   `json:"name_lang"`
+		Files     []string `json:"files"`
+		Languages []string `json:"languages"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	lib, ok := s.lib(w, r)
+	lib, ok := s.nameLib(w, r, in.NameLang)
 	if !ok {
 		return
 	}
@@ -293,10 +507,41 @@ func (s *Server) postCopy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("%s cannot be written to", f.Path))
 		return
 	}
-	videos, err := s.copyVideos(r.Context(), refs)
+	srcs, err := s.copySources(r.Context(), refs)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
+	}
+	if len(in.Files) > 0 && perLanguage(in.ID, refs) {
+		writeError(w, http.StatusBadRequest, errors.New("subtitle files are for a movie or an episode; name languages for a series or a season"))
+		return
+	}
+	var videos []drivecopy.Video
+	for _, src := range srcs {
+		v := src.ref.video
+		dv := drivecopy.Video{File: filepath.Join(s.L.Root, filepath.FromSlash(v.File)), Size: v.SizeBytes}
+		dv.Dir, dv.Name = copyNames(src.ref)
+		for _, file := range in.Files {
+			if !slices.ContainsFunc(src.subs, func(c catalog.Subtitle) bool { return c.File == file }) {
+				writeError(w, http.StatusBadRequest, fmt.Errorf("%s has no subtitle %q", v.ID, file))
+				return
+			}
+		}
+		for _, sub := range src.subs {
+			byFile := slices.Contains(in.Files, sub.File)
+			byLanguage := slices.Contains(in.Languages, sub.Language) && src.shown[sub.Language] == sub.File
+			if !byFile && !byLanguage {
+				continue
+			}
+			anchors, err := s.State.SyncMap(r.Context(), v.ID, sub.File)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
+			dv.Subs = append(dv.Subs, drivecopy.Sub{Lang: sub.Language, Rel: sub.File, Anchors: anchors,
+				File: filepath.Join(s.L.Root, filepath.FromSlash(path.Join(path.Dir(v.File), sub.File)))})
+		}
+		videos = append(videos, dv)
 	}
 	items := drivecopy.Plan(videos)
 	if err := drivecopy.Fits(items, f.Type, f.Free); err != nil {
@@ -358,57 +603,4 @@ func videoOfMovie(t *catalog.Title) string {
 		return ""
 	}
 	return t.Videos[0].ID
-}
-
-// copyVideos describes the videos for drivecopy: files, names, every
-// subtitle with its sync map, and the confirmed choices (an episode's own,
-// else its series').
-func (s *Server) copyVideos(ctx context.Context, refs []videoRef) ([]drivecopy.Video, error) {
-	var out []drivecopy.Video
-	for _, ref := range refs {
-		v := ref.video
-		dv := drivecopy.Video{File: filepath.Join(s.L.Root, filepath.FromSlash(v.File)), Size: v.SizeBytes, Chosen: map[string]string{}}
-		if ref.episode == nil {
-			dv.Name = drivecopy.MovieName(ref.title.Title, ref.title.Year)
-		} else {
-			dv.Dir = drivecopy.EpisodeDir(ref.title.Title, ref.title.Year, ref.episode.Season)
-			dv.Name = drivecopy.EpisodeName(ref.title.Title, ref.episode.Season, ref.episode.Number, ref.episode.Title)
-		}
-		folder := path.Dir(v.File)
-		subs := slices.Clone(v.Subtitles)
-		slices.SortStableFunc(subs, func(a, b catalog.Subtitle) int {
-			switch {
-			case a.Score > b.Score:
-				return -1
-			case a.Score < b.Score:
-				return 1
-			}
-			return 0
-		})
-		for _, sub := range subs {
-			anchors, err := s.State.SyncMap(ctx, v.ID, sub.File)
-			if err != nil {
-				return nil, err
-			}
-			dv.Subs = append(dv.Subs, drivecopy.Sub{Lang: sub.Language, Rel: sub.File, Anchors: anchors,
-				File: filepath.Join(s.L.Root, filepath.FromSlash(path.Join(folder, sub.File)))})
-		}
-		targets := []string{v.ID}
-		if ref.episode != nil {
-			targets = append(targets, ref.title.ID) // the series' default, weaker
-		}
-		for _, id := range targets {
-			cs, err := s.State.SubtitleChoices(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			for _, c := range cs {
-				if c.Confirmed && dv.Chosen[c.Language] == "" {
-					dv.Chosen[c.Language] = c.File
-				}
-			}
-		}
-		out = append(out, dv)
-	}
-	return out, nil
 }

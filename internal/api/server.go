@@ -111,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/drives/folder", s.getFolder)
 	mux.HandleFunc("POST /api/drives/folder", s.postFolder)
 	mux.HandleFunc("GET /api/copies", s.getCopies)
+	mux.HandleFunc("GET /api/copies/preview", s.withProfile(s.getCopyPreview))
 	mux.HandleFunc("POST /api/copies", s.withProfile(s.postCopy))
 	mux.HandleFunc("DELETE /api/copies/{id}", s.deleteCopy)
 	mux.HandleFunc("POST /api/profiles/{id}/shuffle", s.postShuffle)

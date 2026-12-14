@@ -1,6 +1,7 @@
 <script>
-  // The top bar's copies button: shown once a copy to a drive was started;
-  // a ring fills as the running copy goes. A click lists the copies.
+  // The top bar's copies button: shown once a copy to a drive was started
+  // (on a phone, only while one runs or after one failed: the bar has no
+  // room); a ring fills as the running copy goes. A click lists the copies.
   import { onMount } from 'svelte';
   import CopyList from './CopyList.svelte';
   import { copies, refresh, busy, fraction } from '../lib/copies.svelte.js';
@@ -24,7 +25,7 @@
 <svelte:document onclick={outside} onkeydown={key} />
 
 {#if copies.list.length}
-  <div class="copystatus" bind:this={box}>
+  <div class="copystatus" class:live={busy() || failed} bind:this={box}>
     <button class="toggle" class:on={open} class:busy={busy()} class:failed onclick={() => (open = !open)} aria-expanded={open} aria-haspopup="true"
       aria-label={t('copy.menu')} title={running ? t('copy.running', { what: running.label, n: Math.round(ring * 100) }) : t('copy.menu')} data-copies>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">

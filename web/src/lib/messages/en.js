@@ -775,4 +775,11 @@ export default {
   "copy.status.done": 'Done',
   "copy.status.failed": 'Failed',
   "copy.status.cancelled": 'Stopped',
+  "copy.names": 'File and folder names in',
+  "copy.subtitles": 'Subtitles',
+  "copy.chosen": 'chosen',
+  "copy.no-subtitles": 'No subtitles.',
+  "copy.one-sub": 'One subtitle is named like the video, so players load it by themselves.',
+  "copy.episodes": ({ n }) => (n === 1 ? '1 episode' : `${n} episodes`),
+  "copy.videos-size": ({ n, size }) => (n === 1 ? `The video: ${size}` : `${n} videos: ${size}`),
 };

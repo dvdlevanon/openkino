@@ -221,5 +221,8 @@
   @media (max-width: 480px) {
     .logo, .shuffle, .admin, .jobs { display: none; }
     .tools { gap: 2px; }
+    /* A copy to a drive shows only while it goes (or failed), in History's place. */
+    .tools :global(.copystatus:not(.live)) { display: none; }
+    .tools:has(:global(.copystatus.live)) .history { display: none; }
   }
 </style>

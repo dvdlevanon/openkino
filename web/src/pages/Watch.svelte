@@ -16,6 +16,7 @@
   import { parse, active } from '../lib/vtt.js';
   import { apply, nudge } from '../lib/syncmap.js';
   import { getPref, setPref } from '../lib/prefs.js';
+  import CopyDialog from '../components/CopyDialog.svelte';
   import { session, choose } from '../lib/profile.svelte.js';
 
   let { videoId } = $props();
@@ -26,6 +27,7 @@
   let title = $state(null);
   let error = $state('');
   let el = $state(); // the <video>
+  let copying = $state(false); // the copy-to-USB dialog is open
   let stage = $state(); // what goes full screen
 
   let playing = $state(false);
@@ -186,6 +188,13 @@
   const next = $derived(title?.up_next.find((u) => u.video_id && u.video_id !== videoId && u.title.id === title.id));
 
   // Controls.
+  // Copy what is playing to a USB drive: paused while the dialog is open.
+  function openCopy() {
+    el?.pause();
+    copying = true;
+  }
+  const copyName = $derived(!video ? '' : video.episode ? `${title?.title || ''} ${video.episode}`.trim() : title?.title || '');
+
   function toggle() {
     if (!el) return;
     if (el.paused) {
@@ -240,7 +249,7 @@
     idleTimer = setTimeout(() => (idle = playing && !panel && !info), 3000);
   }
   function key(e) {
-    if (e.target.closest?.('input, select, textarea, [data-rate]')) return;
+    if (copying || e.target.closest?.('input, select, textarea, [data-rate]')) return;
     const k = e.key;
     if (k === ' ' || k === 'k') toggle();
     else if (k === 'ArrowLeft') skip(-10);
@@ -445,6 +454,9 @@
         <div class="grow"></div>
         <button class="btn ghost" onclick={() => openInfo(!info)} aria-expanded={info} title={t('watch.info-hint')}>{t('watch.info')}</button>
         <button class="btn ghost accent" onclick={() => openPanel(!panel)} aria-expanded={panel}>{t('player.audio-and-subs')}</button>
+        <button class="icon" onclick={openCopy} aria-label={t('copy.button')} title={t('copy.button')} data-copy-to={video?.id}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"></rect><rect x="6" y="8" width="12" height="14" rx="2"></rect></svg>
+        </button>
         <button class="icon" onclick={fullscreen} aria-label={t('watch.full-screen')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
         </button>
@@ -461,6 +473,9 @@
     <InfoDrawer {video} {title} {episode} onclose={() => (info = false)} />
   {/if}
 </div>
+{#if copying && video}
+  <CopyDialog id={video.id} what={copyName} subLang={language} onclose={() => (copying = false)} />
+{/if}
 
 <style>
   /* Below the top bar, which stays; full screen covers it (the browser's

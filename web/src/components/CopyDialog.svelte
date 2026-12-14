@@ -1,17 +1,54 @@
 <script>
-  // Copy a title to a drive plugged into the box: pick a drive, walk to a
-  // folder (or make one), "Copy here". The copy runs on the server; its
-  // progress is in the top bar.
-  import { onDestroy } from 'svelte';
+  // Copy a title to a drive plugged into the box: the language of its
+  // file and folder names, which subtitles go with it, then a drive and a
+  // folder there (or a new one), "Copy here". The title gets a folder of
+  // its own in it. The copy runs on the server; its progress is in the top
+  // bar.
+  import { onDestroy, untrack } from 'svelte';
   import { api } from '../lib/api.js';
   import { start } from '../lib/copies.svelte.js';
   import { size } from '../lib/queue.js';
   import { typing } from '../lib/osk.svelte.js';
+  import { getPref } from '../lib/prefs.js';
+  import { session } from '../lib/profile.svelte.js';
+  import { languageName, sourceName } from '../lib/catalog.js';
   import { t } from '../lib/i18n.js';
 
   // id: a movie, series or episode id; season: a series' season (0: all);
-  // what: its name, for the heading.
-  let { id, season = 0, what, onclose } = $props();
+  // what: its name, for the heading; subLang: the subtitle language being
+  // watched (the player's), else this browser's for the title.
+  let { id, season = 0, what, subLang = undefined, onclose } = $props();
+  // isolate keeps a name in another script whole inside a sentence
+  // (first strong isolate … pop directional isolate).
+  const isolate = (s) => String.fromCharCode(0x2068) + s + String.fromCharCode(0x2069);
+
+  // What to copy: the names in each language and the subtitles, the one
+  // shown when watching ticked.
+  let preview = $state(null);
+  let nameLang = $state('');
+  let picked = $state([]); // indexes into preview.subtitles
+  async function loadPreview() {
+    const pid = session.profile?.id;
+    const titleId = id.replace(/-s\d+e\d+$/, '');
+    const wanted = subLang ?? getPref(pid, 'subs.' + titleId, getPref(pid, 'subs', ''));
+    try {
+      const p = await api.get(`/api/copies/preview?id=${encodeURIComponent(id)}&season=${season || 0}&subs=${encodeURIComponent(wanted || '')}`);
+      preview = p;
+      nameLang = p.names.some((n) => n.lang === p.name_lang) ? p.name_lang : p.names[0]?.lang;
+      picked = p.subtitles.flatMap((s, i) => (s.default ? [i] : []));
+    } catch (e) {
+      error = e.message;
+    }
+  }
+  untrack(loadPreview);
+  const named = $derived(preview?.names.find((n) => n.lang === nameLang) || preview?.names[0]);
+  function toggleSub(i) {
+    picked = picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort((a, b) => a - b);
+  }
+  const subLabel = (s) =>
+    s.file
+      ? `${languageName(s.language)} · ${sourceName(s.source)} · ${t('subs.match', { n: Math.round(s.score * 100) })}`
+      : `${languageName(s.language)} · ${t('copy.episodes', { n: s.videos })}`;
 
   let drives = $state(null); // { drives, roots }
   let folder = $state(null); // the folder open; null: the drives
@@ -71,7 +108,12 @@
     error = '';
     busy = true;
     try {
-      await start({ id, season: season || undefined, dir: folder.path });
+      const subs = picked.map((i) => preview.subtitles[i]);
+      await start({
+        id, season: season || undefined, dir: folder.path, name_lang: nameLang,
+        files: subs.filter((s) => s.file).map((s) => s.file),
+        languages: subs.filter((s) => !s.file).map((s) => s.language),
+      });
       started = true;
     } catch (e) {
       error = e.message;
@@ -89,14 +131,52 @@
 <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="copy-head" data-copy-dialog>
     <div class="top">
-      <h2 id="copy-head">{t('copy.title', { what })}</h2>
+      <h2 id="copy-head">{t('copy.title', { what: isolate(what) })}</h2>
       <button class="x" onclick={onclose} aria-label={t('copy.close')} title={t('copy.close')}>✕</button>
     </div>
 
     {#if started}
       <p class="ok" role="status">{t('copy.started')}</p>
       <div class="foot"><button class="btn primary" onclick={onclose}>{t('copy.ok')}</button></div>
-    {:else if !folder}
+    {:else}
+    {#if preview}
+      <section class="what">
+        {#if preview.names.length > 1}
+          <label class="names">
+            <span class="k">{t('copy.names')}</span>
+            <select class="select" bind:value={nameLang} name="copy-names">
+              {#each preview.names as n (n.lang)}<option value={n.lang}>{languageName(n.lang)}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if named}
+          <div class="made" data-made={named.folder + '/' + named.file}>
+            <p>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+              <bdi>{named.folder}</bdi>
+            </p>
+            <p class="file">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M10 9.5l4.5 2.5-4.5 2.5z"></path></svg>
+              <bdi>{named.file}</bdi>
+            </p>
+          </div>
+        {/if}
+        <fieldset class="subs">
+          <legend class="k">{t('copy.subtitles')}</legend>
+          {#each preview.subtitles as s, i}
+            <label class="sub">
+              <input type="checkbox" checked={picked.includes(i)} onchange={() => toggleSub(i)} data-sub={s.file || s.language} />
+              <span>{subLabel(s)}{#if s.confirmed} · {t('copy.chosen')}{/if}</span>
+            </label>
+          {:else}
+            <p class="muted">{t('copy.no-subtitles')}</p>
+          {/each}
+          {#if picked.length === 1}<p class="muted hint">{t('copy.one-sub')}</p>{/if}
+        </fieldset>
+        <p class="muted">{t('copy.videos-size', { n: preview.videos, size: size(preview.bytes) })}</p>
+      </section>
+    {/if}
+    {#if !folder}
       <p class="muted">{t('copy.pick-drive')}</p>
       {#if drives?.drives.length}
         <ul class="list">
@@ -144,9 +224,10 @@
       {/if}
       <div class="foot">
         <span class="muted">{t('copy.free', { free: size(folder.free) })}</span>
-        <button class="btn primary" disabled={busy || loading || !folder.writable} onclick={copyHere} data-copy-here>{t('copy.here')}</button>
+        <button class="btn primary" disabled={busy || loading || !preview || !folder.writable} onclick={copyHere} data-copy-here>{t('copy.here')}</button>
       </div>
       {#if !folder.writable}<p class="muted">{t('copy.read-only')}</p>{/if}
+    {/if}
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>
@@ -181,7 +262,7 @@
   .link { border: 0; background: none; color: var(--accent); text-decoration: underline; font: inherit; padding: 4px; }
   .where { display: flex; align-items: center; gap: 8px; }
   .up { min-width: 44px; min-height: 44px; padding: 0; }
-  .path { flex: 1; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .path { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   .new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .new input {
     flex: 1 1 160px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
@@ -190,5 +271,19 @@
   .newbtn { align-self: flex-start; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .ok { margin: 0; }
+  .what { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .what p { margin: 0; }
+  .k { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .names { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .made { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .made p { display: flex; align-items: center; gap: 8px; word-break: break-word; }
+  .made .file { padding-inline-start: 20px; }
+  .made svg { flex-shrink: 0; color: var(--muted); }
+  .subs { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .subs legend { padding: 0; margin-bottom: 6px; }
+  .sub { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+  .sub:hover { background: var(--surface-2); }
+  .sub input { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; }
+  .hint { font-size: 12px; padding: 0 8px; }
   .error { margin: 0; }
 </style>

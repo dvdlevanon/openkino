@@ -31,7 +31,7 @@ func library(t *testing.T) (dir string, v Video) {
 		return p
 	}
 	video := write("video.MP4", strings.Repeat("v", 1000))
-	v = Video{Name: "Heat (1995)", File: video, Size: 1000, Chosen: map[string]string{}}
+	v = Video{Name: "Heat (1995)", File: video, Size: 1000}
 	for _, s := range []struct{ lang, rel string }{{"he", "subs/he.os-1.vtt"}, {"he", "subs/he.os-2.vtt"}, {"en", "subs/en.os-3.vtt"}} {
 		v.Subs = append(v.Subs, Sub{Lang: s.lang, Rel: s.rel, File: write(s.rel, vtt)})
 	}
@@ -48,32 +48,34 @@ func dsts(items []Item) []string {
 
 func TestPlan(t *testing.T) {
 	_, v := library(t)
-	// Nobody chose: every Hebrew one, numbered; the one English alone.
-	got := dsts(Plan([]Video{v}))
-	want := []string{"Heat (1995).mp4", "Heat (1995).he.1.srt", "Heat (1995).he.2.srt", "Heat (1995).en.srt"}
-	if !slices.Equal(got, want) {
-		t.Errorf("none chosen: %v", got)
+	all := v.Subs
+	v.Dir = "Heat (1995)"
+	for _, tc := range []struct {
+		name string
+		subs []Sub
+		want []string
+	}{
+		{"none", nil, []string{"Heat (1995)/Heat (1995).mp4"}},
+		// One: named as the video, so players take it by themselves.
+		{"one", all[1:2], []string{"Heat (1995)/Heat (1995).mp4", "Heat (1995)/Heat (1995).srt"}},
+		{"two languages", []Sub{all[0], all[2]}, []string{"Heat (1995)/Heat (1995).mp4", "Heat (1995)/Heat (1995).he.srt", "Heat (1995)/Heat (1995).en.srt"}},
+		{"two of a language", all, []string{"Heat (1995)/Heat (1995).mp4", "Heat (1995)/Heat (1995).he.1.srt", "Heat (1995)/Heat (1995).he.2.srt", "Heat (1995)/Heat (1995).en.srt"}},
+	} {
+		v.Subs = tc.subs
+		if got := dsts(Plan([]Video{v})); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v", tc.name, got)
+		}
 	}
-	// A chosen one is the only one of its language.
-	v.Chosen["he"] = "subs/he.os-2.vtt"
+	v.Subs = all[1:2]
 	items := Plan([]Video{v})
-	if got := dsts(items); !slices.Equal(got, []string{"Heat (1995).mp4", "Heat (1995).he.srt", "Heat (1995).en.srt"}) {
-		t.Errorf("chosen: %v", got)
-	}
 	if items[1].Sub.Rel != "subs/he.os-2.vtt" || items[0].Sub != nil || items[0].Size != 1000 || items[1].Size == 0 {
 		t.Errorf("items: %+v", items)
 	}
-	// A choice whose file is gone: all of them again.
-	v.Chosen["he"] = "subs/he.gone.vtt"
-	if got := dsts(Plan([]Video{v})); len(got) != 4 {
-		t.Errorf("gone choice: %v", got)
-	}
 	// An episode goes in its season's folder.
-	v.Chosen = map[string]string{"he": "subs/he.os-1.vtt"}
 	v.Dir, v.Name = EpisodeDir("Breaking Bad", 2008, 1), EpisodeName("Breaking Bad", 1, 4, "Cancer Man")
-	if got := dsts(Plan([]Video{v}))[:2]; !slices.Equal(got, []string{
+	if got := dsts(Plan([]Video{v})); !slices.Equal(got, []string{
 		"Breaking Bad (2008)/Season 01/Breaking Bad S01E04 - Cancer Man.mp4",
-		"Breaking Bad (2008)/Season 01/Breaking Bad S01E04 - Cancer Man.he.srt"}) {
+		"Breaking Bad (2008)/Season 01/Breaking Bad S01E04 - Cancer Man.srt"}) {
 		t.Errorf("episode: %v", got)
 	}
 }
@@ -93,7 +95,7 @@ func TestFits(t *testing.T) {
 
 func TestRun(t *testing.T) {
 	_, v := library(t)
-	v.Chosen["he"] = "subs/he.os-1.vtt"
+	v.Subs = []Sub{v.Subs[0], v.Subs[2]}
 	// The Hebrew one is a second late from its start: a held -1s.
 	v.Subs[0].Anchors = []state.Anchor{{At: 0, Offset: -time.Second, Mode: state.Hold}}
 	items := Plan([]Video{v})

@@ -773,4 +773,11 @@ export default {
   "copy.status.done": 'הסתיים',
   "copy.status.failed": 'נכשל',
   "copy.status.cancelled": 'נעצר',
+  "copy.names": 'שפת שמות הקבצים והתיקייה',
+  "copy.subtitles": 'כתוביות',
+  "copy.chosen": 'נבחרה',
+  "copy.no-subtitles": 'אין כתוביות.',
+  "copy.one-sub": 'כתובית אחת נקראת כמו הסרט, כך שנגנים טוענים אותה לבד.',
+  "copy.episodes": ({ n }) => (n === 1 ? 'פרק אחד' : `${n} פרקים`),
+  "copy.videos-size": ({ n, size }) => (n === 1 ? `הסרטון: ${size}` : `${n} סרטונים: ${size}`),
 };

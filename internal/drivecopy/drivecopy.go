@@ -1,8 +1,8 @@
 // Package drivecopy copies titles to a plugged-in drive (a friend's USB
-// stick): each video under a plain name, with its subtitles as SRT next to
-// it, the sync map baked in. A language whose subtitle a person chose gets
-// that one; a language nobody chose gets all of its candidates, numbered.
-// No posters or metadata: just what a TV needs to play it.
+// stick): each video in a folder of its own under a plain name, with the
+// subtitles picked for it as SRT next to it, the sync map baked in. One
+// subtitle is named as the video, so players load it by themselves. No
+// posters or metadata: just what a TV needs to play it.
 package drivecopy
 
 import (
@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -25,13 +24,11 @@ import (
 
 // Video is one video to copy and what is known of its subtitles.
 type Video struct {
-	Dir  string // folder under the destination: "" for a movie, "Show (2008)/Season 01" for an episode
+	Dir  string // folder under the destination: "Heat (1995)", "Show (2008)/Season 01"
 	Name string // file name without extension: "Heat (1995)"
 	File string // the video file, absolute
 	Size int64
-	Subs []Sub // all its subtitles, best first
-	// Chosen is, per language, the subtitle a person chose (Sub.Rel).
-	Chosen map[string]string
+	Subs []Sub // the subtitles to copy with it, in order
 }
 
 // Sub is one subtitle file of a video.
@@ -50,7 +47,10 @@ type Item struct {
 	Sub  *Sub // nil for a video
 }
 
-// Plan lists the files videos become.
+// Plan lists the files videos become. One subtitle is named as its video
+// ("Heat (1995).srt"), which players pick by themselves; several are named
+// by language ("Heat (1995).he.srt"), numbered when a language has more
+// than one ("Heat (1995).he.1.srt").
 func Plan(videos []Video) []Item {
 	var out []Item
 	for _, v := range videos {
@@ -59,37 +59,25 @@ func Plan(videos []Video) []Item {
 			base = v.Dir + "/" + v.Name
 		}
 		out = append(out, Item{Dst: base + strings.ToLower(filepath.Ext(v.File)), Src: v.File, Size: v.Size})
-		var langs []string
+		count := map[string]int{}
 		for _, s := range v.Subs {
-			if !slices.Contains(langs, s.Lang) {
-				langs = append(langs, s.Lang)
-			}
+			count[s.Lang]++
 		}
-		for _, l := range langs {
-			var subs []Sub
-			for _, s := range v.Subs {
-				if s.Lang == l && (v.Chosen[l] == "" || v.Chosen[l] == s.Rel) {
-					subs = append(subs, s)
+		seen := map[string]int{}
+		for _, s := range v.Subs {
+			name := base
+			if len(v.Subs) > 1 {
+				name += "." + s.Lang
+				if count[s.Lang] > 1 {
+					seen[s.Lang]++
+					name += fmt.Sprintf(".%d", seen[s.Lang])
 				}
 			}
-			if len(subs) == 0 { // the chosen file is gone: all of them
-				for _, s := range v.Subs {
-					if s.Lang == l {
-						subs = append(subs, s)
-					}
-				}
+			size := int64(0)
+			if fi, err := os.Stat(s.File); err == nil {
+				size = fi.Size()
 			}
-			for i, s := range subs {
-				name := base + "." + l
-				if len(subs) > 1 {
-					name += fmt.Sprintf(".%d", i+1)
-				}
-				size := int64(0)
-				if fi, err := os.Stat(s.File); err == nil {
-					size = fi.Size()
-				}
-				out = append(out, Item{Dst: name + ".srt", Src: s.File, Size: size, Sub: &s})
-			}
+			out = append(out, Item{Dst: name + ".srt", Src: s.File, Size: size, Sub: &s})
 		}
 	}
 	return out
