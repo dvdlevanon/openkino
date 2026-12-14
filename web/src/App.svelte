@@ -2,6 +2,7 @@
   import Header from './components/Header.svelte';
   import TabBar from './components/TabBar.svelte';
   import Busy from './components/Busy.svelte';
+  import Keyboard from './components/Keyboard.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
   import Title from './pages/Title.svelte';
@@ -101,6 +102,7 @@
     </main>
     {#if !bare}<TabBar />{/if}
   {/if}
+  <Keyboard />
 {/key}{/if}
 
 <style>

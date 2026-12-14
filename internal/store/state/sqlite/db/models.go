@@ -46,6 +46,7 @@ type Profile struct {
 	UiSize       string
 	HomeSeed     int64
 	Show         string
+	Keyboard     string
 }
 
 type Progress struct {

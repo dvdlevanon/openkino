@@ -35,3 +35,6 @@ UPDATE profiles SET home_seed = sqlc.arg(home_seed) WHERE id = sqlc.arg(id);
 
 -- name: SetProfileShow :execrows
 UPDATE profiles SET show = sqlc.arg(show) WHERE id = sqlc.arg(id);
+
+-- name: SetProfileKeyboard :execrows
+UPDATE profiles SET keyboard = sqlc.arg(keyboard) WHERE id = sqlc.arg(id);

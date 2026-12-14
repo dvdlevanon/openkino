@@ -599,6 +599,24 @@ func TestHomeSeed(t *testing.T) {
 	}
 }
 
+func TestKeyboard(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#7FB7E8", "", true)
+	if err != nil || p.Keyboard != "" {
+		t.Fatalf("new profile: %q %v", p.Keyboard, err)
+	}
+	if err := s.SetKeyboard(ctx, p.ID, "auto"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.Keyboard != "auto" || got.UISize != "" {
+		t.Errorf("after setting: %+v", got)
+	}
+	if err := s.SetKeyboard(ctx, 999, "auto"); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("unknown profile: %v", err)
+	}
+}
+
 func TestForgetVideo(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()

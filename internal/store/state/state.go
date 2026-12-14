@@ -35,6 +35,9 @@ type Profile struct {
 	// Show is which titles the profile's lists show: "playable" (only
 	// those a browser plays now) or "" (all).
 	Show string
+	// Keyboard is when the web UI's on-screen keyboard opens: "auto"
+	// (whenever a text field gets focus) or "" (only from its button).
+	Keyboard string
 	// HomeSeed orders the profile's home rows; a new one (the top bar's
 	// shuffle) gives a new order.
 	HomeSeed  int64
@@ -166,6 +169,9 @@ type Profiles interface {
 	SetUISize(ctx context.Context, id int64, size string) error
 	// SetShow sets which titles the profile's lists show; "" is all.
 	SetShow(ctx context.Context, id int64, show string) error
+	// SetKeyboard sets when the profile's on-screen keyboard opens; "" is
+	// only from its button.
+	SetKeyboard(ctx context.Context, id int64, keyboard string) error
 	// SetHomeSeed sets the seed that orders the profile's home rows.
 	SetHomeSeed(ctx context.Context, id int64, seed int64) error
 }

@@ -41,6 +41,9 @@ type profileView struct {
 	// Show is which titles lists show: "playable" (only those a browser
 	// plays now) or "" (all).
 	Show string `json:"show"`
+	// Keyboard is when the on-screen keyboard opens: "auto" (whenever a
+	// text field gets focus) or "" (only from its button).
+	Keyboard string `json:"keyboard"`
 	// HomeSeed orders the home rows; POST …/shuffle picks a new one.
 	HomeSeed int64 `json:"home_seed"`
 }
@@ -53,7 +56,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, Show: p.Show, HomeSeed: p.HomeSeed,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UISize: p.UISize, Show: p.Show, Keyboard: p.Keyboard, HomeSeed: p.HomeSeed,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 

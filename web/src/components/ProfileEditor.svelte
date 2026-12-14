@@ -3,6 +3,7 @@
   import { langs, loadLangs } from '../lib/langs.svelte.js';
   import { languageName } from '../lib/catalog.js';
   import { t } from '../lib/i18n.js';
+  import { typing } from '../lib/osk.svelte.js';
   import { themes } from '../lib/themes.js';
   // Name, colour, icon and languages of a profile, new or existing.
   loadLangs();
@@ -31,7 +32,7 @@
 <form class="editor" onsubmit={submit}>
   <div class="preview"><Avatar profile={{ ...draft, name: draft.name || '?' }} size={96} /></div>
   <div class="fields">
-    <label class="name">{t('profiles.name')} <input bind:value={draft.name} maxlength="40" required autocomplete="off" name="profile-name" /></label>
+    <label class="name">{t('profiles.name')} <span class="field"><input use:typing bind:value={draft.name} maxlength="40" required autocomplete="off" name="profile-name" /></span></label>
     <fieldset>
       <legend>{t('profiles.colour')}</legend>
       <div class="row">
@@ -86,6 +87,8 @@
   .fields { flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .name { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
   .name select { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; color: var(--text); }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field input { flex: 1; min-width: 0; }
   .name input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 16px; color: var(--text); }
   fieldset { border: 0; padding: 0; margin: 0; }
   legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }

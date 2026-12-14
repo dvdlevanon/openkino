@@ -6,6 +6,7 @@
   import { groupByLetter, barLetters } from '../lib/people.js';
   import { fold } from '../lib/browse.js';
   import { t } from '../lib/i18n.js';
+  import { typing } from '../lib/osk.svelte.js';
 
   // items: [{ id, name, image, titles }] in name order (null: loading);
   // logos: company logos rather than photos.
@@ -25,7 +26,7 @@
 
 <div class="picker">
   <div class="tools">
-    <input type="search" bind:value={typed} {placeholder} aria-label={placeholder} />
+    <input type="search" use:typing bind:value={typed} {placeholder} aria-label={placeholder} />
     {#if items}<span class="muted">{t('browse.picker-count', { n: shown.length })}</span>{/if}
   </div>
   {#if !items}

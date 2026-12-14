@@ -14,6 +14,7 @@
   import { meta, src, initials } from '../lib/format.js';
   import { read, write, apiParams, flip, switched, has, key } from '../lib/browse.js';
   import { t } from '../lib/i18n.js';
+  import { typing } from '../lib/osk.svelte.js';
   import { session } from '../lib/profile.svelte.js';
   import { genreName as wordGenre, kindName } from '../lib/words.js';
 
@@ -205,7 +206,7 @@
         <button class="chip" aria-pressed={has(st.conds, 'decade', d)} onclick={() => setConds(flip(st.conds, 'decade', d))}>{t('browse.decade', { d })}</button>
       {/each}
       <label class="year">{t('browse.by-year')}
-        <input type="number" min="1900" max={thisYear + 1} placeholder={t('browse.year-example')}
+        <input type="number" use:typing min="1900" max={thisYear + 1} placeholder={t('browse.year-example')}
           onchange={(e) => {
             const y = e.currentTarget.value;
             e.currentTarget.value = '';

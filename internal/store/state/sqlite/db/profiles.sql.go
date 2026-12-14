@@ -12,7 +12,7 @@ import (
 const createProfile = `-- name: CreateProfile :one
 INSERT INTO profiles (name, color, icon, keep_history, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5)
-RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show
+RETURNING id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show, keyboard
 `
 
 type CreateProfileParams struct {
@@ -49,12 +49,13 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.UiSize,
 		&i.HomeSeed,
 		&i.Show,
+		&i.Keyboard,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show FROM profiles WHERE id = ?1
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show, keyboard FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -77,12 +78,13 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.UiSize,
 		&i.HomeSeed,
 		&i.Show,
+		&i.Keyboard,
 	)
 	return i, err
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show FROM profiles ORDER BY keep_history DESC, name
+SELECT id, name, color, keep_history, sub_size, sub_color, sub_outline, sub_font, created_at, icon, metadata_lang, ui_lang, theme, ui_size, home_seed, show, keyboard FROM profiles ORDER BY keep_history DESC, name
 `
 
 func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
@@ -111,6 +113,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.UiSize,
 			&i.HomeSeed,
 			&i.Show,
+			&i.Keyboard,
 		); err != nil {
 			return nil, err
 		}
@@ -136,6 +139,23 @@ type SetProfileHomeSeedParams struct {
 
 func (q *Queries) SetProfileHomeSeed(ctx context.Context, arg SetProfileHomeSeedParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setProfileHomeSeed, arg.HomeSeed, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setProfileKeyboard = `-- name: SetProfileKeyboard :execrows
+UPDATE profiles SET keyboard = ?1 WHERE id = ?2
+`
+
+type SetProfileKeyboardParams struct {
+	Keyboard string
+	ID       int64
+}
+
+func (q *Queries) SetProfileKeyboard(ctx context.Context, arg SetProfileKeyboardParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProfileKeyboard, arg.Keyboard, arg.ID)
 	if err != nil {
 		return 0, err
 	}

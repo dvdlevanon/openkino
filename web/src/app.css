@@ -191,3 +191,16 @@ main:not(.bare) > * { animation: enter 320ms var(--ease) backwards; }
 [dir='rtl'] .flip-rtl { transform: scaleX(-1); }
 /* Hebrew has no capitals: the kickers' spacing is for English ones. */
 :root[dir='rtl'] .kicker { letter-spacing: 0; } /* beats each page's .kicker */
+
+/* The keyboard button after every text field (use:typing): opens the
+   on-screen keyboard. Touch screens have their own keyboard. */
+.osk-key {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted);
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.osk-key:hover { color: var(--accent); background: var(--surface-2); }
+.osk-key:active { transform: scale(0.9); }
+@media (hover: none) and (pointer: coarse) {
+  .osk-key { display: none; }
+}

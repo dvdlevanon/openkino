@@ -151,6 +151,16 @@ func (s *Server) putShow(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "show", "the choices", Shows, s.State.SetShow)
 }
 
+// Keyboards are when the on-screen keyboard can open besides only from
+// its button (""): "auto", whenever a text field gets focus.
+var Keyboards = []string{"auto"}
+
+// putKeyboard sets when a profile's on-screen keyboard opens: "auto", or
+// "" for only from its button.
+func (s *Server) putKeyboard(w http.ResponseWriter, r *http.Request) {
+	s.putChoice(w, r, "keyboard", "the choices", Keyboards, s.State.SetKeyboard)
+}
+
 // postShuffle gives a profile a new home seed, so its home rows come in a
 // new order, and returns the profile.
 func (s *Server) postShuffle(w http.ResponseWriter, r *http.Request) {

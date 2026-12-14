@@ -7,6 +7,7 @@
   import { router, navigate } from '../lib/router.svelte.js';
   import { src, initials, meta } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
+  import { typing } from '../lib/osk.svelte.js';
   import { kindName } from '../lib/words.js';
 
   const q = router.query.get('q')?.trim() || '';
@@ -27,7 +28,7 @@
 
 <div class="page">
   <form class="box" role="search" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); if (text.trim()) navigate(links.search(text.trim()), { replace: true }); }}>
-    <input type="search" bind:value={text} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.library')} />
+    <input type="search" use:typing bind:value={text} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.library')} />
   </form>
   <h1>{q ? t('search.results', { q }) : t('search.label')}</h1>
   {#if !q}
@@ -86,7 +87,7 @@
     background: var(--surface); color: var(--text); font-size: 16px;
   }
   @media (max-width: 720px) {
-    .box { display: block; }
+    .box { display: flex; align-items: center; gap: 8px; }
     h1 { font-size: 22px; }
   }
   section { margin-bottom: 40px; }

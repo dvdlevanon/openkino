@@ -9,6 +9,7 @@
   import { session, shuffle, choose } from '../lib/profile.svelte.js';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
+  import { typing } from '../lib/osk.svelte.js';
 
   let q = $state(router.path === '/search' ? router.query.get('q') || '' : '');
   let timer;
@@ -67,7 +68,7 @@
     </a>
     <form role="search" onsubmit={submit}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
-      <input type="search" bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
+      <input type="search" use:typing bind:value={q} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
     </form>
     <div class="tools">
       <button class="queue playable" class:on={playableOnly} onclick={togglePlayable} aria-pressed={playableOnly}

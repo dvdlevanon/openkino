@@ -1,19 +1,22 @@
 <script>
   // The top bar's look drawer: the UI's size (small, normal, large), then a
-  // card per theme, each a small preview of its background and accent. A
-  // pick applies at once and is saved in the active profile.
+  // card per theme, each a small preview of its background and accent, then
+  // when the on-screen keyboard opens (not on touch screens). A pick applies
+  // at once and is saved in the active profile.
   import { api } from '../lib/api.js';
   import { session, choose } from '../lib/profile.svelte.js';
   import { themes, themeOf, sizes, sizeOf } from '../lib/themes.js';
   import { t } from '../lib/i18n.js';
+  import { touch } from '../lib/osk.svelte.js';
 
   let open = $state(false);
   let box = $state();
   let error = $state('');
   const current = $derived(themeOf(session.profile));
   const size = $derived(sizeOf(session.profile));
+  const keyboard = $derived(session.profile?.keyboard === 'auto' ? 'auto' : '');
 
-  // save puts body to the profile's what (theme, ui-size).
+  // save puts body to the profile's what (theme, ui-size, keyboard).
   async function save(what, body) {
     error = '';
     try {
@@ -63,6 +66,16 @@
           </button>
         {/each}
       </div>
+      {#if !touch()}
+        <p class="head keyboard">{t('keyboard.label')}</p>
+        <div class="sizes two">
+          {#each [['', 'keyboard.button'], ['auto', 'keyboard.auto']] as [v, key]}
+            <button role="menuitemradio" aria-checked={keyboard === v} class="size" data-keyboard-pick={v || 'button'} onclick={() => save('keyboard', { keyboard: v })}>
+              {t(key)}
+            </button>
+          {/each}
+        </div>
+      {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
   {/if}
@@ -91,6 +104,8 @@
   }
   .size:hover { background: var(--surface-2); }
   .size[aria-checked='true'] { border-color: var(--accent); color: var(--accent); }
+  .sizes.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }
+  .head.keyboard { margin-top: 14px; }
   .aa { font-weight: 700; line-height: 1; }
   .aa.small { font-size: 13px; }
   .aa.normal { font-size: 17px; }
