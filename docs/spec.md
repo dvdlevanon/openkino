@@ -348,7 +348,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/profiles/{id}/show` | Which titles a profile's lists show: `playable` (only what a browser plays now) or `""` (all); anything else is a 400 |
 | `PUT /api/profiles/{id}/zoom` | How big a profile's UI is drawn: `{"percent": n}`, n from 30 to 400 (100 is normal); anything else is a 400 |
 | `PUT /api/profiles/{id}/keyboard` | When a profile's on-screen keyboard opens: `auto` (whenever a text field gets focus) or `""` (only from its button); anything else is a 400 |
-| `GET /api/drives` | The drives plugged into the box, under `drives.roots` (default `/run/media` and `/media`): path, name, filesystem, free and total bytes; and the roots |
+| `GET /api/drives` | The drives plugged into the box, under `drives.roots` (default `/run/media` and `/media`), but not the library's own disk mounted there too: path, name, filesystem, free and total bytes; and the roots |
 | `GET /api/drives/folder?path=` | A folder under the roots: its subfolders (hidden ones left out), its parent while that is under the roots, whether it can be written to, its filesystem and free space. A path outside the roots (through `..` or a link too) or a relative one is a 404 |
 | `POST /api/drives/folder` | Make a folder: `{"path": parent, "name": name}`, under the roots; returns it (201) |
 | `POST /api/copies` | Copy to a drive (X-Profile): `{"id": movie, series or episode id, "season": n (a series' season; 0 or none: all of it), "dir": folder}`. Refused before it starts: a folder outside the roots or not writable, files too big for FAT32, too little room. Queued (202); copies run one at a time |

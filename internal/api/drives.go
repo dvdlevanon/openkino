@@ -42,7 +42,7 @@ type driveFolderView struct {
 
 func (s *Server) roots() drives.Roots { return drives.New(s.Cfg.DriveRoots) }
 
-// getDrives lists the drives plugged in, and the roots to browse when a
+// getDrives lists the drives plugged in (not the library's own), and the roots to browse when a
 // drive is not found as a mount of its own.
 func (s *Server) getDrives(w http.ResponseWriter, _ *http.Request) {
 	roots := s.roots()
@@ -56,6 +56,9 @@ func (s *Server) getDrives(w http.ResponseWriter, _ *http.Request) {
 		Roots  []string    `json:"roots"`
 	}{Drives: []driveView{}, Roots: append([]string{}, roots...)}
 	for _, d := range ds {
+		if drives.SameDevice(d.Path, s.L.Root) {
+			continue // the library's own disk, mounted again: not a drive to copy to
+		}
 		out.Drives = append(out.Drives, driveView{Path: d.Path, Name: d.Name, Type: d.Type, Free: d.Free, Total: d.Total})
 	}
 	writeJSON(w, http.StatusOK, out)

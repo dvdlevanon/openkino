@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -119,5 +120,19 @@ func TestDrivesUnderNoMount(t *testing.T) {
 	ds, err := New([]string{root}).Drives()
 	if err != nil || len(ds) != 0 {
 		t.Errorf("a temp folder holds no mounts: %v %v", ds, err)
+	}
+}
+
+func TestSameDevice(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "a")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS == "linux" && (!SameDevice(dir, sub) || SameDevice(dir, "/proc")) {
+		t.Errorf("SameDevice: %v %v", SameDevice(dir, sub), SameDevice(dir, "/proc"))
+	}
+	if SameDevice(dir, filepath.Join(dir, "missing")) {
+		t.Error("a missing path is on no device")
 	}
 }
