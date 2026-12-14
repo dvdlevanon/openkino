@@ -34,6 +34,24 @@ func mountOf(abs string) (Filesystem, error) {
 	return best, nil
 }
 
+// mounts lists every mount in /proc/self/mountinfo.
+func mounts() ([]Filesystem, error) {
+	f, err := os.Open("/proc/self/mountinfo")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []Filesystem
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		if m, ok := parseMountinfo(sc.Text()); ok {
+			out = append(out, m)
+		}
+	}
+	return out, sc.Err()
+}
+
 // parseMountinfo reads one mountinfo line:
 // "36 35 98:0 /mnt1 /mnt/parent rw,noatime master:1 - ext3 /dev/root rw".
 func parseMountinfo(line string) (Filesystem, bool) {

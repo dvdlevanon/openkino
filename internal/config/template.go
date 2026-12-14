@@ -65,6 +65,11 @@ gc:
 cli:
   # How many characters wide "openkino jobs" is (--width overrides it).
   width: {{.Width}}
+
+drives:
+  # Where plugged-in drives (a USB stick) appear. The web UI copies titles
+  # only to folders under these, and its folder picker shows nothing else.
+  roots: [/run/media, /media]
 `))
 
 // Template returns a commented default openkino.yaml with the given subtitle

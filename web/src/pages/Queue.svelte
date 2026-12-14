@@ -10,8 +10,12 @@
   import { t } from '../lib/i18n.js';
   import { router } from '../lib/router.svelte.js';
   import SubsQueue from '../components/SubsQueue.svelte';
+  import CopyList from '../components/CopyList.svelte';
+  import { refresh as refreshCopies } from '../lib/copies.svelte.js';
 
   const subs = $derived(router.query.get('show') === 'subtitles');
+  const copying = $derived(router.query.get('show') === 'copies');
+  refreshCopies();
 
   let queue = $state(null);
   let error = $state('');
@@ -46,11 +50,14 @@
 <div class="page">
   <h1>{t('queues.title')}</h1>
   <nav class="tabs" aria-label={t('queues.title')}>
-    <a class="pill" href={links.queue()} aria-current={subs ? undefined : 'page'}>{t('queue.title')}</a>
+    <a class="pill" href={links.queue()} aria-current={subs || copying ? undefined : 'page'}>{t('queue.title')}</a>
     <a class="pill" href={links.queue('subtitles')} aria-current={subs ? 'page' : undefined}>{t('subsqueue.title')}</a>
+    <a class="pill" href={links.queue('copies')} aria-current={copying ? 'page' : undefined}>{t('copy.menu')}</a>
   </nav>
   {#if subs}
     <SubsQueue />
+  {:else if copying}
+    <div class="copies"><CopyList /></div>
   {:else}
   <p class="muted intro">{t('queue.intro-1')} <code>encode.sh</code> {t('queue.intro-2')}</p>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -106,4 +113,5 @@
   .enc { font-size: 13px; color: var(--good); }
   .moves { display: flex; gap: 6px; }
   .moves .btn { min-width: 44px; min-height: 44px; }
+  .copies { max-width: 640px; }
 </style>

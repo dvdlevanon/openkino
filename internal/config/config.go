@@ -78,6 +78,9 @@ type Config struct {
 	TrashDays int
 	// Width is how many characters wide the admin commands' tables are.
 	Width int
+	// DriveRoots are the folders where plugged-in drives appear
+	// (drives.roots): the only places the UI may copy titles to.
+	DriveRoots []string
 }
 
 // Encode holds the SVT-AV1 encoder settings.
@@ -103,6 +106,9 @@ func (s Settings) Decode(v any) error {
 	}
 	return nil
 }
+
+// DefaultDriveRoots are where desktops and udisks mount plugged-in drives.
+var DefaultDriveRoots = []string{"/run/media", "/media"}
 
 // file mirrors openkino.yaml. Pointers and nil slices tell "missing" from "empty".
 type file struct {
@@ -137,6 +143,9 @@ type file struct {
 	CLI struct {
 		Width *int `yaml:"width"`
 	} `yaml:"cli"`
+	Drives struct {
+		Roots []string `yaml:"roots"`
+	} `yaml:"drives"`
 }
 
 // Error lists every problem found in a config file.
@@ -249,8 +258,9 @@ func (f *file) validate() (*Config, []string) {
 			CRF:    intOr(f.Encode.CRF, DefaultCRF),
 			Preset: intOr(f.Encode.Preset, DefaultPreset),
 		},
-		TrashDays: intOr(f.GC.TrashDays, DefaultTrashDays),
-		Width:     intOr(f.CLI.Width, DefaultWidth),
+		TrashDays:  intOr(f.GC.TrashDays, DefaultTrashDays),
+		Width:      intOr(f.CLI.Width, DefaultWidth),
+		DriveRoots: slices.Clone(listOr(f.Drives.Roots, DefaultDriveRoots...)),
 		Providers: map[string][]string{
 			CapMetadata:  listOr(f.Providers.Metadata, "tmdb"),
 			CapArtwork:   listOr(f.Providers.Artwork, "tmdb"),
@@ -328,6 +338,11 @@ func (f *file) validate() (*Config, []string) {
 	}
 	if c.Width < minWidth {
 		add("cli.width: %d must be at least %d", c.Width, minWidth)
+	}
+	for _, r := range c.DriveRoots {
+		if !filepath.IsAbs(r) || filepath.Clean(r) == "/" {
+			add("drives.roots: %q must be an absolute folder other than /", r)
+		}
 	}
 
 	for _, capability := range []string{CapMetadata, CapArtwork, CapPeople, CapSubtitles, CapLists, CapCurated, CapTrivia, CapBios} {

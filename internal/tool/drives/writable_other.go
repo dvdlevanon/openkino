@@ -1,0 +1,11 @@
+//go:build !linux
+
+package drives
+
+import "os"
+
+// writable reports whether dir looks writable (its mode bits).
+func writable(dir string) bool {
+	fi, err := os.Stat(dir)
+	return err == nil && fi.Mode().Perm()&0o200 != 0
+}

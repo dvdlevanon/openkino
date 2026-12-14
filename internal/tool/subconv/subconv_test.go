@@ -218,3 +218,24 @@ func TestTimestamp(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteSRT(t *testing.T) {
+	cues := []Cue{
+		{Start: 1500 * time.Millisecond, End: 3 * time.Second, Text: "<i>Tom &amp; Jerry</i>\n1 &lt; 2"},
+		{Start: time.Hour + 2*time.Minute, End: time.Hour + 2*time.Minute + 250*time.Millisecond, Text: "שלום"},
+	}
+	want := "\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Tom & Jerry</i>\r\n1 < 2\r\n" +
+		"\r\n2\r\n01:02:00,000 --> 01:02:00,250\r\nשלום\r\n"
+	if got := string(WriteSRT(cues)); got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	// Read back as SRT, it is the same cues.
+	text, _, err := Decode(WriteSRT(cues), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Parse(text, SRT, 0)
+	if err != nil || len(back) != 2 || back[0].Text != cues[0].Text || back[1].Start != cues[1].Start {
+		t.Errorf("round trip: %+v %v", back, err)
+	}
+}

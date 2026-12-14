@@ -44,6 +44,7 @@ type Server struct {
 	UI fs.FS
 
 	folderSizes folderSizes // the admin page's, measured in the background
+	copies      copyQueue   // copies to plugged-in drives
 	baseMu      sync.Mutex
 	base        context.Context //nolint:containedctx // Serve's, for work that outlives a request
 }
@@ -106,6 +107,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/profiles/{id}/zoom", s.putZoom)
 	mux.HandleFunc("PUT /api/profiles/{id}/show", s.putShow)
 	mux.HandleFunc("PUT /api/profiles/{id}/keyboard", s.putKeyboard)
+	mux.HandleFunc("GET /api/drives", s.getDrives)
+	mux.HandleFunc("GET /api/drives/folder", s.getFolder)
+	mux.HandleFunc("POST /api/drives/folder", s.postFolder)
+	mux.HandleFunc("GET /api/copies", s.getCopies)
+	mux.HandleFunc("POST /api/copies", s.withProfile(s.postCopy))
+	mux.HandleFunc("DELETE /api/copies/{id}", s.deleteCopy)
 	mux.HandleFunc("POST /api/profiles/{id}/shuffle", s.postShuffle)
 	mux.HandleFunc("GET /api/admin", s.getAdmin)
 	mux.HandleFunc("PUT /api/progress/{videoId}", s.withProfile(s.putProgress))

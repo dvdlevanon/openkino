@@ -29,6 +29,9 @@ type Effective struct {
 	CLI struct {
 		Width int `json:"width"`
 	} `json:"cli"`
+	Drives struct {
+		Roots []string `json:"roots"`
+	} `json:"drives"`
 }
 
 // Masked replaces non-empty secret values in Effective.
@@ -53,6 +56,7 @@ func (c *Config) Effective() Effective {
 	e.Encode.Preset = c.Encode.Preset
 	e.GC.TrashDays = c.TrashDays
 	e.CLI.Width = c.Width
+	e.Drives.Roots = slices.Clone(c.DriveRoots)
 	e.Providers = make(map[string][]string, len(c.Providers))
 	for k, v := range c.Providers {
 		e.Providers[k] = slices.Clone(v)

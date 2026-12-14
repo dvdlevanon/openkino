@@ -2,6 +2,7 @@
   import Avatar from './Avatar.svelte';
   import LangMenu from './LangMenu.svelte';
   import ThemeMenu from './ThemeMenu.svelte';
+  import CopyStatus from './CopyStatus.svelte';
   import Logo from './Logo.svelte';
   import { links, above } from '../lib/paths.js';
   import { sections } from '../lib/sections.js';
@@ -95,6 +96,7 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
       </button>
       <span class="sep" aria-hidden="true"></span>
+      <CopyStatus />
       <LangMenu />
       <ThemeMenu />
       <span class="sep" aria-hidden="true"></span>

@@ -99,6 +99,24 @@ func WriteVTT(cues []Cue) []byte {
 	return b.Bytes()
 }
 
+// WriteSRT writes cues as an SRT file, for players outside openkino (a TV
+// reading a USB stick): numbered cues, comma times, CRLF line ends, <i>,
+// <b> and <u> kept, escapes undone, and a UTF-8 byte order mark, which
+// many TVs need to read anything but Latin letters.
+func WriteSRT(cues []Cue) []byte {
+	var b bytes.Buffer
+	b.WriteString("\uFEFF")
+	for i, c := range cues {
+		if i > 0 {
+			b.WriteString("\r\n")
+		}
+		text := strings.ReplaceAll(unescape(c.Text), "\n", "\r\n")
+		fmt.Fprintf(&b, "%d\r\n%s --> %s\r\n%s\r\n", i+1,
+			strings.Replace(Timestamp(c.Start), ".", ",", 1), strings.Replace(Timestamp(c.End), ".", ",", 1), text)
+	}
+	return b.Bytes()
+}
+
 // Timestamp formats a WebVTT time: 01:02:03.456.
 func Timestamp(d time.Duration) string {
 	if d < 0 {

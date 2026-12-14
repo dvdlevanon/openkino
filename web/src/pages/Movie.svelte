@@ -14,6 +14,7 @@
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
+  import CopyButton from '../components/CopyButton.svelte';
 
   let { title, reload } = $props();
   // The journeys and shelves the title is on: journeys beside it, shelves
@@ -68,6 +69,7 @@
           {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>{t('movie.from-start')}</a>{/if}
           {#if video}
             <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ ' + t('status.watched') : t('movie.mark-as-watched')}</button>
+            <CopyButton id={title.id} what={title.year ? `${title.title} (${title.year})` : title.title} />
           {/if}
         </div>
       </div>

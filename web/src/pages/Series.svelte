@@ -20,6 +20,7 @@
   import { getPref, setPref } from '../lib/prefs.js';
   import { session } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
+  import CopyButton from '../components/CopyButton.svelte';
   import { upNextReason } from '../lib/words.js';
 
   let { title, reload } = $props();
@@ -120,6 +121,7 @@
           <span class="muted done">{t('series.all-watched')}</span>
         {/if}
         <LaterButton id={title.id} title={title.title} value={title.later} />
+        <CopyButton id={title.id} what={title.title} />
         {#if langs.length}
           <label class="seriesubs">
             <span>{t('series.subtitles')}</span>
@@ -144,6 +146,9 @@
           {t('series.season', { n: s.number })}<span class="count">{s.watched}/{s.episodes}</span>
         </button>
       {/each}
+      <span class="copyseason">
+        <CopyButton id={title.id} {season} what={t('copy.what-season', { title: title.title, n: season })} label={t('copy.season', { n: season })} />
+      </span>
     </div>
     {#if episodes}
       <div role="tabpanel" aria-label={t('series.season', { n: season })}><ol class="episodes">
@@ -162,6 +167,7 @@
               <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>
             </a>
             <Rate id={e.id} value={e.my_rating} compact />
+            <CopyButton id={e.id} variant="icon" what={`${title.title} ${t('ep.short', { season: e.season, episode: e.number })}`} />
             <button class="btn ghost mark" onclick={() => toggleWatched(e)} aria-pressed={!!e.progress?.watched}
               aria-label={t(e.progress?.watched ? 'series.mark-unwatched-label' : 'series.mark-watched-label', { n: e.number })}>
               {e.progress?.watched ? '✓' : t('movie.mark-watched')}
@@ -229,4 +235,5 @@
     .num { display: none; }
     .st { min-width: 0; text-align: start; }
   }
+  .copyseason { margin-inline-start: auto; }
 </style>

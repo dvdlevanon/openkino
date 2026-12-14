@@ -38,6 +38,9 @@ func FilesystemOf(path string) (Filesystem, error) {
 	return f, nil
 }
 
+// Mounts lists the mounted filesystems, without their space.
+func Mounts() ([]Filesystem, error) { return mounts() }
+
 // Usage is how much a directory holds.
 type Usage struct {
 	Bytes int64 // the sum of its files' sizes
