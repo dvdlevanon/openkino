@@ -1,8 +1,9 @@
 <script>
   // The floating on-screen keyboard, for a TV or a computer with only a
-  // mouse: it types into the field osk.target. Draggable by its top bar
-  // (the place is kept in this browser); a layout per language with a
-  // globe key between them; a number pad for number fields. Keys never
+  // mouse: it types into the field osk.target. The letters span the
+  // screen, keys stretched to fill it, and drag up and down by the top bar;
+  // the number pad (number fields) is small and drags anywhere. The place
+  // is kept in this browser. A layout per language, a globe key between. Keys never
   // take the focus, so the field keeps its caret.
   import { osk, close } from '../lib/osk.svelte.js';
   import { layouts, numpad, choices, next, put, erase, keep } from '../lib/keyboard.js';
@@ -10,6 +11,7 @@
   import { languageName } from '../lib/catalog.js';
   import { locale, t } from '../lib/i18n.js';
   import { getPref, setPref } from '../lib/prefs.js';
+  import { untrack } from 'svelte';
 
   const list = $derived(choices(locale(), [...langs.ui, ...langs.metadata]));
   let lang = $state(null);
@@ -20,7 +22,12 @@
   const rows = $derived(numeric ? numpad : layout.rows);
 
   let box = $state();
-  let pos = $state(load()); // null: centred at the bottom
+  let pos = $state(load()); // null: at the bottom
+
+  // Opened, it comes back where it was put, inside this window.
+  $effect(() => {
+    if (box) untrack(() => pos && place(pos.x, pos.y));
+  });
 
   function load() {
     try {
@@ -110,7 +117,7 @@
 {#if osk.target}
   <!-- Nothing here takes the focus: pointerdown is prevented. -->
   <div class="osk" bind:this={box} role="group" aria-label={t('osk.label')} dir="ltr" data-keyboard data-layout={numeric ? 'numpad' : current}
-    style:left={pos ? pos.x + 'px' : null} style:top={pos ? pos.y + 'px' : null} class:placed={!!pos}>
+    style:left={pos && numeric ? pos.x + 'px' : null} style:top={pos ? pos.y + 'px' : null} class:placed={!!pos} class:full={!numeric}>
     <div class="hold" role="presentation" onpointerdown={(e) => e.preventDefault()}>
       <div class="handle" role="presentation" onpointerdown={grab} onpointermove={move} onpointerup={drop} onpointercancel={drop} title={t('osk.move')}>
         <span class="grip" aria-hidden="true"></span>
@@ -152,6 +159,11 @@
     box-shadow: var(--shadow-pop); user-select: none; touch-action: none; animation: pop var(--dur) var(--ease);
   }
   .osk.placed { bottom: auto; translate: none; }
+  /* The letters: the screen's width, less a margin. */
+  .osk.full { left: 16px; right: 16px; translate: none; }
+  .full .row .k { flex: 1 1 0; min-width: 0; height: 56px; font-size: 24px; }
+  .full .row .k.wide { flex-grow: 1.5; }
+  .full .row .k.space { flex-grow: 6; }
   .handle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: grab; }
   .handle:active { cursor: grabbing; }
   .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin-inline-start: 6px; }

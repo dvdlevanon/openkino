@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
 
@@ -25,6 +26,20 @@ func (b *browser) keys(s string) {
 	for _, r := range s {
 		b.key(string(r))
 	}
+}
+
+// dragBy drags the mouse from the middle of an element by (dx, dy).
+func (b *browser) dragBy(selector string, dx, dy float64) {
+	b.t.Helper()
+	r := evalAs[[]float64](b, `(() => { const r = document.querySelector(`+jsString(selector)+`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
+	x, y := r[0], r[1]
+	b.run("drag "+selector,
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x, y),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMousePressed, x, y, chromedp.ButtonLeft, chromedp.ClickCount(1)),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x+dx/2, y+dy/2, chromedp.ButtonLeft),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x+dx, y+dy, chromedp.ButtonLeft),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseReleased, x+dx, y+dy, chromedp.ButtonLeft, chromedp.ClickCount(1)),
+	)
 }
 
 const keyboardOpen = `!!document.querySelector("[data-keyboard]")`
@@ -105,24 +120,29 @@ func TestUIKeyboard(t *testing.T) {
 	// Dragged by its bar, it stays where it was put, after a new load too.
 	b.click(`header form .osk-key`)
 	b.wait(keyboardOpen)
-	left := func() float64 {
+	box := func() []float64 {
 		// After its opening animation (it scales a little).
-		return evalAs[float64](b, `(async () => { const k = document.querySelector("[data-keyboard]");
-			await Promise.all(k.getAnimations().map(a => a.finished)); return k.getBoundingClientRect().left })()`)
+		return evalAs[[]float64](b, `(async () => { const k = document.querySelector("[data-keyboard]");
+			await Promise.all(k.getAnimations().map(a => a.finished)); const r = k.getBoundingClientRect(); return [r.top, r.width, innerWidth] })()`)
 	}
-	x0 := left()
-	b.drag("[data-keyboard] .grip", -200)
-	if moved := left() - x0; moved < -201 || moved > -199 {
-		t.Errorf("dragged 200px left, the keyboard moved %.1fpx", moved)
+	top := func() float64 { return box()[0] }
+	// The letters span the screen, less a margin (zoomed with the page).
+	if r := box(); r[1] < r[2]*0.95 || r[1] >= r[2] {
+		t.Errorf("the keyboard is %.0fpx wide in a %.0fpx window", r[1], r[2])
 	}
-	x1 := left()
+	y0 := top()
+	b.dragBy("[data-keyboard] .grip", 0, -200)
+	if moved := top() - y0; moved < -201 || moved > -199 {
+		t.Errorf("dragged 200px up, the keyboard moved %.1fpx", moved)
+	}
+	y1 := top()
 	b.click(`[data-osk-close]`)
 	b.wait(`!document.querySelector("[data-keyboard]")`)
 	b.open("/")
 	b.click(`header form .osk-key`)
 	b.wait(keyboardOpen)
-	if x := left(); x < x1-1 || x > x1+1 {
-		t.Errorf("after a new load the keyboard is at %.1f, was put at %.1f", x, x1)
+	if y := top(); y < y1-1 || y > y1+1 {
+		t.Errorf("after a new load the keyboard is at %.1f, was put at %.1f", y, y1)
 	}
 	// Clicking elsewhere closes it.
 	b.click(`.logo`)
