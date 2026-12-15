@@ -23,7 +23,7 @@
   .overlay {
     position: absolute; inset-inline: 0; bottom: 7%; padding: 0 6%;
     display: flex; flex-direction: column; align-items: center; gap: 0.2em;
-    pointer-events: none; transition: bottom 0.2s;
+    pointer-events: none; user-select: none; transition: bottom 0.2s;
   }
   .overlay.raised { bottom: max(7%, 150px); }
   .cue { margin: 0; text-align: center; font-weight: 600; line-height: 1.25; white-space: pre-wrap; }
