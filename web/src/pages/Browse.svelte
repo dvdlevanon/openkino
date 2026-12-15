@@ -5,6 +5,7 @@
   // subtitles narrow whatever they find. Everything lives in the URL, so a
   // view can be bookmarked and Back works. The page is not remounted when
   // the URL changes (App), so the pickers keep their place.
+  import Empty from '../components/Empty.svelte';
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import Picker from '../components/Picker.svelte';
@@ -231,7 +232,7 @@
 
   <div class="layout">
     <aside aria-label={t('browse.filters')}>
-      <p class="muted note">{t('browse.narrow')}</p>
+      {#if st.match === 'any' && st.conds.length > 1}<p class="muted note">{t('browse.narrow')}</p>{/if}
       <fieldset>
         <legend>{t('browse.type')}</legend>
         {#each [['', t('browse.movies-and-series')], ['movie', t('nav.movies')], ['series', t('nav.series')]] as [v, label]}
@@ -281,9 +282,9 @@
       {#if error}
         <p class="error" role="alert">{error}</p>
       {:else if !page}
-        <p class="muted">{t('loading')}</p>
+        <p class="muted" aria-busy="true">{t('loading')}</p>
       {:else if !page.items.length}
-        <p class="muted">{t('browse.nothing')}</p>
+        <Empty icon="search" title={t('browse.nothing')} hint={t('browse.nothing-hint')} />
       {:else}
         <Grid>
           {#each page.items as x (x.id)}

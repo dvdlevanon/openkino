@@ -21,7 +21,7 @@ test('move up, down, and not past the ends', () => {
 test('duration and size', () => {
   assert.equal(duration(20000), 'under a minute');
   assert.equal(duration(45 * 60000), '45m');
-  assert.equal(duration(125 * 60000), '2h 05m');
+  assert.equal(duration(125 * 60000), '2h 5m');
   assert.equal(size(4.1 * 2 ** 30), '4.1 GB');
   assert.equal(size(350 * 2 ** 20), '350 MB');
 });

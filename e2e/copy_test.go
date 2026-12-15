@@ -305,6 +305,7 @@ func TestUICopyToDrive(t *testing.T) {
 	b.clickText("Make")
 	b.wait(`document.querySelector("[data-path]")?.dataset.path === ` + jsString(filepath.Join(usb, "For Noa")))
 	b.shot("folder")
+	b.wait(`!document.querySelector("[data-copy-here]").disabled`)
 	b.click(`[data-copy-here]`)
 	b.see("Copying. Its progress is in the top bar")
 	b.clickText("OK")
@@ -345,6 +346,7 @@ func TestUICopyToDrive(t *testing.T) {
 	b.click(`[data-folder="david"]`)
 	b.click(`[data-folder="USB"]`)
 	b.wait(`document.querySelector("[data-path]")?.dataset.path === ` + jsString(usb))
+	b.wait(`!document.querySelector("[data-copy-here]").disabled`)
 	b.click(`[data-copy-here]`)
 	b.see("Copying.")
 	// The queue page lists both.

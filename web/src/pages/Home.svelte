@@ -7,9 +7,9 @@
   import { navigate } from '../lib/router.svelte.js';
   import { session, shuffle } from '../lib/profile.svelte.js';
   import { marks, setLater } from '../lib/later.svelte.js';
-  import { meta, left } from '../lib/format.js';
+  import { meta, left, greeting } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
-  import { rowLabel, rowReason, itemReason, genreName, kindName } from '../lib/words.js';
+  import { rowLabel, rowReason, itemReason, genreName, kindName, episodeName } from '../lib/words.js';
 
   // The rows come in the order of the profile's home seed; a shuffle (the
   // top bar's button) changes the seed and they load again.
@@ -24,6 +24,9 @@
   });
 
   const rows = $derived(home?.rows.filter((r) => r.kind !== 'surprise') ?? []);
+
+  // The genres one is likeliest to want: those with the most titles.
+  const topGenres = $derived(home?.genres.toSorted((a, b) => b.count - a.count).slice(0, 6) ?? []);
 
   // "Surprise me": a random unwatched title, optionally narrowed first; its
   // own seed, so each click picks again.
@@ -73,13 +76,14 @@
   {#if home}
     <section class="decide">
       <div class="words">
+        <p class="hello">{greeting(session.profile.keep_history ? session.profile.name : '')}</p>
         <h2>{t('home.decide')}</h2>
         <p class="muted">{t('home.decide-hint')}</p>
       </div>
       <div class="chips">
         <button class="pill" aria-pressed={kind === 'movie'} onclick={() => (kind = toggle(kind, 'movie'))}>{t('kind.movie')}</button>
         <button class="pill" aria-pressed={kind === 'series'} onclick={() => (kind = toggle(kind, 'series'))}>{t('kind.series')}</button>
-        {#each home.genres.slice(0, 6) as g (g.id)}
+        {#each topGenres as g (g.id)}
           <button class="pill" aria-pressed={genre === g.id} onclick={() => (genre = toggle(genre, g.id))}>{genreName(g.id, g.name)}</button>
         {/each}
       </div>
@@ -99,7 +103,7 @@
       <Row label={t('home.continue')} id="row-continue">
         {#each home.continue as c (c.video_id)}
           <div class="removable">
-            <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={c.episode || left(c.progress)} progress={c.progress} bookmark={false} showProgress />
+            <TitleCard title={c.title} href={links.page(c.title.id, c.video_id)} sub={episodeName(c.episode) || left(c.progress)} progress={c.progress} bookmark={false} showProgress />
             <RemoveButton label={t('home.continue-remove', { title: c.title.title })} onclick={() => remove(c)} data-remove={c.video_id} />
           </div>
         {/each}
@@ -147,9 +151,10 @@
       radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%),
       color-mix(in srgb, var(--surface) 85%, transparent);
   }
-  .words { flex: 0 1 auto; }
+  .words { flex: 0 1 auto; max-width: 340px; }
   .decide h2 { font-size: 22px; font-weight: 700; }
   .decide p { margin: 6px 0 0; line-height: 1.5; }
+  .decide .hello { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--accent); }
   .chips { flex: 1 1 320px; display: flex; flex-wrap: wrap; gap: 10px; }
   .chips .pill { min-height: 44px; font-weight: 500; font-size: 14px; background: color-mix(in srgb, var(--bg) 40%, transparent); }
   .chips .pill[aria-pressed='true'] { background: var(--accent); }
@@ -163,6 +168,7 @@
   /* A card with a ✕ (Continue watching, Watch later). */
   .removable { position: relative; min-width: 0; }
   @media (max-width: 720px) {
+    .words { max-width: none; }
     .decide { padding: 18px; border-radius: 16px; }
   }
   @media (max-width: 480px) {

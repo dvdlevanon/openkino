@@ -201,7 +201,7 @@ func TestUISeries(t *testing.T) {
 	b.as("Dana")
 	b.open("/title/tt0903747")
 	for _, text := range []string{"SERIES", "Breaking Bad", "1 season", "Created by Vince Gilligan", "Play S1 E4",
-		"Season 1", "Cancer Man", "Walt tells the rest of his family", "Season 1 · Episode 4", "Subtitles for all episodes"} {
+		"Season 1", "Cancer Man", "Walt tells the rest of his family", "Subtitles for all episodes"} {
 		b.see(text)
 	}
 

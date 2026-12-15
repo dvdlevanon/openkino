@@ -1,5 +1,6 @@
 <script>
   import { nameThisPage } from '../lib/pagetitle.svelte.js';
+  import Empty from '../components/Empty.svelte';
   import Grid from '../components/Grid.svelte';
   import TitleCard from '../components/TitleCard.svelte';
   import { api } from '../lib/api.js';
@@ -30,7 +31,7 @@
   <form class="box" role="search" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); if (text.trim()) navigate(links.search(text.trim()), { replace: true }); }}>
     <input type="search" use:typing bind:value={text} oninput={typed} placeholder={t('search.placeholder')} aria-label={t('search.library')} />
   </form>
-  <h1>{q ? t('search.results', { q }) : t('search.label')}</h1>
+  <h1 class:visually-hidden={empty}>{q ? t('search.results', { q }) : t('search.label')}</h1>
   {#if !q}
     <p class="muted">{t('search.hint')}</p>
   {:else if error}
@@ -38,7 +39,7 @@
   {:else if !found}
     <p class="muted" aria-busy="true">{t('search.searching')}</p>
   {:else if empty}
-    <p class="muted">{t('search.nothing', { q })}</p>
+    <Empty icon="search" title={t('search.nothing', { q })} hint={t('search.nothing-hint')} />
   {:else}
     {#if found.titles.length}
       <section>

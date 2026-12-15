@@ -3,6 +3,7 @@
   // button for its next episode, then every series with its progress.
   // Filter and sort live in the URL.
   import Row from '../components/Row.svelte';
+  import Empty from '../components/Empty.svelte';
   import Poster from '../components/Poster.svelte';
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
@@ -57,7 +58,7 @@
     {/if}
 
     <section class="all" aria-labelledby="series-all">
-      <h2 id="series-all">{t('seriespage.all')}</h2>
+      <h2 id="series-all" class:visually-hidden={!yours.length || !!status}>{t('seriespage.all')}</h2>
       <div class="controls">
         <nav class="pills" aria-label={t('seriespage.filters')}>
           {#each statuses as st (st)}
@@ -71,7 +72,7 @@
         </nav>
       </div>
       {#if !shown.length}
-        <p class="muted">{t('seriespage.none')}</p>
+        <Empty title={t('seriespage.none')} />
       {:else}
         <div class="grid">
           {#each shown as s (s.title.id)}

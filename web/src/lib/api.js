@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 // The openkino API. Every call sends the active profile in X-Profile.
 
 let profileId = null;
@@ -38,8 +40,8 @@ async function send(method, path, body, keepalive) {
   let r;
   try {
     r = await fetch(path, { method, headers, keepalive, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch (err) {
-    throw new ApiError(0, 'The server cannot be reached: ' + err.message);
+  } catch {
+    throw new ApiError(0, t('error.offline'));
   }
   const text = await r.text();
   let data = null;

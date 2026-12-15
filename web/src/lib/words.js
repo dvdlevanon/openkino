@@ -28,7 +28,10 @@ export function rowReason(row) {
   const key = `row.${row.kind}.reason`;
   return has(key) ? t(key, args(row)) : row.reason;
 }
+// A card repeats nothing its row's heading already says.
+const saidByRow = new Set(['director', 'actor', 'genre-decade']);
 export function itemReason(it, row) {
+  if (saidByRow.has(row.kind)) return '';
   const key = `row.${row.kind}.item`;
   return has(key) && (it.args || row.kind !== 'next-episode') ? t(key, args({ args: { ...row.args, ...it.args } })) : it.reason;
 }
@@ -51,6 +54,12 @@ export function groupName(kind, id) {
 export function upNextReason(it) {
   const key = `upnext.${it.reason_kind}`;
   return it.reason_kind && has(key) ? t(key, args(it)) : it.reason;
+}
+
+// episodeName words the server's "S1 E4: Title" in the interface's language.
+export function episodeName(s) {
+  const m = /^S(\d+) E(\d+)(.*)$/s.exec(s || '');
+  return m ? t('ep.short', { season: m[1], episode: m[2] }) + m[3] : s || '';
 }
 
 // kindName is "Series" for a series (movies say nothing).

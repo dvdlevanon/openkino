@@ -135,6 +135,12 @@ button, input, select { font: inherit; color: inherit; }
 :root { caret-color: transparent; }
 input, textarea { caret-color: auto; }
 button { cursor: pointer; }
+/* A name in another script keeps its own direction but lines up with the
+   text around it. */
+:where([dir='auto']) { text-align: -webkit-match-parent; text-align: match-parent; }
+/* Most pages are there at once: say "Loading" only when one is not. */
+@keyframes late { from { opacity: 0; } }
+p[aria-busy='true'] { animation: late 240ms 350ms backwards; }
 h1, h2, h3 { font-family: var(--display); margin: 0; }
 h1 { letter-spacing: -0.02em; }
 h2 { letter-spacing: -0.01em; }

@@ -95,9 +95,9 @@ func TestUIEncodeQueue(t *testing.T) {
 	// The other title, from its page.
 	other := q.Items[0]
 	b.open("/title/" + other.TitleID)
-	b.see("for the AV1 encode")
+	b.see("waiting to be converted")
 	b.clickText("Encode next")
-	b.see("Next in the queue.")
+	b.see("Next in line.")
 	if r := e.Run("queue", "--ids"); strings.Fields(r.Stdout)[0] != other.VideoID {
 		t.Errorf("after Encode next, the queue is %q", r.Stdout)
 	}

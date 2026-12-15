@@ -27,5 +27,9 @@ func TestUITabTitle(t *testing.T) {
 	// Back in the browser: the page before is named again.
 	b.eval(`(history.back(), true)`)
 	b.wait(`location.pathname === "/" && document.title === "Home · openkino"`)
+	// Back kept the scroll, and the tabs are at the top: up, as a person
+	// would (the wheel stops a restore still in progress).
+	b.eval(`(dispatchEvent(new Event("wheel")), scrollTo(0, 0), true)`)
+	b.wait(`scrollY === 0`)
 	tab(`nav a[href="/browse"]`, "Everything · openkino")
 }

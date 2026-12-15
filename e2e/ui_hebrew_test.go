@@ -73,6 +73,14 @@ func TestUIHebrewInterface(t *testing.T) {
 	b.click(`button.lang`)
 	b.click(`[data-meta="en"]`)
 	b.wait(`document.querySelector("h1")?.textContent === "Heat" && document.documentElement.dir === "rtl"`)
+	// An English name lines up with the Hebrew around it, on the right.
+	b.wait(`(() => {
+		const h = document.querySelector('h1[dir="auto"]');
+		if (!h) return false;
+		const r = document.createRange();
+		r.selectNodeContents(h);
+		return Math.abs(r.getBoundingClientRect().right - h.getBoundingClientRect().right) < 2;
+	})()`)
 
 	b.open("/watch/tt0113277")
 	b.wait(`!!document.querySelector(".timeline")`)

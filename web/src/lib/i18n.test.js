@@ -4,8 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogs, t, setLocale, locale, dir, isRTL } from './i18n.js';
-import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug, shelfLabel, shelfReason } from './words.js';
-import { runtime, left } from './format.js';
+import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug, shelfLabel, shelfReason, episodeName } from './words.js';
+import { runtime, left, meta } from './format.js';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -57,10 +57,13 @@ test('setLocale', () => {
     assert.equal(locale(), 'he');
     assert.equal(dir(), 'rtl');
     assert.equal(t('nav.home'), 'בית');
-    assert.equal(t('browse.count', { n: 1 }), 'כותר אחד');
-    assert.equal(t('browse.count', { n: 3 }), '3 כותרים');
-    assert.equal(runtime(170), '2 ש׳ 50 ד׳');
-    assert.equal(left({ duration_ms: 3_600_000, position_ms: 1_200_000 }), 'נותרו 40 ד׳');
+    assert.equal(t('browse.count', { n: 1 }), 'סרט או סדרה אחת');
+    assert.equal(t('browse.count', { n: 3 }), '3 סרטים וסדרות');
+    assert.equal(runtime(170), 'שעתיים ו־50 דק׳');
+    assert.equal(left({ duration_ms: 3_600_000, position_ms: 1_200_000 }), 'עוד 40 דק׳');
+    assert.equal(runtime(60), 'שעה');
+    assert.equal(episodeName('S3 E7: The Bear'), 'עונה 3 פרק 7: The Bear');
+    assert.ok(/^.1995. · .שעה.$/.test(meta(1995, runtime(60)))); // each part isolated
     assert.equal(t('no.such.key'), 'no.such.key');
     assert.equal(setLocale('fr'), 'en'); // no translation: English
     assert.equal(dir(), 'ltr');
@@ -79,6 +82,8 @@ test('home rows and up next in the interface language, the server English as fal
   assert.equal(rowLabel(decade), 'Unwatched 90s crime');
   assert.equal(rowLabel(unknown), 'From the server');
   assert.equal(rowReason(unknown), 'Because');
+  assert.equal(rowReason(director), 'Because you watched Heat');
+  assert.equal(itemReason({ reason: 'Directed by Michael Mann, like Heat' }, director), ''); // the row says it
   assert.equal(itemReason({ reason: 'Added today', args: { days: '0' } }, { kind: 'recently-added', args: {} }), 'Added today');
   assert.equal(itemReason({ reason: 'Next: S1 E2' }, { kind: 'next-episode' }), 'Next: S1 E2'); // no args: the server's
   try {

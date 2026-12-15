@@ -1,4 +1,5 @@
 <script>
+  import { episodeName } from '../lib/words.js';
   import TechDetails from './TechDetails.svelte';
   import GenreLinks from './GenreLinks.svelte';
   import { links } from '../lib/paths.js';
@@ -25,7 +26,7 @@
     </div>
     {#if episode}
       <section>
-        <h3 dir="auto">{video.episode}{episode.title ? ' · ' + episode.title : ''}</h3>
+        <h3 dir="auto">{episodeName(video.episode)}{episode.title ? ' · ' + episode.title : ''}</h3>
         {#if episode.overview}<p class="overview" dir="auto">{episode.overview}</p>{/if}
       </section>
     {/if}

@@ -143,7 +143,7 @@
       {#each title.seasons as s (s.number)}
         <button class="pill" role="tab" aria-selected={s.number === season}
           onclick={() => navigate(links.season(title.id, s.number), { replace: true })}>
-          {t('series.season', { n: s.number })}<span class="count">{s.watched}/{s.episodes}</span>
+          {t('series.season', { n: s.number })}{#if s.watched}<bdi class="count">{s.watched >= s.episodes ? '✓' : `${s.watched}/${s.episodes}`}</bdi>{/if}
         </button>
       {/each}
       <span class="copyseason">
@@ -161,7 +161,7 @@
               </div>
               <div class="text">
                 <span class="t" dir="auto">{e.title || t('series.episode', { n: e.number })}</span>
-                <span class="muted d">{meta(t('series.season-episode', { season: e.season, episode: e.number }), runtime(e.runtime_min))}</span>
+                <span class="muted d">{runtime(e.runtime_min)}</span>
                 {#if e.overview}<span class="o" dir="auto">{e.overview}</span>{/if}
               </div>
               <span class="st" class:watched={e.progress?.watched}>{status(e.progress)}</span>

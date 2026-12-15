@@ -36,7 +36,7 @@ func TestUIPhone(t *testing.T) {
 		{"/browse", "Everything"},
 		{"/browse?decade=1990", "1990s"},
 		{"/history", "Breaking Bad"},
-		{"/search?q=heat", "Titles"},
+		{"/search?q=heat", "Movies and series"},
 	} {
 		b.open(p.path)
 		b.see(p.text)

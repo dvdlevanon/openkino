@@ -5,7 +5,7 @@
   // subs.sh runs (?show=subtitles).
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
-  import { src, tint } from '../lib/format.js';
+  import { src, tint, meta } from '../lib/format.js';
   import { move, duration, size } from '../lib/queue.js';
   import { t } from '../lib/i18n.js';
   import { router } from '../lib/router.svelte.js';
@@ -77,7 +77,7 @@
             style:background-image={it.poster ? `url(${src(it.poster, 200)})` : undefined} aria-label={it.title}></a>
           <span class="text">
             <a class="t" href={links.title(it.title_id)}>{it.title}</a>
-            <span class="muted">{it.codec} {it.width}×{it.height} · {duration(it.duration_ms)} · {size(it.size_bytes)}{#if it.estimate_ms} · {t('queue.estimate', { time: duration(it.estimate_ms) })}{/if}</span>
+            <span class="muted">{meta(`${it.codec} ${it.width}×${it.height}`, duration(it.duration_ms), size(it.size_bytes), it.estimate_ms && t('queue.estimate', { time: duration(it.estimate_ms) }))}</span>
             {#if running(it)}
               <span class="enc">{t('queue.now', { n: Math.round(queue.running.percent) })}{#if queue.running.eta_ms}, {t('time.left', { time: duration(queue.running.eta_ms) })}{/if}</span>
             {/if}

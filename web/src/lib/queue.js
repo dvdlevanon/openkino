@@ -17,12 +17,12 @@ export function move(ids, i, delta) {
   return out;
 }
 
-// duration is a length for people: "2h 05m", "45m", "under a minute".
+// duration is a length for people: "2h 5m", "45m", "under a minute".
 export function duration(ms) {
   const min = Math.round(ms / 60000);
   if (min < 1) return t('time.under-a-minute');
   if (min < 60) return t('time.m', { m: min });
-  return t('time.hm', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') });
+  return t('time.hm', { h: Math.floor(min / 60), m: min % 60 });
 }
 
 // size is a file size: "4.1 GB", "350 MB".

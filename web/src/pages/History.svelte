@@ -1,28 +1,28 @@
 <script>
   import Rate from '../components/Rate.svelte';
   import { api } from '../lib/api.js';
+  import Empty from '../components/Empty.svelte';
+  import { episodeName } from '../lib/words.js';
   import { links } from '../lib/paths.js';
   import { session } from '../lib/profile.svelte.js';
-  import { percent, status, meta, src, tint } from '../lib/format.js';
-  import { t, locale } from '../lib/i18n.js';
+  import { percent, status, meta, src, tint, day } from '../lib/format.js';
+  import { t } from '../lib/i18n.js';
 
   let items = $state(null);
   let error = $state('');
   api.get('/api/history').then((h) => (items = h)).catch((e) => (error = e.message));
-
-  const when = (iso) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
 <div class="page">
   <h1>{t('nav.history')}</h1>
   {#if !session.profile.keep_history}
-    <p class="muted">{t('history.none-kept', { name: session.profile.name })}</p>
+    <Empty icon="clock" title={t('history.none-kept', { name: session.profile.name })} hint={t('empty.own-profile')} />
   {:else if error}
     <p class="error" role="alert">{error}</p>
   {:else if !items}
     <p class="muted" aria-busy="true">{t('loading')}</p>
   {:else if !items.length}
-    <p class="muted">{t('history.empty')}</p>
+    <Empty icon="clock" title={t('history.empty')} hint={t('history.empty-hint')} />
   {:else}
     <ol>
       {#each items as h (h.video_id)}
@@ -34,10 +34,10 @@
             </span>
             <span class="text">
               <span class="t">{h.title.title}</span>
-              <span class="muted">{meta(h.episode, h.title.year)}</span>
+              <span class="muted">{meta(episodeName(h.episode), h.title.year)}</span>
             </span>
             <span class="st" class:watched={h.progress.watched}>{status(h.progress) || t('history.started')}</span>
-            <span class="muted date">{when(h.progress.updated_at)}</span>
+            <span class="muted date">{day(h.progress.updated_at)}</span>
           </a>
           <Rate id={h.rate_id} value={h.my_rating} compact />
         </li>
@@ -63,6 +63,7 @@
   .text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .t { font-weight: 600; font-size: 16px; }
   .text .muted, .date { font-size: 13px; }
+  .date { min-width: 110px; }
   .st { font-size: 13px; color: var(--muted); min-width: 110px; }
   .st.watched { color: var(--good); }
   @media (max-width: 720px) { .thumb { flex-basis: 112px; height: 63px; } }

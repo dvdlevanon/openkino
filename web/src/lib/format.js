@@ -1,12 +1,12 @@
 // Formatting for the screens. Pure functions, tested with `node --test`.
-import { t, locale } from './i18n.js';
+import { t, locale, dir } from './i18n.js';
 
 // runtime is minutes as "2h 50m", "48m".
 export function runtime(min) {
   if (!min) return '';
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return h ? t('time.hm', { h, m: String(m).padStart(2, '0') }) : t('time.m', { m });
+  return h ? t('time.hm', { h, m }) : t('time.m', { m });
 }
 
 // clock is milliseconds as "1:45:12" or "4:07".
@@ -47,9 +47,34 @@ export function status(p) {
   return p.position_ms > 0 ? left(p) : '';
 }
 
-// meta joins the parts that are there with " · ".
+// isolate keeps a text whole inside a line of another direction: "1.6 GB"
+// in a Hebrew line (first strong isolate … pop directional isolate).
+export const isolate = (s) => String.fromCharCode(0x2068) + s + String.fromCharCode(0x2069);
+
+// meta joins the parts that are there with " · ", in their order also when
+// the interface is written right to left.
 export function meta(...parts) {
-  return parts.filter((x) => x !== undefined && x !== null && x !== '' && x !== 0).join(' · ');
+  const there = parts.filter((x) => x !== undefined && x !== null && x !== '' && x !== 0);
+  return (dir() === 'rtl' && there.length > 1 ? there.map(isolate) : there).join(' · ');
+}
+
+// day is a moment's day as one says it: "Today", "Yesterday", "Sunday",
+// "10 December", "10 December 2025".
+export function day(iso, now = new Date()) {
+  const d = new Date(iso);
+  const midnight = (x) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((midnight(now) - midnight(d)) / 86_400_000);
+  if (days === 0) return t('day.today');
+  if (days === 1) return t('day.yesterday');
+  if (days > 1 && days < 7) return d.toLocaleDateString(locale(), { weekday: 'long' });
+  const year = d.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  return d.toLocaleDateString(locale() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year });
+}
+
+// greeting is the hello for an hour of the day; name may be empty.
+export function greeting(name, hour = new Date().getHours()) {
+  const part = hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  return t('hello.' + part, { name: name ? ', ' + name : '' });
 }
 
 // srcset is an image's resized copies as an <img srcset>.

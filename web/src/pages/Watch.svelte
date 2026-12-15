@@ -1,4 +1,5 @@
 <script>
+  import { episodeName } from '../lib/words.js';
   import { nameThisPage } from '../lib/pagetitle.svelte.js';
   import { onDestroy } from 'svelte';
   import SubtitleOverlay from '../components/SubtitleOverlay.svelte';
@@ -68,7 +69,7 @@
       await showSubtitle(language === 'off' ? null : chosen(video, language));
       api.get('/api/titles/' + enc(video.title_id)).then((t) => {
         title = t;
-        nameThisPage(t.title + (video.episode ? ' · ' + video.episode : ''));
+        nameThisPage(t.title + (video.episode ? ' · ' + episodeName(video.episode) : ''));
       }).catch(() => {});
       if (seasonOf(video.id)) {
         api.get(`/api/titles/${enc(video.title_id)}/seasons/${seasonOf(video.id)}`)
@@ -193,7 +194,7 @@
     el?.pause();
     copying = true;
   }
-  const copyName = $derived(!video ? '' : video.episode ? `${title?.title || ''} ${video.episode}`.trim() : title?.title || '');
+  const copyName = $derived(!video ? '' : video.episode ? `${title?.title || ''} ${episodeName(video.episode)}`.trim() : title?.title || '');
 
   function toggle() {
     if (!el) return;
@@ -397,7 +398,7 @@
         <svg class="flip-rtl" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
       </a>
       <span class="name">{title?.title ?? ''}</span>
-      {#if video?.episode}<span class="muted">{video.episode}</span>{:else if title?.year}<span class="muted">{title.year}</span>{/if}
+      {#if video?.episode}<span class="muted">{episodeName(video.episode)}</span>{:else if title?.year}<span class="muted">{title.year}</span>{/if}
     </div>
 
     {#if volumeNote}<div class="volume-note" role="status">{volumeNote}</div>{/if}

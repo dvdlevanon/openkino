@@ -48,7 +48,7 @@ func TestUISearch(t *testing.T) {
 	b.wait(`location.pathname === "/person/nm0000199"`)
 
 	b.open("/search?q=heat")
-	b.see("Titles")
+	b.see("Movies and series")
 	b.wait(`!!document.querySelector('a[href="/title/tt0113277"]')`)
 	b.open("/search?q=zzqqxx")
 	b.see("Nothing in the library matches")

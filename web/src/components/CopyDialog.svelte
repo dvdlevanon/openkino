@@ -1,4 +1,5 @@
 <script>
+  import { isolate } from '../lib/format.js';
   // Copy a title to a drive plugged into the box: the language of its
   // file and folder names, which subtitles go with it, then a drive and a
   // folder there (or a new one), "Copy here". The title gets a folder of
@@ -18,9 +19,6 @@
   // what: its name, for the heading; subLang: the subtitle language being
   // watched (the player's), else this browser's for the title.
   let { id, season = 0, what, subLang = undefined, onclose } = $props();
-  // isolate keeps a name in another script whole inside a sentence
-  // (first strong isolate … pop directional isolate).
-  const isolate = (s) => String.fromCharCode(0x2068) + s + String.fromCharCode(0x2069);
 
   // What to copy: the names in each language and the subtitles, the one
   // shown when watching ticked.
