@@ -45,6 +45,7 @@ type Server struct {
 
 	folderSizes folderSizes // the admin page's, measured in the background
 	copies      copyQueue   // copies to plugged-in drives
+	firstPlan   firstPlan   // the programme, when there is none
 	baseMu      sync.Mutex
 	base        context.Context //nolint:containedctx // Serve's, for work that outlives a request
 }
@@ -72,6 +73,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/profiles", s.createProfile)
 	mux.HandleFunc("PUT /api/profiles/{id}", s.updateProfile)
 	mux.HandleFunc("GET /api/home", s.withProfile(s.getHome))
+	mux.HandleFunc("GET /api/simple", s.withProfile(s.getSimple))
+	mux.HandleFunc("PUT /api/not-for-us/{id}", s.withProfile(s.putNotForUs))
+	mux.HandleFunc("DELETE /api/not-for-us/{id}", s.withProfile(s.deleteNotForUs))
 	mux.HandleFunc("GET /api/series", s.withProfile(s.getSeries))
 	mux.HandleFunc("GET /api/journeys", s.withProfile(s.getJourneys))
 	mux.HandleFunc("GET /api/journeys/{id}", s.withProfile(s.getJourney))
@@ -107,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/profiles/{id}/zoom", s.putZoom)
 	mux.HandleFunc("PUT /api/profiles/{id}/show", s.putShow)
 	mux.HandleFunc("PUT /api/profiles/{id}/keyboard", s.putKeyboard)
+	mux.HandleFunc("PUT /api/profiles/{id}/mode", s.putMode)
 	mux.HandleFunc("GET /api/drives", s.getDrives)
 	mux.HandleFunc("GET /api/drives/folder", s.getFolder)
 	mux.HandleFunc("POST /api/drives/folder", s.postFolder)

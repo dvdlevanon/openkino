@@ -44,6 +44,8 @@ type profileView struct {
 	// Keyboard is when the on-screen keyboard opens: "auto" (whenever a
 	// text field gets focus) or "" (only from its button).
 	Keyboard string `json:"keyboard"`
+	// Mode is which openkino the profile sees: "advanced" or "" (simple).
+	Mode string `json:"mode"`
 	// HomeSeed orders the home rows; POST …/shuffle picks a new one.
 	HomeSeed int64 `json:"home_seed"`
 }
@@ -56,7 +58,7 @@ type styleView struct {
 }
 
 func profileOfState(p state.Profile) profileView {
-	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UIZoom: p.UIZoom, Show: p.Show, Keyboard: p.Keyboard, HomeSeed: p.HomeSeed,
+	return profileView{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, KeepHistory: p.KeepHistory, MetadataLang: p.MetadataLang, UILang: p.UILang, Theme: p.Theme, UIZoom: p.UIZoom, Show: p.Show, Keyboard: p.Keyboard, Mode: p.Mode, HomeSeed: p.HomeSeed,
 		Style: styleView{SizePercent: p.Style.SizePercent, Color: p.Style.Color, Outline: p.Style.Outline, Font: p.Style.Font}}
 }
 
@@ -181,18 +183,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	home := homeView{Continue: []resumeView{}, Later: laterOf(lib, wt, laterLimit), Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt, uint64(p.HomeSeed))}
-	for _, h := range hist {
-		if h.Watched || h.Position <= 0 || len(home.Continue) == 10 {
-			continue
-		}
-		ref, ok := lib.videos[h.VideoID]
-		if !ok || lib.hidden != nil && !ingest.Plays(ref.video) { // only what plays now: not this one
-			continue
-		}
-		home.Continue = append(home.Continue, resumeView{Title: summary(ref.title, wt), VideoID: h.VideoID,
-			Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
-	}
+	home := homeView{Continue: continueOf(lib, wt, hist), Later: laterOf(lib, wt, laterLimit), Rows: []rowView{}, Genres: genresOf(lib), GenreRows: genreRows(lib, wt, uint64(p.HomeSeed))}
 
 	// The profile's seed orders the rows until it shuffles; ?seed=
 	// overrides it (tests, and "Surprise me", which wants a fresh pick).
@@ -223,6 +214,24 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, home)
+}
+
+// continueOf is what the profile began and did not finish, the latest
+// first.
+func continueOf(lib *library, wt *watching, hist []state.Progress) []resumeView {
+	out := []resumeView{}
+	for _, h := range hist {
+		if h.Watched || h.Position <= 0 || len(out) == 10 {
+			continue
+		}
+		ref, ok := lib.videos[h.VideoID]
+		if !ok || lib.hidden != nil && !ingest.Plays(ref.video) { // only what plays now: not this one
+			continue
+		}
+		out = append(out, resumeView{Title: summary(ref.title, wt), VideoID: h.VideoID,
+			Episode: episodeLabel(ref.episode), Progress: *progressOf(h)})
+	}
+	return out
 }
 
 func suggestTitle(t *catalog.Title) suggest.Title {
@@ -442,6 +451,7 @@ type titleView struct {
 	Seasons       []seasonView  `json:"seasons,omitempty"` // series
 	SeriesDefault []choiceView  `json:"series_subtitles,omitempty"`
 	UpNext        []upNextView  `json:"up_next"`
+	NotForUs      bool          `json:"not_for_us,omitempty"` // kept out of simple mode's programme
 }
 
 type seasonView struct {
@@ -488,6 +498,12 @@ func (s *Server) getTitle(w http.ResponseWriter, r *http.Request) {
 	v := titleView{titleSummary: summary(t, wt), OriginalTitle: t.OriginalTitle, Overview: t.Overview,
 		Cast: []personView{}, Directors: []personView{}, Writers: []personView{}, Producers: []personView{},
 		Companies: []companyView{}, UpNext: []upNextView{}}
+	out, err := s.State.NotForUs(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	v.NotForUs = out[t.ID]
 	if v.OriginalTitle == t.Title {
 		v.OriginalTitle = ""
 	}

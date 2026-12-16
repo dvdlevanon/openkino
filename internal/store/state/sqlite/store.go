@@ -188,6 +188,19 @@ func (s *Store) SetKeyboard(ctx context.Context, id int64, keyboard string) erro
 	return nil
 }
 
+// SetMode sets which openkino a profile sees: "advanced", or "" for simple
+// mode.
+func (s *Store) SetMode(ctx context.Context, id int64, mode string) error {
+	n, err := s.q.SetProfileMode(ctx, db.SetProfileModeParams{ID: id, Mode: mode})
+	if err != nil {
+		return fmt.Errorf("profile %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("profile %d: %w", id, state.ErrNotFound)
+	}
+	return nil
+}
+
 // SetHomeSeed sets the seed that orders a profile's home rows.
 func (s *Store) SetHomeSeed(ctx context.Context, id int64, seed int64) error {
 	n, err := s.q.SetProfileHomeSeed(ctx, db.SetProfileHomeSeedParams{ID: id, HomeSeed: seed})
@@ -216,7 +229,7 @@ func (s *Store) SetSubtitleStyle(ctx context.Context, profileID int64, st state.
 
 func profile(r db.Profile) state.Profile {
 	return state.Profile{
-		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UIZoom: int(r.UiZoom), Show: r.Show, Keyboard: r.Keyboard, HomeSeed: r.HomeSeed,
+		ID: r.ID, Name: r.Name, Color: r.Color, Icon: r.Icon, KeepHistory: r.KeepHistory == 1, MetadataLang: r.MetadataLang, UILang: r.UiLang, Theme: r.Theme, UIZoom: int(r.UiZoom), Show: r.Show, Keyboard: r.Keyboard, Mode: r.Mode, HomeSeed: r.HomeSeed,
 		Style: state.SubtitleStyle{
 			SizePercent: int(r.SubSize), Color: r.SubColor, Outline: int(r.SubOutline), Font: r.SubFont,
 		},
@@ -669,6 +682,33 @@ func (s *Store) UnwantedTitles(ctx context.Context) (map[string]time.Time, error
 	out := make(map[string]time.Time, len(rows))
 	for _, r := range rows {
 		out[r.TitleID] = time.Unix(r.At, 0).UTC()
+	}
+	return out, nil
+}
+
+// SetNotForUs keeps a title out of the programme, or lets it back in.
+func (s *Store) SetNotForUs(ctx context.Context, titleID string, out bool) error {
+	var err error
+	if out {
+		err = s.q.SetNotForUs(ctx, db.SetNotForUsParams{TitleID: titleID, At: s.nowUnix()})
+	} else {
+		err = s.q.DeleteNotForUs(ctx, titleID)
+	}
+	if err != nil {
+		return fmt.Errorf("not for us %s: %w", titleID, err)
+	}
+	return nil
+}
+
+// NotForUs are the titles kept out of the programme.
+func (s *Store) NotForUs(ctx context.Context) (map[string]bool, error) {
+	ids, err := s.q.ListNotForUs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("not for us: %w", err)
+	}
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
 	}
 	return out, nil
 }

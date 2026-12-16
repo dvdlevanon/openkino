@@ -38,3 +38,6 @@ UPDATE profiles SET show = sqlc.arg(show) WHERE id = sqlc.arg(id);
 
 -- name: SetProfileKeyboard :execrows
 UPDATE profiles SET keyboard = sqlc.arg(keyboard) WHERE id = sqlc.arg(id);
+
+-- name: SetProfileMode :execrows
+UPDATE profiles SET mode = sqlc.arg(mode) WHERE id = sqlc.arg(id);

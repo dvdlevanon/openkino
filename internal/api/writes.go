@@ -188,6 +188,15 @@ func (s *Server) putKeyboard(w http.ResponseWriter, r *http.Request) {
 	s.putChoice(w, r, "keyboard", "the choices", Keyboards, s.State.SetKeyboard)
 }
 
+// Modes are the openkinos a profile can see besides simple mode ("").
+var Modes = []string{"advanced"}
+
+// putMode sets which openkino a profile sees: "advanced", or "" for simple
+// mode.
+func (s *Server) putMode(w http.ResponseWriter, r *http.Request) {
+	s.putChoice(w, r, "mode", "the modes", Modes, s.State.SetMode)
+}
+
 // postShuffle gives a profile a new home seed, so its home rows come in a
 // new order, and returns the profile.
 func (s *Server) postShuffle(w http.ResponseWriter, r *http.Request) {

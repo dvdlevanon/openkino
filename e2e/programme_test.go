@@ -115,3 +115,19 @@ func TestProgramme(t *testing.T) {
 		t.Errorf("ingest.sh: exit %d\n%s%s", r.Code, r.Stdout, r.Stderr)
 	}
 }
+
+// comingIDs are the titles of the rows to come in programme's JSON.
+func comingIDs(t *testing.T, out string) []string {
+	t.Helper()
+	var rep programmeReport
+	if err := json.Unmarshal([]byte(out), &rep); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range rep.Coming {
+		for _, x := range r.Titles {
+			ids = append(ids, x.ID)
+		}
+	}
+	return ids
+}

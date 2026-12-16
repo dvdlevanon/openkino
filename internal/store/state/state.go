@@ -38,6 +38,9 @@ type Profile struct {
 	// Keyboard is when the web UI's on-screen keyboard opens: "auto"
 	// (whenever a text field gets focus) or "" (only from its button).
 	Keyboard string
+	// Mode is which openkino the profile sees: "advanced" (everything) or
+	// "" (simple mode, the default).
+	Mode string
 	// HomeSeed orders the profile's home rows; a new one (the top bar's
 	// shuffle) gives a new order.
 	HomeSeed  int64
@@ -178,6 +181,8 @@ type Profiles interface {
 	// SetKeyboard sets when the profile's on-screen keyboard opens; "" is
 	// only from its button.
 	SetKeyboard(ctx context.Context, id int64, keyboard string) error
+	// SetMode sets which openkino the profile sees; "" is simple mode.
+	SetMode(ctx context.Context, id int64, mode string) error
 	// SetHomeSeed sets the seed that orders the profile's home rows.
 	SetHomeSeed(ctx context.Context, id int64, seed int64) error
 }
@@ -320,6 +325,11 @@ type Programme interface {
 	// PlanProgramme replaces the rows that start after a day; the others
 	// stay as they are.
 	PlanProgramme(ctx context.Context, after time.Time, rows []ProgrammeRow) error
+	// SetNotForUs keeps a title out of the programme for good (again is no
+	// error), or lets it back in.
+	SetNotForUs(ctx context.Context, titleID string, out bool) error
+	// NotForUs are the titles kept out.
+	NotForUs(ctx context.Context) (map[string]bool, error)
 }
 
 // Store is the StateStore.

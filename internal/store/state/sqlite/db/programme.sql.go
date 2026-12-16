@@ -42,6 +42,42 @@ func (q *Queries) ClearProgrammeAfter(ctx context.Context, day string) error {
 	return err
 }
 
+const deleteNotForUs = `-- name: DeleteNotForUs :exec
+DELETE FROM not_for_us WHERE title_id = ?1
+`
+
+func (q *Queries) DeleteNotForUs(ctx context.Context, titleID string) error {
+	_, err := q.db.ExecContext(ctx, deleteNotForUs, titleID)
+	return err
+}
+
+const listNotForUs = `-- name: ListNotForUs :many
+SELECT title_id FROM not_for_us ORDER BY title_id
+`
+
+func (q *Queries) ListNotForUs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listNotForUs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var title_id string
+		if err := rows.Scan(&title_id); err != nil {
+			return nil, err
+		}
+		items = append(items, title_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProgramme = `-- name: ListProgramme :many
 SELECT from_day, place, theme, words, titles FROM programme_rows ORDER BY from_day, place
 `
@@ -73,4 +109,19 @@ func (q *Queries) ListProgramme(ctx context.Context) ([]ProgrammeRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setNotForUs = `-- name: SetNotForUs :exec
+INSERT INTO not_for_us (title_id, at) VALUES (?1, ?2)
+ON CONFLICT (title_id) DO NOTHING
+`
+
+type SetNotForUsParams struct {
+	TitleID string
+	At      int64
+}
+
+func (q *Queries) SetNotForUs(ctx context.Context, arg SetNotForUsParams) error {
+	_, err := q.db.ExecContext(ctx, setNotForUs, arg.TitleID, arg.At)
+	return err
 }

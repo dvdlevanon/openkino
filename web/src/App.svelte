@@ -5,6 +5,7 @@
   import Keyboard from './components/Keyboard.svelte';
   import Profiles from './pages/Profiles.svelte';
   import Home from './pages/Home.svelte';
+  import SimpleHome from './pages/SimpleHome.svelte';
   import Title from './pages/Title.svelte';
   import Person from './pages/Person.svelte';
   import Company from './pages/Company.svelte';
@@ -25,7 +26,7 @@
   import NotFound from './pages/NotFound.svelte';
   import { match } from './lib/paths.js';
   import { router, interceptLinks } from './lib/router.svelte.js';
-  import { session, refresh } from './lib/profile.svelte.js';
+  import { session, refresh, simple } from './lib/profile.svelte.js';
   import { langs, loadLangs, currentUI } from './lib/langs.svelte.js';
   import { setLocale } from './lib/i18n.js';
   import { themeOf, zoomOf } from './lib/themes.js';
@@ -56,7 +57,7 @@
   const page = $derived.by(() => {
     for (const [pattern, component] of routes) {
       const params = match(pattern, router.path);
-      if (params) return { component, params };
+      if (params) return { component: component === Home && simple() ? SimpleHome : component, params };
     }
     return { component: NotFound, params: {} };
   });
@@ -93,22 +94,22 @@
   {#if !session.profile || router.path === '/profiles'}
     <Profiles />
   {:else}
-    <Header tabs={!bare} />
-    <main id="main" class:bare>
+    <Header tabs={!bare && !simple()} />
+    <main id="main" class:bare class:tabbed={!bare && !simple()}>
       <!-- A new page on each address, except Browse, which follows its own
            query so its pickers keep their place; and when the profile's
-           language or what its lists show changes. -->
-      {#key router.path + (router.path === '/browse' ? '' : router.search) + (session.profile.metadata_lang ?? '') + (session.profile.show ?? '')}
+           language, what its lists show or its mode changes. -->
+      {#key router.path + (router.path === '/browse' ? '' : router.search) + (session.profile.metadata_lang ?? '') + (session.profile.show ?? '') + (session.profile.mode ?? '')}
         <page.component {...page.params} />
       {/key}
     </main>
-    {#if !bare}<TabBar />{/if}
+    {#if !bare && !simple()}<TabBar />{/if}
   {/if}
   <Keyboard />
 {/key}{/if}
 
 <style>
   @media (max-width: 720px) {
-    main:not(.bare) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+    main.tabbed { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   }
 </style>

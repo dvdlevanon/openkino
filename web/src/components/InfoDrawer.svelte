@@ -4,9 +4,10 @@
   import GenreLinks from './GenreLinks.svelte';
   import { links } from '../lib/paths.js';
   import { runtime, src, initials } from '../lib/format.js';
+  import { simple } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
   // The player's info drawer: what is playing, its description, cast and
-  // technical details. Closed by default; the player owns whether it is open.
+  // technical details (not in simple mode). Closed by default; the player owns whether it is open.
   let { video, title, episode, onclose } = $props();
 </script>
 
@@ -55,10 +56,12 @@
     {/if}
   {/if}
 
-  <section>
-    <h3>{t('tech.title')}</h3>
-    <TechDetails {video} />
-  </section>
+  {#if !simple()}
+    <section>
+      <h3>{t('tech.title')}</h3>
+      <TechDetails {video} />
+    </section>
+  {/if}
 </aside>
 
 <style>

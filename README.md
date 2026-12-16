@@ -31,5 +31,5 @@ fills in what the titles already in the library lack, and rebuilds the catalog.
 `./refresh.sh --dry-run` lists what it would look up. It never re-encodes; running it again
 does nothing, and a search that found nothing waits 30 days.
 
-`./programme.sh` plans the rows simple mode will show in the coming months (`--dry-run` only
+`./programme.sh` plans the rows simple mode (what every profile opens in) shows in the coming months (`--dry-run` only
 shows them); `ingest.sh` runs it too. What is on now never changes by it.

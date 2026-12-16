@@ -20,6 +20,7 @@
   import { getPref, setPref } from '../lib/prefs.js';
   import { session } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
+  import NotForUs from '../components/NotForUs.svelte';
   import CopyButton from '../components/CopyButton.svelte';
   import { upNextReason } from '../lib/words.js';
 
@@ -121,6 +122,7 @@
           <span class="muted done">{t('series.all-watched')}</span>
         {/if}
         <LaterButton id={title.id} title={title.title} value={title.later} />
+        <NotForUs id={title.id} value={title.not_for_us} undo />
         <CopyButton id={title.id} what={title.title} />
         {#if langs.length}
           <label class="seriesubs">

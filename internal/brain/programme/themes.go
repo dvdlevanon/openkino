@@ -307,7 +307,7 @@ func personTheme(p Person, directs bool) theme {
 		t.id, t.fits = "director:"+p.ID, func(t *Title) bool {
 			return slices.ContainsFunc(t.Directors, func(d Person) bool { return d.ID == p.ID })
 		}
-		t.name, t.line = tx("In the hands of "+p.Name, "בבימוי "+p.Name), tx("One director. You start to notice things.", "אותה יד על ההגה. מתחילים לשים לב לדברים.")
+		t.name, t.line = tx("In the hands of "+p.Name, "הסרטים של "+p.Name), tx("One director. You start to notice things.", "אותה יד על ההגה. מתחילים לשים לב לדברים.")
 	}
 	return t
 }

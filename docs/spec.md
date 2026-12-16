@@ -315,6 +315,8 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/shelves/{id}` | A shelf: its titles in order, each owned (with encode and subtitle state) or missing (its card), unwanted ones apart |
 | `GET /api/shelves/missing` | The shopping list: every missing title of every shelf, by priority, with the shelves that want it |
 | `PUT /api/unwanted/{titleId}`, `DELETE …` | The house does not want a title / wants it again |
+| `GET /api/simple` | Simple mode's home: `big` (a title summary with its overview, or null), `continue`, `arrived`, and the programme's `rows` on now (theme, name and line in the profile's interface language, title summaries). Plans the first programme when there is none |
+| `PUT /api/not-for-us/{id}`, `DELETE …` | Keep a movie or a series out of the programme, for the whole house, or let it back in (else 404); a title's page has `not_for_us` |
 | `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres; ordered by the profile's home seed (`?seed=` overrides it: tests, and "Surprise me", which picks afresh each click) |
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
 | `GET /api/companies` | Every company of the library's titles, by name, with its logo and title count (browse's company picker) |
@@ -349,6 +351,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `PUT /api/profiles/{id}/theme` | A profile's colour theme: one of the themes (`cinema`, `night`, `forest`, `sunset`, `dusk`, `sunny`, `candy`, `plain`), or `""` for its colour's; anything else is a 400 |
 | `PUT /api/profiles/{id}/show` | Which titles a profile's lists show: `playable` (only what a browser plays now) or `""` (all); anything else is a 400 |
 | `PUT /api/profiles/{id}/zoom` | How big a profile's UI is drawn: `{"percent": n}`, n from 30 to 400 (100 is normal); anything else is a 400 |
+| `PUT /api/profiles/{id}/mode` | Which openkino a profile sees: `advanced` or `""` (simple mode, the default); anything else is a 400 |
 | `PUT /api/profiles/{id}/keyboard` | When a profile's on-screen keyboard opens: `auto` (whenever a text field gets focus) or `""` (only from its button); anything else is a 400 |
 | `GET /api/drives` | The drives plugged into the box, under `drives.roots` (default `/run/media` and `/media`), but not the library's own disk mounted there too: path, name, filesystem, free and total bytes; and the roots |
 | `GET /api/drives/folder?path=` | A folder under the roots: its subfolders (hidden ones left out), its parent while that is under the roots, whether it can be written to, its filesystem and free space. A path outside the roots (through `..` or a link too) or a relative one is a 404 |
@@ -500,7 +503,7 @@ A title the house marked as unwanted is left out of the count, so a shelf can co
 
 ## Simple mode (no ML)
 
-openkino shows everything the house owns, and that is too much on a tired evening. Simple mode is openkino as a channel with an editor: someone who knows films and series picks a few things from the library, gives each group a name and a reason, and changes them slowly. The library as it is today becomes advanced mode. The editor and `programme.sh` are built (tasks 65-66); the screens are not (67-68).
+openkino shows everything the house owns, and that is too much on a tired evening. Simple mode is openkino as a channel with an editor: someone who knows films and series picks a few things from the library, gives each group a name and a reason, and changes them slowly. The library as it is today becomes advanced mode.
 
 **Two modes**, per profile, kept in `state.db`:
 
@@ -512,12 +515,12 @@ openkino shows everything the house owns, and that is too much on a tired evenin
 | A title | Play or continue, a few lines about it, the episodes of a series, "Not for us" | Today's page |
 | Player | Today's player, without the technical details | Today's player |
 
-- One button in the top bar switches mode, both ways; the profile remembers it. Nothing is removed from advanced mode.
+- One button in the top bar switches mode, both ways; the profile remembers it (`profiles.mode`). Nothing is removed from advanced mode. Language, colours and size are changed there (or in the profile's settings) and hold in both.
 - Hidden is not locked: search in simple mode covers the whole library, and a link to any page still opens it.
 - No shuffle, no "see all", no genres to narrow by in simple mode: more to choose from is what it is there to avoid.
-- **"Just arrived"**: a row of the titles added in the last few weeks, about ten at most, shown while there are any. It is made when the page is, not planned, so a new title shows at once.
-- **"Not for us"** takes a title out of the programme for good, for the whole house (advanced mode can undo it). It is the only control: no pinning, no ordering, no asking for more.
-- The big title comes from the rows on and stays for a week.
+- **"Just arrived"**: a row of the titles added in the last few weeks, about ten at most, shown while there are any (three weeks; not those begun or watched). It is made when the page is, not planned, so a new title shows at once.
+- **"Not for us"** takes a title out of the programme for good, for the whole house (its page undoes it, in both modes). Of a franchise, the first film out keeps the rest out. It is the only control: no pinning, no ordering, no asking for more.
+- The big title comes from the rows on and stays for a week, or until it is watched or taken out. Rows come with the one that started last first.
 
 **The programme** is 6 rows of about 10 titles, one for the whole house: people choose together, often on one profile.
 
@@ -534,7 +537,7 @@ openkino shows everything the house owns, and that is too much on a tired evenin
 - Ratings come from what Shelves already fetched (the outside lists and the filmographies), votes weighed in; what the house rated or finished nudges the choice.
 - The same library, history and day give the same programme.
 
-**Planning.** `programme.sh` (bash) runs `programme`, which plans the next 13 weeks (`--weeks N`) and keeps them in `state.db`; `--dry-run` only shows them, `--lang he` in another language. `ingest.sh` runs it at its end. What is on stays as it is; only the rows to come are chosen again, from the whole library as it is now, so new titles may join them and titles watched since leave them. It never needs the internet.
+**Planning.** `programme.sh` (bash) runs `programme`, which plans the next 13 weeks (`--weeks N`) and keeps them in `state.db`; `--dry-run` only shows them, `--lang he` in another language. `ingest.sh` runs it at its end. What is on stays as it is; only the rows to come are chosen again, from the whole library as it is now, so new titles may join them and titles watched since leave them. When there is no programme at all (an upgrade, a new library), `serve` plans the first when simple mode's home is opened. It never needs the internet.
 
 ## Tech stack & build
 
@@ -631,8 +634,8 @@ Seventeen phases, bottom up (the last twelve, Refresh, Deferred encode, Language
 | 64 | Copy to a USB drive | `drives.roots` in the config; tools `drives` (drives and folders under the roots, no way out; the library's disk left out) and `filecopy` (a `.part` file, flushed, renamed); `subconv.WriteSRT`; `drivecopy` (names, room, the copy; one subtitle named as its video); `GET /api/drives`, `GET`/`POST /api/drives/folder`, `GET /api/copies/preview`, `POST`/`GET`/`DELETE /api/copies`; the dialog (names' language, subtitles ticked, folders) on the title pages and the player, the top bar's copies, the queue page's tab; English and Hebrew | Unit `drives`, `filecopy`, `drivecopy`, `TestWriteSRT`; e2e `TestAPICopyToDrive`: no way out of the roots, a new folder, the preview's names and default subtitle, a movie in its folder with its chosen Hebrew subtitle alone named as it and 1.5 s later, Hebrew names with two subtitles, a season by language, refusals; browser `TestUICopyToDrive`: names switched to English, one subtitle ticked, the copy, the player pauses for it, a season |
 | 65 | Simple mode | Brain: `Programmer` with written themes, picks and rules | Unit: thirty weeks over a fixture library keep every rule; a plan made again is the same and leaves what is on; sequels wait |
 | 66 | Simple mode | `programme_rows` in `state.db`; `openkino programme`, `programme.sh`, run by `ingest.sh` too | Unit `TestProgramme` (state); e2e `TestProgramme`: planned, kept, planned again after films were added; read against a real library |
-| 67 | Simple mode | API: the mode per profile, the rows on, "Just arrived", the big title, "Not for us"; without a programme `serve` plans the first | e2e: the rows of today; a removed title never returns |
-| 68 | Simple mode | UI: the mode switch, simple home, title page, navigation and search; English and Hebrew | Browser test: a new profile opens in simple mode, plays from a row, finds any title by search, switches to advanced and back |
+| 67 | Simple mode | API: the mode per profile, the rows on, "Just arrived", the big title, "Not for us"; without a programme `serve` plans the first | Unit `TestSimpleMode` (state); e2e `TestAPISimple`: the first rows planned by the server, the same when opened again; a title taken out leaves and is not planned, until let back in |
+| 68 | Simple mode | UI: the mode switch, simple home, title page, navigation and search; English and Hebrew | Browser `TestUISimple`: a new profile opens in simple mode, plays from a row, finds a title by search, "Not for us" and back, switches to everything and back; a phone |
 
 **Future phases** (not planned in detail yet)
 

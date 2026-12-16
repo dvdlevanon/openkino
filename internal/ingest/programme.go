@@ -75,6 +75,9 @@ func (e *Env) Programme(ctx context.Context, weeks int, lang string, dryRun bool
 	if in.Seen, in.Likes, err = houseHistory(ctx, st, titles); err != nil {
 		return rep, err
 	}
+	if in.Out, err = st.NotForUs(ctx); err != nil {
+		return rep, err
+	}
 	today := programme.Day(in.Today)
 	kept, err := st.Programme(ctx)
 	if err != nil {

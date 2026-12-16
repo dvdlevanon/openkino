@@ -29,6 +29,11 @@ type Lookup struct {
 	At       int64
 }
 
+type NotForU struct {
+	TitleID string
+	At      int64
+}
+
 type Profile struct {
 	ID           int64
 	Name         string
@@ -47,6 +52,7 @@ type Profile struct {
 	Show         string
 	Keyboard     string
 	UiZoom       int64
+	Mode         string
 }
 
 type ProgrammeRow struct {

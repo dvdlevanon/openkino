@@ -209,9 +209,13 @@ func TestSequels(t *testing.T) {
 		{ID: "two", Kind: Movie, Name: "The Godfather Part II", Year: 1974, Genres: []string{"crime"}, Overview: "The mafia, again."},
 		{ID: "one", Kind: Movie, Name: "The Godfather", Year: 1972, Genres: []string{"crime"}},
 	}
-	offered := func(seen map[string]bool) string {
+	offered := func(seen map[string]bool, out ...string) string {
 		var ids string
-		for _, t := range newEditor(Input{Library: lib, Seen: seen}).fit["mob"] {
+		in := Input{Library: lib, Seen: seen, Out: map[string]bool{}}
+		for _, id := range out {
+			in.Out[id] = true
+		}
+		for _, t := range newEditor(in).fit["mob"] {
 			ids += t.ID
 		}
 		return ids
@@ -221,6 +225,9 @@ func TestSequels(t *testing.T) {
 	}
 	if got := offered(map[string]bool{"one": true}); got != "two" {
 		t.Errorf("the first was seen; offered %q, want the second", got)
+	}
+	if got := offered(nil, "one"); got != "" {
+		t.Errorf("the first is not for us; offered %q", got)
 	}
 }
 

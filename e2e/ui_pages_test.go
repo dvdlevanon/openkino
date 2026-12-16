@@ -7,8 +7,22 @@ import (
 	"testing"
 )
 
-// as picks a profile in the browser.
+// as picks a profile in the browser, in advanced mode: every page.
 func (b *browser) as(name string) {
+	b.t.Helper()
+	var ps []profileJSON
+	b.s.get("/api/profiles", 0, http.StatusOK, &ps)
+	for _, p := range ps {
+		if p.Name == name {
+			b.s.do(http.MethodPut, "/api/profiles/"+strconv.FormatInt(p.ID, 10)+"/mode", 0, map[string]string{"mode": "advanced"}, nil)
+		}
+	}
+	b.asIs(name)
+}
+
+// asIs picks a profile in the browser, in the mode it is in (a new one:
+// simple).
+func (b *browser) asIs(name string) {
 	b.t.Helper()
 	b.open("/profiles")
 	b.see("Who's watching?")

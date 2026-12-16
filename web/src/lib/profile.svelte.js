@@ -14,6 +14,14 @@ function load() {
 export const session = $state({ profile: load() });
 useProfile(session.profile?.id);
 
+// simple: the profile sees simple mode (the default), not everything.
+export const simple = () => !!session.profile && session.profile.mode !== 'advanced';
+
+export async function setMode(mode) {
+  const p = await api.put(`/api/profiles/${session.profile.id}/mode`, { mode });
+  if (session.profile?.id === p.id) choose(p);
+}
+
 export function choose(p) {
   session.profile = p;
   useProfile(p?.id);

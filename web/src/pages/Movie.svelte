@@ -14,6 +14,7 @@
   import { links } from '../lib/paths.js';
   import { runtime, clock, src } from '../lib/format.js';
   import { t } from '../lib/i18n.js';
+  import NotForUs from '../components/NotForUs.svelte';
   import CopyButton from '../components/CopyButton.svelte';
 
   let { title, reload } = $props();
@@ -66,6 +67,7 @@
         </div>
         <div class="buttons">
           <LaterButton id={title.id} title={title.title} value={title.later} />
+          <NotForUs id={title.id} value={title.not_for_us} undo />
           {#if resumable}<a class="btn" href={links.watch(video.id, 0)}>{t('movie.from-start')}</a>{/if}
           {#if video}
             <button class="btn" onclick={toggleWatched} aria-pressed={title.watched}>{title.watched ? '✓ ' + t('status.watched') : t('movie.mark-as-watched')}</button>

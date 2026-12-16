@@ -3,10 +3,11 @@
   import LaterButton from './LaterButton.svelte';
   import { percent } from '../lib/format.js';
   import { links } from '../lib/paths.js';
+  import { simple } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
   // A poster card in a row or grid. href defaults to the title's page.
   // bookmark: its Watch later mark over the poster (off on the lists' own
-  // rows, whose cards have a ✕).
+  // rows, whose cards have a ✕; simple mode has no such list).
   let { title, href, sub = '', note = '', progress = title.progress, showProgress = false, bookmark = true } = $props();
   const to = $derived(href || links.title(title.id));
 </script>
@@ -21,7 +22,7 @@
   {#if sub}<span class="sub">{sub}</span>{/if}
   {#if note}<span class="note">{note}</span>{/if}
 </a>
-{#if bookmark}<LaterButton id={title.id} title={title.title} value={title.later} variant="icon" />{/if}
+{#if bookmark && !simple()}<LaterButton id={title.id} title={title.title} value={title.later} variant="icon" />{/if}
 </div>
 
 <style>

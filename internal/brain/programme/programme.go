@@ -110,6 +110,9 @@ type Input struct {
 	Library []Title
 	// Seen are the titles the house finished or began: not offered.
 	Seen map[string]bool
+	// Out are the titles the house does not want offered. One that starts
+	// a franchise keeps the rest of it out too.
+	Out map[string]bool
 	// Likes is how much the house liked titles it watched: 1 liked, -1 not.
 	Likes map[string]float64
 	// Before are the rows there were and are (From not after Today), any
@@ -209,7 +212,7 @@ func newEditor(in Input) *editor {
 		}
 	}
 	for _, t := range open {
-		if first[franchise(t)] != t {
+		if first[franchise(t)] != t || in.Out[t.ID] {
 			continue
 		}
 		for _, th := range e.themes {

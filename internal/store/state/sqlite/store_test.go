@@ -893,3 +893,37 @@ func TestProgramme(t *testing.T) {
 		t.Errorf("planned again: %+v %v", got, err)
 	}
 }
+
+// TestSimpleMode: a profile starts in simple mode; what is not for the
+// house is kept until let back in.
+func TestSimpleMode(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	p, err := s.CreateProfile(ctx, "Dana", "#3366ff", "", true)
+	if err != nil || p.Mode != "" {
+		t.Fatalf("new profile: %+v %v", p, err)
+	}
+	if err := s.SetMode(ctx, p.ID, "advanced"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Profile(ctx, p.ID); got.Mode != "advanced" {
+		t.Errorf("mode %q", got.Mode)
+	}
+	if err := s.SetMode(ctx, 999, ""); !errors.Is(err, state.ErrNotFound) {
+		t.Errorf("no profile: %v", err)
+	}
+	for _, out := range []bool{true, true} { // again is no error
+		if err := s.SetNotForUs(ctx, "tt1", out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.NotForUs(ctx); err != nil || len(got) != 1 || !got["tt1"] {
+		t.Errorf("not for us: %v %v", got, err)
+	}
+	if err := s.SetNotForUs(ctx, "tt1", false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.NotForUs(ctx); len(got) != 0 {
+		t.Errorf("after letting back in: %v", got)
+	}
+}
