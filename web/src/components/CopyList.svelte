@@ -4,6 +4,7 @@
   import { copies, cancel, fraction } from '../lib/copies.svelte.js';
   import { size } from '../lib/queue.js';
   import { t } from '../lib/i18n.js';
+  import { spokenName } from '../lib/words.js';
 
   let error = $state('');
   async function stop(c) {
@@ -23,9 +24,9 @@
     {#each copies.list.toReversed() as c (c.id)}
       <li data-copy={c.id} data-status={c.status}>
         <div class="row">
-          <span class="label" dir="auto">{c.label}</span>
-          <button class="x" onclick={() => stop(c)} aria-label={t(c.status === 'queued' || c.status === 'running' ? 'copy.cancel' : 'copy.remove', { what: c.label })}
-            title={t(c.status === 'queued' || c.status === 'running' ? 'copy.cancel' : 'copy.remove', { what: c.label })}>✕</button>
+          <span class="label" dir="auto">{spokenName(c.label)}</span>
+          <button class="x" onclick={() => stop(c)} aria-label={t(c.status === 'queued' || c.status === 'running' ? 'copy.cancel' : 'copy.remove', { what: spokenName(c.label) })}
+            title={t(c.status === 'queued' || c.status === 'running' ? 'copy.cancel' : 'copy.remove', { what: spokenName(c.label) })}>✕</button>
         </div>
         <div class="bar" aria-hidden="true"><span style:width="{fraction(c) * 100}%" class:done={c.status === 'done'} class:bad={c.status === 'failed'}></span></div>
         <span class="state muted">

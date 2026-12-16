@@ -6,6 +6,7 @@
   import CopyList from './CopyList.svelte';
   import { copies, refresh, busy, fraction } from '../lib/copies.svelte.js';
   import { t } from '../lib/i18n.js';
+  import { spokenName } from '../lib/words.js';
 
   let open = $state(false);
   let box = $state();
@@ -27,7 +28,7 @@
 {#if copies.list.length}
   <div class="copystatus" class:live={busy() || failed} bind:this={box}>
     <button class="toggle" class:on={open} class:busy={busy()} class:failed onclick={() => (open = !open)} aria-expanded={open} aria-haspopup="true"
-      aria-label={t('copy.menu')} title={running ? t('copy.running', { what: running.label, n: Math.round(ring * 100) }) : t('copy.menu')} data-copies>
+      aria-label={t('copy.menu')} title={running ? t('copy.running', { what: spokenName(running.label), n: Math.round(ring * 100) }) : t('copy.menu')} data-copies>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle class="track" cx="12" cy="12" r="10"></circle>
         <circle class="fill" cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 - ring * 100}></circle>

@@ -62,6 +62,15 @@ export function episodeName(s) {
   return m ? t('ep.short', { season: m[1], episode: m[2] }) + m[3] : s || '';
 }
 
+// spokenName words a file-style name ("Lost S01E04 - Title", "Lost (2004)
+// S01") in the interface's language: the padding zeros are for files.
+export function spokenName(s) {
+  const ep = /^(.+) S(\d{2,})E(\d{2,})(?: - (.+))?$/s.exec(s || '');
+  if (ep) return `${ep[1]} ${t('ep.short', { season: +ep[2], episode: +ep[3] })}${ep[4] ? ': ' + ep[4] : ''}`;
+  const season = /^(.+) S(\d{2,})$/s.exec(s || '');
+  return season ? `${season[1]} · ${t('series.season', { n: +season[2] })}` : s || '';
+}
+
 // kindName is "Series" for a series (movies say nothing).
 export const kindName = (kind) => (kind === 'series' ? t('kind.series') : '');
 

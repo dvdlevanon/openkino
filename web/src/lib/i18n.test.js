@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogs, t, setLocale, locale, dir, isRTL } from './i18n.js';
-import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug, shelfLabel, shelfReason, episodeName } from './words.js';
+import { rowLabel, rowReason, itemReason, upNextReason, genreName, slug, shelfLabel, shelfReason, episodeName, spokenName } from './words.js';
 import { runtime, left, meta } from './format.js';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,11 +63,17 @@ test('setLocale', () => {
     assert.equal(left({ duration_ms: 3_600_000, position_ms: 1_200_000 }), 'עוד 40 דק׳');
     assert.equal(runtime(60), 'שעה');
     assert.equal(episodeName('S3 E7: The Bear'), 'עונה 3 פרק 7: The Bear');
+    assert.equal(spokenName('Lost S02E03'), 'Lost עונה 2 פרק 3');
     assert.ok(/^.1995. · .שעה.$/.test(meta(1995, runtime(60)))); // each part isolated
     assert.equal(t('no.such.key'), 'no.such.key');
     assert.equal(setLocale('fr'), 'en'); // no translation: English
     assert.equal(dir(), 'ltr');
     assert.equal(t('nav.home'), 'Home');
+    assert.equal(spokenName('Breaking Bad S01E04 - Cancer Man'), 'Breaking Bad S1 E4: Cancer Man');
+    assert.equal(spokenName('Lost S02E13'), 'Lost S2 E13');
+    assert.equal(spokenName('Breaking Bad (2008) S01'), 'Breaking Bad (2008) · Season 1');
+    assert.equal(spokenName('Heat (1995)'), 'Heat (1995)');
+    assert.equal(t('subsqueue.episode', { title: 'Lost', s: 2, e: 3 }), 'Lost S2 E3');
     assert.ok(isRTL('he') && !isRTL('en'));
   } finally {
     setLocale('en');

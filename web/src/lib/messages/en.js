@@ -299,7 +299,7 @@ export default {
   "subsqueue.empty": 'No subtitle searches wait.',
   "subsqueue.waiting": ({ n }) => `${n} waiting`,
   "subsqueue.since": ({ when }) => `queued ${when}`,
-  "subsqueue.episode": ({ title, s, e }) => `${title} S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`,
+  "subsqueue.episode": ({ title, s, e }) => `${title} S${s} E${e}`,
   "queue.intro-1": 'Titles in the library whose video still waits for its AV1 encode. They play already where the browser can;',
   "queue.intro-2": 'encodes them one at a time, from the top. Put first what you want next.',
   "queue.empty": 'All done: nothing is waiting to be converted.',

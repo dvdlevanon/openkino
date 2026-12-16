@@ -8,6 +8,7 @@
   import { src, tint, meta } from '../lib/format.js';
   import { move, duration, size } from '../lib/queue.js';
   import { t } from '../lib/i18n.js';
+  import { spokenName } from '../lib/words.js';
   import { router } from '../lib/router.svelte.js';
   import SubsQueue from '../components/SubsQueue.svelte';
   import CopyList from '../components/CopyList.svelte';
@@ -74,18 +75,18 @@
         <li class:now={running(it)}>
           <span class="n muted">{i + 1}</span>
           <a class="thumb" href={links.title(it.title_id)} style:background-color={tint(it.title_id)}
-            style:background-image={it.poster ? `url(${src(it.poster, 200)})` : undefined} aria-label={it.title}></a>
+            style:background-image={it.poster ? `url(${src(it.poster, 200)})` : undefined} aria-label={spokenName(it.title)}></a>
           <span class="text">
-            <a class="t" href={links.title(it.title_id)}>{it.title}</a>
+            <a class="t" href={links.title(it.title_id)}>{spokenName(it.title)}</a>
             <span class="muted">{meta(`${it.codec} ${it.width}×${it.height}`, duration(it.duration_ms), size(it.size_bytes), it.estimate_ms && t('queue.estimate', { time: duration(it.estimate_ms) }))}</span>
             {#if running(it)}
               <span class="enc">{t('queue.now', { n: Math.round(queue.running.percent) })}{#if queue.running.eta_ms}, {t('time.left', { time: duration(queue.running.eta_ms) })}{/if}</span>
             {/if}
           </span>
           <span class="moves">
-            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -i))} aria-label={t('queue.top-label', { title: it.title })}>{t('queue.top')}</button>
-            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -1))} aria-label={t('queue.up-label', { title: it.title })}>↑</button>
-            <button class="btn ghost" disabled={saving || i === queue.items.length - 1} onclick={() => save(move(ids(), i, 1))} aria-label={t('queue.down-label', { title: it.title })}>↓</button>
+            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -i))} aria-label={t('queue.top-label', { title: spokenName(it.title) })}>{t('queue.top')}</button>
+            <button class="btn ghost" disabled={saving || i === 0} onclick={() => save(move(ids(), i, -1))} aria-label={t('queue.up-label', { title: spokenName(it.title) })}>↑</button>
+            <button class="btn ghost" disabled={saving || i === queue.items.length - 1} onclick={() => save(move(ids(), i, 1))} aria-label={t('queue.down-label', { title: spokenName(it.title) })}>↓</button>
           </span>
         </li>
       {/each}
