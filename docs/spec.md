@@ -511,11 +511,11 @@ openkino shows everything the house owns, and that is too much on a tired evenin
 | --- | --- | --- |
 | For | Sitting down and watching | Exploring, learning, reading, managing |
 | Home | One big title, Continue watching, the programme's rows | Today's home |
-| Navigation | Home and search | Today's sections, queues, admin |
+| Navigation | Home and search; the language and the look menus | Today's sections, queues, admin |
 | A title | Play or continue, a few lines about it, the episodes of a series, "Already watched", "Not for us" | Today's page |
 | Player | Today's player, without the technical details | Today's player |
 
-- One button in the top bar switches mode, both ways; the profile remembers it (`profiles.mode`). Nothing is removed from advanced mode. Language, colours and size are changed there (or in the profile's settings) and hold in both.
+- One button in the top bar switches mode, both ways; the profile remembers it (`profiles.mode`). Nothing is removed from advanced mode. Languages, colours and size are in the top bar of both, and hold in both.
 - Hidden is not locked: search in simple mode covers the whole library, and a link to any page still opens it.
 - No shuffle, no "see all", no genres to narrow by in simple mode: more to choose from is what it is there to avoid.
 - No "just arrived" row: what is new is news for advanced mode. New titles come in through the rows, at the next planning.

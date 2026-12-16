@@ -99,7 +99,12 @@
     </form>
     <div class="tools">
       {#if simple()}
-      <button class="mode" onclick={switchMode} title={t('mode.to-advanced-hint')} data-mode="simple">{t('mode.to-advanced')}</button>
+      <LangMenu />
+      <ThemeMenu />
+      <button class="mode" class:inner={router.path !== '/'} onclick={switchMode} aria-label={t('mode.to-advanced')} title={t('mode.to-advanced-hint')} data-mode="simple">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path></svg>
+        <span>{t('mode.to-advanced')}</span>
+      </button>
       {:else}
       <button class="queue tosimple" class:inner={router.path !== '/'} onclick={switchMode} aria-label={t('mode.to-simple')} title={t('mode.to-simple')} data-mode="advanced">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"></path></svg>
@@ -196,10 +201,11 @@
   .playable.on { color: var(--on-accent); background: var(--accent); }
   .playable.on:hover { filter: brightness(1.08); }
   .mode {
-    min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+    display: inline-flex; align-items: center; justify-content: center; margin-inline-start: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
     color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
     transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
   }
+  .mode svg { display: none; }
   .mode:hover { color: var(--accent); border-color: var(--accent); }
   .me {
     display: inline-flex; min-width: 46px; min-height: 46px; align-items: center; justify-content: center; margin-inline-start: 10px;
@@ -242,8 +248,10 @@
      the way home (and has the way to simple mode), Home has its own shuffle button, and the queues and the
      admin page are for a bigger screen. */
   @media (max-width: 480px) {
-    .logo, .shuffle, .admin, .jobs, .tosimple.inner { display: none; }
-    .mode { padding: 0 12px; }
+    .logo, .shuffle, .admin, .jobs, .tosimple.inner, .mode.inner { display: none; }
+    .mode { width: 44px; margin: 0; padding: 0; }
+    .mode svg { display: block; }
+    .mode span { display: none; }
     /* Simple mode has no tab bar: the mark is the way home. */
     .simple .logo { display: inline-flex; min-width: 44px; justify-content: center; }
     .simple .word { display: none; }

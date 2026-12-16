@@ -793,7 +793,7 @@ export default {
   "copy.episodes": ({ n }) => (n === 1 ? '1 episode' : `${n} episodes`),
   "copy.videos-size": ({ n, size }) => (n === 1 ? `The video: ${size}` : `${n} videos: ${size}`),
   "mode.to-advanced": 'Show everything',
-  "mode.to-advanced-hint": 'The whole library: browse, people, journeys, shelves and settings',
+  "mode.to-advanced-hint": 'The whole library: browse, people, journeys and shelves',
   "mode.to-simple": 'Simple mode: just a few good picks',
   "simple.watched": 'Already watched',
   "simple.more": 'More about it',

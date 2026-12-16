@@ -794,7 +794,7 @@ export default {
   "copy.episodes": ({ n }) => (n === 1 ? 'פרק אחד' : `${n} פרקים`),
   "copy.videos-size": ({ n, size }) => (n === 1 ? `הסרטון: ${size}` : `${n} סרטונים: ${size}`),
   "mode.to-advanced": 'להציג הכול',
-  "mode.to-advanced-hint": 'כל הספרייה: עיון, אנשים, מסעות, מדפים והגדרות',
+  "mode.to-advanced-hint": 'כל הספרייה: עיון, אנשים, מסעות ומדפים',
   "mode.to-simple": 'מצב פשוט: רק כמה דברים טובים',
   "simple.watched": 'כבר ראינו',
   "simple.more": 'עוד פרטים',

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,6 +107,7 @@ func TestAPISimple(t *testing.T) {
 // us", switches to everything and back. In Hebrew and on a phone too.
 func TestUISimple(t *testing.T) {
 	e := libraryEnv(t)
+	e.WriteConfig(strings.Replace(e.Config(), "metadata: [en]", "metadata: [en]\n  ui: [en, he]", 1))
 	// The library is too small for a programme: one written by hand.
 	st, err := statesqlite.Open(t.Context(), e.Path("db", "state.db"), statesqlite.Options{})
 	if err != nil {
@@ -123,6 +125,19 @@ func TestUISimple(t *testing.T) {
 	b.see("The perfect plan")
 	b.wait(`!!document.querySelector("[data-big]") && !document.querySelector("nav.sections") && !document.querySelector("header .queue")`)
 	b.shot("home")
+
+	// The languages and the look are here too.
+	b.wait(`!!document.querySelector("header .langs .lang")`)
+	b.click(`header button[aria-label="Look: size, theme and keyboard"]`)
+	b.click(`[data-theme-pick=forest]`)
+	b.wait(`document.documentElement.dataset.theme === "forest"`)
+	b.open("/")
+	b.click(`header .langs .lang`)
+	b.click(`[data-ui=he]`)
+	b.wait(`document.documentElement.dir === "rtl"`)
+	b.click(`header .langs .lang`)
+	b.click(`[data-ui=en]`)
+	b.see("The perfect plan")
 
 	// A card leads to the short page, which plays.
 	b.click(`#main .row a[href="/title/tt0113277"]`)
@@ -188,6 +203,7 @@ func TestUISimple(t *testing.T) {
 		pb.wait(`[...document.querySelectorAll('header a, header button')].filter(e => e.offsetParent !== null)
 			.every(e => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)`)
 	}
+	pb.shot("phone-title")
 	pb.click(`header .logo`) // the way home: there is no tab bar
 	pb.wait(`location.pathname === "/"`)
 	pb.see("The perfect plan")
