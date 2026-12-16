@@ -88,7 +88,10 @@
     {/key}
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button class="btn" onclick={() => { managing = !managing; editing = null; }}>{managing ? t('profiles.done') : t('profiles.manage')}</button>
+  <!-- With the profiles, not before: their arrival would push it from under a click. -->
+  {#if profiles}
+    <button class="btn" onclick={() => { managing = !managing; editing = null; }}>{managing ? t('profiles.done') : t('profiles.manage')}</button>
+  {/if}
   <p class="muted small">{t('profiles.note')}</p>
 </div>
 

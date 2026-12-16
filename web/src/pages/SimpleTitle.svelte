@@ -6,10 +6,11 @@
   import { router, navigate } from '../lib/router.svelte.js';
   import { clock, meta, percent, runtime, src, status } from '../lib/format.js';
   import { seasonOf } from '../lib/media.js';
+  import { session } from '../lib/profile.svelte.js';
   import { t } from '../lib/i18n.js';
   // A movie or a series in simple mode: play it, a few lines about it, a
   // series' episodes, and "Not for us".
-  let { title } = $props();
+  let { title, reload } = $props();
 
   const series = $derived(title.kind === 'series');
   const next = $derived(series ? title.up_next.find((u) => u.video_id && u.title.id === title.id) : null);
@@ -25,6 +26,19 @@
     api.get(`/api/titles/${encodeURIComponent(title.id)}/seasons/${n}`)
       .then((e) => n === season && (episodes = e)).catch((e) => (error = e.message));
   });
+
+  // Already watched, here or elsewhere: it leaves the rows. A series is
+  // marked whole.
+  async function toggleWatched() {
+    error = '';
+    try {
+      await api.put(`/api/watched/${encodeURIComponent(series ? title.id : title.video.id)}`, { watched: !title.watched });
+      await reload();
+      if (series) episodes = await api.get(`/api/titles/${encodeURIComponent(title.id)}/seasons/${season}`);
+    } catch (e) {
+      error = e.message;
+    }
+  }
 
   const names = (people, n) => people.slice(0, n).map((x) => x.name).join(', ');
 </script>
@@ -48,6 +62,9 @@
         {resumable ? t('movie.resume-from', { at: clock(p.position_ms) }) : t('play')}
       </a>
       {#if resumable}<a class="btn" href={links.watch(title.video.id, 0)}>{t('movie.from-start')}</a>{/if}
+    {/if}
+    {#if session.profile.keep_history && (series || title.video)}
+      <button class="btn" onclick={toggleWatched} aria-pressed={title.watched} data-watched>{title.watched ? '✓ ' + t('status.watched') : t('simple.watched')}</button>
     {/if}
     <NotForUs id={title.id} value={title.not_for_us} />
   </div>

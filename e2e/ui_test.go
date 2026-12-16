@@ -79,6 +79,7 @@ func TestUIProfiles(t *testing.T) {
 	b.click(`button[aria-label="Edit Guest"]`)
 	b.click(`label:has(input[aria-label="Icon 🐼"])`)
 	b.clickText("Save")
+	b.wait(`!document.querySelector("input[name=profile-name]")`) // the form closes, and Done moves up
 	b.clickText("Done")
 	b.see("Who's watching?")
 

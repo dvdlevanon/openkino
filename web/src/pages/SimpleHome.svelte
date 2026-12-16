@@ -8,13 +8,13 @@
   import { left, meta, runtime, src } from '../lib/format.js';
   import { episodeName } from '../lib/words.js';
   import { t } from '../lib/i18n.js';
-  // Simple mode's home: one big title, what was begun, what just arrived,
-  // and the programme's rows. Nothing to choose or arrange.
+  // Simple mode's home: one big title, what was begun, and the
+  // programme's rows. Nothing to choose or arrange.
 
   let home = $state(null);
   let error = $state('');
   api.get('/api/simple').then((h) => (home = h)).catch((e) => (error = e.message));
-  const empty = $derived(home && !home.big && !home.continue.length && !home.arrived.length && !home.rows.length);
+  const empty = $derived(home && !home.big && !home.continue.length && !home.rows.length);
 
   async function remove(c) {
     home.continue = home.continue.filter((x) => x.video_id !== c.video_id);
@@ -50,12 +50,6 @@
             <RemoveButton label={t('home.continue-remove', { title: c.title.title })} onclick={() => remove(c)} data-remove={c.video_id} />
           </div>
         {/each}
-      </Row>
-    {/if}
-
-    {#if home.arrived.length}
-      <Row label={t('simple.arrived')} reason={t('simple.arrived-line')} id="row-arrived">
-        {#each home.arrived as x (x.id)}<TitleCard title={x} sub={meta(x.year)} showProgress />{/each}
       </Row>
     {/if}
 

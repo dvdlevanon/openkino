@@ -391,10 +391,26 @@ type watchedIn struct {
 	Watched bool `json:"watched"`
 }
 
+// putWatched marks a video watched or not; given a series' id, every
+// episode of it the library has.
 func (s *Server) putWatched(w http.ResponseWriter, r *http.Request) {
-	_, ref, ok := s.findVideo(w, r)
+	lib, ok := s.lib(w, r)
 	if !ok {
 		return
+	}
+	var title *catalog.Title
+	var videos []string
+	if t := lib.titles[r.PathValue("videoId")]; t != nil && t.Kind == catalog.KindSeries {
+		title = t
+		for _, v := range t.Videos {
+			videos = append(videos, v.ID)
+		}
+	} else {
+		_, ref, ok := s.findVideo(w, r)
+		if !ok {
+			return
+		}
+		title, videos = ref.title, []string{ref.video.ID}
 	}
 	var in watchedIn
 	if err := readJSON(r, &in); err != nil {
@@ -403,12 +419,14 @@ func (s *Server) putWatched(w http.ResponseWriter, r *http.Request) {
 	}
 	p := profileOf(r)
 	if p.KeepHistory {
-		if err := s.State.SetWatched(r.Context(), p.ID, ref.video.ID, in.Watched); err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
+		for _, id := range videos {
+			if err := s.State.SetWatched(r.Context(), p.ID, id, in.Watched); err != nil {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
 		}
 		if in.Watched {
-			s.watchedOff(r.Context(), p, ref.title)
+			s.watchedOff(r.Context(), p, title)
 		}
 	}
 	writeJSON(w, http.StatusOK, in)

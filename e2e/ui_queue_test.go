@@ -86,8 +86,10 @@ func TestUIEncodeQueue(t *testing.T) {
 	b.wait(`location.pathname === "/queue"`)
 	b.see("Encode queue")
 	b.see("2 waiting")
-	b.click(`button[aria-label="Move ` + last.Title + ` to the top"]`)
-	b.wait(`document.querySelector("ol li .t")?.textContent === ` + jsString(last.Title))
+	// By place and link, not by name: which of the two waits last varies,
+	// and the page writes an episode its own way (S1 E4).
+	b.click(`ol li:last-child .moves button[aria-label$="to the top"]`)
+	b.wait(`document.querySelector("ol li .t")?.getAttribute("href") === ` + jsString("/title/"+last.TitleID))
 	if r := e.Run("queue", "--ids"); strings.Fields(r.Stdout)[0] != last.VideoID {
 		t.Errorf("after Top, the queue is %q", r.Stdout)
 	}

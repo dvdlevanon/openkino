@@ -315,7 +315,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/shelves/{id}` | A shelf: its titles in order, each owned (with encode and subtitle state) or missing (its card), unwanted ones apart |
 | `GET /api/shelves/missing` | The shopping list: every missing title of every shelf, by priority, with the shelves that want it |
 | `PUT /api/unwanted/{titleId}`, `DELETE …` | The house does not want a title / wants it again |
-| `GET /api/simple` | Simple mode's home: `big` (a title summary with its overview, or null), `continue`, `arrived`, and the programme's `rows` on now (theme, name and line in the profile's interface language, title summaries). Plans the first programme when there is none |
+| `GET /api/simple` | Simple mode's home: `big` (a title summary with its overview, or null), `continue`, and the programme's `rows` on now (theme, name and line in the profile's interface language, title summaries). Plans the first programme when there is none |
 | `PUT /api/not-for-us/{id}`, `DELETE …` | Keep a movie or a series out of the programme, for the whole house, or let it back in (else 404); a title's page has `not_for_us` |
 | `GET /api/home` | Continue watching, suggestion rows (each with its reason), recently added, genres; ordered by the profile's home seed (`?seed=` overrides it: tests, and "Surprise me", which picks afresh each click) |
 | `GET /api/titles?f=&match=&kind=&status=&sublang=&sort=&page=` | Browse list. `f=field:value` (repeated) is a condition on `genre`, `decade`, `year`, `person` (any role) or `company`; `match=all` (default, AND) or `any` (OR) joins them all; `kind`, `status` and `sublang` narrow either. The older `genre=`, `decade=`, `year=`, `person=`, `company=` are conditions too |
@@ -330,7 +330,7 @@ Subtitle choice and sync map live only in `state.db`; the server and `gc` read t
 | `GET /api/history` | This profile's watch history |
 | `PUT /api/progress/{videoId}` | Save position and the time really played since the last save; marks watched past 90% |
 | `DELETE /api/progress/{videoId}` | Take a video off Continue watching: forget its position and time played (watched stays) |
-| `PUT /api/watched/{videoId}` | Mark or unmark watched |
+| `PUT /api/watched/{videoId}` | Mark or unmark watched; given a series' id, every episode of it the library has |
 | `GET /api/titles/{id}/trivia` | A title's facts in the profile's metadata language (else the next there is) and its article in the first language that has one, each saying its language |
 | `PUT /api/ratings/{id}`, `DELETE …` | The profile rates a movie, a series or an episode 1 to 10 (`{"rating": n}`), or takes it back; the guest's are accepted, not kept. Titles, episodes, videos and history rows carry `my_rating` (videos and history rows also `rate_id`, what they rate); `GET /api/titles` takes `rating=` (`none`, or a number for that or more) and `sort=-rating` |
 | `GET /api/later`, `PUT /api/later/{id}`, `DELETE …` | The profile's Watch later list (title summaries, the latest added first), a movie or a series put on it or taken off (else 404); the guest's are accepted, not kept. Title summaries carry `later`; home has `later` (up to 24). A video becoming watched takes its title off once all of it is watched |
@@ -512,14 +512,16 @@ openkino shows everything the house owns, and that is too much on a tired evenin
 | For | Sitting down and watching | Exploring, learning, reading, managing |
 | Home | One big title, Continue watching, the programme's rows | Today's home |
 | Navigation | Home and search | Today's sections, queues, admin |
-| A title | Play or continue, a few lines about it, the episodes of a series, "Not for us" | Today's page |
+| A title | Play or continue, a few lines about it, the episodes of a series, "Already watched", "Not for us" | Today's page |
 | Player | Today's player, without the technical details | Today's player |
 
 - One button in the top bar switches mode, both ways; the profile remembers it (`profiles.mode`). Nothing is removed from advanced mode. Language, colours and size are changed there (or in the profile's settings) and hold in both.
 - Hidden is not locked: search in simple mode covers the whole library, and a link to any page still opens it.
 - No shuffle, no "see all", no genres to narrow by in simple mode: more to choose from is what it is there to avoid.
-- **"Just arrived"**: a row of the titles added in the last few weeks, about ten at most, shown while there are any (three weeks; not those begun or watched). It is made when the page is, not planned, so a new title shows at once.
-- **"Not for us"** takes a title out of the programme for good, for the whole house (its page undoes it, in both modes). Of a franchise, the first film out keeps the rest out. It is the only control: no pinning, no ordering, no asking for more.
+- No "just arrived" row: what is new is news for advanced mode. New titles come in through the rows, at the next planning.
+- **"Not for us"** takes a title out of the programme for good, for the whole house (its page undoes it, in both modes). Of a franchise, the first film out keeps the rest out.
+- **"Already watched"** marks a movie, or a whole series, watched by the profile: it leaves the profile's rows at once and is not planned again for the house.
+- Those two are the only controls: no pinning, no ordering, no asking for more.
 - The big title comes from the rows on and stays for a week, or until it is watched or taken out. Rows come with the one that started last first.
 
 **The programme** is 6 rows of about 10 titles, one for the whole house: people choose together, often on one profile.
@@ -634,7 +636,7 @@ Seventeen phases, bottom up (the last twelve, Refresh, Deferred encode, Language
 | 64 | Copy to a USB drive | `drives.roots` in the config; tools `drives` (drives and folders under the roots, no way out; the library's disk left out) and `filecopy` (a `.part` file, flushed, renamed); `subconv.WriteSRT`; `drivecopy` (names, room, the copy; one subtitle named as its video); `GET /api/drives`, `GET`/`POST /api/drives/folder`, `GET /api/copies/preview`, `POST`/`GET`/`DELETE /api/copies`; the dialog (names' language, subtitles ticked, folders) on the title pages and the player, the top bar's copies, the queue page's tab; English and Hebrew | Unit `drives`, `filecopy`, `drivecopy`, `TestWriteSRT`; e2e `TestAPICopyToDrive`: no way out of the roots, a new folder, the preview's names and default subtitle, a movie in its folder with its chosen Hebrew subtitle alone named as it and 1.5 s later, Hebrew names with two subtitles, a season by language, refusals; browser `TestUICopyToDrive`: names switched to English, one subtitle ticked, the copy, the player pauses for it, a season |
 | 65 | Simple mode | Brain: `Programmer` with written themes, picks and rules | Unit: thirty weeks over a fixture library keep every rule; a plan made again is the same and leaves what is on; sequels wait |
 | 66 | Simple mode | `programme_rows` in `state.db`; `openkino programme`, `programme.sh`, run by `ingest.sh` too | Unit `TestProgramme` (state); e2e `TestProgramme`: planned, kept, planned again after films were added; read against a real library |
-| 67 | Simple mode | API: the mode per profile, the rows on, "Just arrived", the big title, "Not for us"; without a programme `serve` plans the first | Unit `TestSimpleMode` (state); e2e `TestAPISimple`: the first rows planned by the server, the same when opened again; a title taken out leaves and is not planned, until let back in |
+| 67 | Simple mode | API: the mode per profile, the rows on, the big title, "Not for us"; without a programme `serve` plans the first | Unit `TestSimpleMode` (state); e2e `TestAPISimple`: the first rows planned by the server, the same when opened again; a title taken out leaves and is not planned, until let back in |
 | 68 | Simple mode | UI: the mode switch, simple home, title page, navigation and search; English and Hebrew | Browser `TestUISimple`: a new profile opens in simple mode, plays from a row, finds a title by search, "Not for us" and back, switches to everything and back; a phone |
 
 **Future phases** (not planned in detail yet)

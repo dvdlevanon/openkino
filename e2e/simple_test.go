@@ -1,10 +1,15 @@
 package e2e
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"testing"
+	"time"
+
+	"github.com/dvdlevanon/openkino/internal/store/state"
+	statesqlite "github.com/dvdlevanon/openkino/internal/store/state/sqlite"
 )
 
 type simpleJSON struct {
@@ -14,8 +19,7 @@ type simpleJSON struct {
 	Continue []struct {
 		VideoID string `json:"video_id"`
 	} `json:"continue"`
-	Arrived []summaryJSON `json:"arrived"`
-	Rows    []struct {
+	Rows []struct {
 		Theme string        `json:"theme"`
 		Name  string        `json:"name"`
 		Line  string        `json:"line"`
@@ -34,8 +38,8 @@ func TestAPISimple(t *testing.T) {
 
 	var home simpleJSON
 	s.get("/api/simple", dana, http.StatusOK, &home)
-	if len(home.Rows) != 6 || len(home.Arrived) != 0 { // the films came in 2023
-		t.Fatalf("%d rows, %d just arrived", len(home.Rows), len(home.Arrived))
+	if len(home.Rows) != 6 {
+		t.Fatalf("%d rows", len(home.Rows))
 	}
 	for _, r := range home.Rows {
 		if r.Name == "" || r.Line == "" || len(r.Items) < 6 {
@@ -81,6 +85,16 @@ func TestAPISimple(t *testing.T) {
 		t.Errorf("no such title: %d", code)
 	}
 
+	// Already watched: it leaves this profile's rows, not another's.
+	if code := s.do(http.MethodPut, "/api/watched/"+id, dana, map[string]bool{"watched": true}, nil); code != http.StatusOK || offered() {
+		t.Errorf("watched: %d, offered %v", code, offered())
+	}
+	home = simpleJSON{}
+	s.get("/api/simple", s.newProfile("Noa"), http.StatusOK, &home)
+	if !slices.Contains(ids(home.Rows[0].Items), id) {
+		t.Error("it left another profile's rows")
+	}
+
 	mode := "/api/profiles/" + strconv.FormatInt(dana, 10) + "/mode"
 	if code := s.do(http.MethodPut, mode, 0, map[string]string{"mode": "expert"}, nil); code != http.StatusBadRequest {
 		t.Errorf("no such mode: %d", code)
@@ -91,11 +105,22 @@ func TestAPISimple(t *testing.T) {
 // sections; it plays from there, finds a title by search, says "Not for
 // us", switches to everything and back. In Hebrew and on a phone too.
 func TestUISimple(t *testing.T) {
-	s := libraryEnv(t).serve()
+	e := libraryEnv(t)
+	// The library is too small for a programme: one written by hand.
+	st, err := statesqlite.Open(t.Context(), e.Path("db", "state.db"), statesqlite.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = st.PlanProgramme(t.Context(), time.Time{}, []state.ProgrammeRow{{From: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Theme: "heist",
+		Name: map[string]string{"en": "The perfect plan"}, Line: map[string]string{"en": "It never is."}, Titles: []string{"tt0113277", "tt0903747"}}})
+	if err = errors.Join(err, st.Close()); err != nil {
+		t.Fatal(err)
+	}
+	s := e.serve()
 	s.newProfile("Dana")
 	b := s.browser(desktop)
 	b.asIs("Dana")
-	b.see("Just arrived")
+	b.see("The perfect plan")
 	b.wait(`!!document.querySelector("[data-big]") && !document.querySelector("nav.sections") && !document.querySelector("header .queue")`)
 	b.shot("home")
 
@@ -121,11 +146,26 @@ func TestUISimple(t *testing.T) {
 	b.click(`[data-not-for-us=in]`)
 	b.see("We won't suggest it again.")
 	b.open("/")
-	b.see("Just arrived")
-	b.wait(`!document.querySelector("#row-arrived ~ * a[href='/title/tt0113277'], .row:has(#row-arrived) a[href='/title/tt0113277']")`)
+	b.see("The perfect plan")
+	b.wait(`!document.querySelector("#main a[href='/title/tt0113277']")`)
 	b.open("/title/tt0113277")
 	b.click(`[data-not-for-us=out]`)
 	b.wait(`!!document.querySelector("[data-not-for-us=in]")`)
+
+	// Already watched: a movie, and a series whole; both leave home.
+	for _, id := range []string{"tt0113277", "tt0903747"} {
+		b.open("/title/" + id)
+		b.click(`[data-watched][aria-pressed=false]`)
+		b.wait(`!!document.querySelector("[data-watched][aria-pressed=true]")`)
+	}
+	b.shot("watched")
+	b.open("/")
+	b.see("Nothing to show here yet.")
+	for _, id := range []string{"tt0113277", "tt0903747"} {
+		b.open("/title/" + id)
+		b.click(`[data-watched][aria-pressed=true]`)
+		b.wait(`!!document.querySelector("[data-watched][aria-pressed=false]")`)
+	}
 
 	// Everything, and back, remembered by the profile.
 	b.open("/")
@@ -135,11 +175,11 @@ func TestUISimple(t *testing.T) {
 	b.open("/browse")
 	b.click(`header [data-mode=advanced]`)
 	b.wait(`location.pathname === "/" && !document.querySelector("nav.sections")`)
-	b.see("Just arrived")
+	b.see("The perfect plan")
 
 	pb := s.browser(phone)
 	pb.asIs("Dana")
-	pb.see("Just arrived")
+	pb.see("The perfect plan")
 	pb.wait(`!document.querySelector(".tabbar")`)
 	for _, p := range []string{"/", "/title/tt0113277", "/title/tt0903747"} {
 		pb.open(p)
@@ -150,6 +190,6 @@ func TestUISimple(t *testing.T) {
 	}
 	pb.click(`header .logo`) // the way home: there is no tab bar
 	pb.wait(`location.pathname === "/"`)
-	pb.see("Just arrived")
+	pb.see("The perfect plan")
 	pb.shot("phone")
 }

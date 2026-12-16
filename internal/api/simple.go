@@ -15,24 +15,16 @@ import (
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 )
 
-// Simple mode's home: the programme's rows on now, what just arrived, and
-// one big title.
+// Simple mode's home: the programme's rows on now, and one big title.
 
-const (
-	// arrivedFor is how long a title counts as just arrived, and
-	// arrivedMost how many the row shows.
-	arrivedFor  = 21 * 24 * time.Hour
-	arrivedMost = 10
-	// planAgainAfter is how long to wait before planning the first
-	// programme again when the library was too small for one.
-	planAgainAfter = time.Minute
-)
+// planAgainAfter is how long to wait before planning the first programme
+// again when the library was too small for one.
+const planAgainAfter = time.Minute
 
 type simpleView struct {
-	Big      *bigView        `json:"big"` // null when nothing has a backdrop
+	Big      *bigView        `json:"big"` // null when no title of the rows has a backdrop
 	Continue []resumeView    `json:"continue"`
-	Arrived  []titleSummary  `json:"arrived"` // the latest first
-	Rows     []programmeView `json:"rows"`    // the row that started last first
+	Rows     []programmeView `json:"rows"` // the row that started last first
 }
 
 type bigView struct {
@@ -80,7 +72,7 @@ func (s *Server) rowsOn(ctx context.Context) ([]programme.Row, error) {
 	s.firstPlan.tried = s.Now()
 	rep, err := s.Ingest.Programme(ctx, ingest.ProgrammeWeeks, "", false)
 	if err != nil {
-		// Home still has what just arrived.
+		// Home still has Continue watching.
 		s.Log.Warn("cannot plan the first programme", "err", err)
 		return nil, nil
 	}
@@ -109,8 +101,9 @@ func (s *Server) getSimple(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	offered := func(t *catalog.Title) bool { return t != nil && !out[t.ID] && playable(t) }
-	v := simpleView{Continue: continueOf(lib, wt, hist), Arrived: []titleSummary{}, Rows: []programmeView{}}
+	// What the profile watched is not offered to it.
+	offered := func(t *catalog.Title) bool { return t != nil && !out[t.ID] && !wt.titleWatched(t) && playable(t) }
+	v := simpleView{Continue: continueOf(lib, wt, hist), Rows: []programmeView{}}
 	lang := cmp.Or(p.UILang, s.Cfg.UILangs[0])
 	var all []*catalog.Title // what the big title is picked from
 	slices.SortStableFunc(rows, func(a, b programme.Row) int { return b.From.Compare(a.From) })
@@ -126,25 +119,7 @@ func (s *Server) getSimple(w http.ResponseWriter, r *http.Request) {
 			v.Rows = append(v.Rows, pv)
 		}
 	}
-	begun := map[string]bool{} // they are on Continue watching
-	for _, c := range v.Continue {
-		begun[c.Title.ID] = true
-	}
-	var arrived []*catalog.Title
-	for _, t := range lib.order {
-		if offered(t) && !begun[t.ID] && !wt.titleWatched(t) && s.Now().Sub(t.AddedAt) < arrivedFor {
-			arrived = append(arrived, t)
-		}
-	}
-	slices.SortStableFunc(arrived, func(a, b *catalog.Title) int { return b.AddedAt.Compare(a.AddedAt) })
-	arrived = arrived[:min(len(arrived), arrivedMost)]
-	for _, t := range arrived {
-		v.Arrived = append(v.Arrived, summary(t, wt))
-	}
-	if len(all) == 0 {
-		all = arrived
-	}
-	if t := bigOf(all, wt, s.Now().Local()); t != nil {
+	if t := bigOf(all, s.Now().Local()); t != nil {
 		v.Big = &bigView{titleSummary: summary(t, wt), Overview: t.Overview}
 	}
 	writeJSON(w, http.StatusOK, v)
@@ -152,13 +127,13 @@ func (s *Server) getSimple(w http.ResponseWriter, r *http.Request) {
 
 // bigOf picks the week's big title: the same from one change day to the
 // next, unless it was watched or taken out.
-func bigOf(titles []*catalog.Title, wt *watching, now time.Time) *catalog.Title {
+func bigOf(titles []*catalog.Title, now time.Time) *catalog.Title {
 	day := programme.Day(now)
 	day = day.AddDate(0, 0, -((int(day.Weekday()) - int(programme.ChangeDay) + 7) % 7))
 	var best *catalog.Title
 	var least uint64
 	for _, t := range titles {
-		if t.Backdrop == "" || wt.titleWatched(t) {
+		if t.Backdrop == "" {
 			continue
 		}
 		h := fnv.New64a()
