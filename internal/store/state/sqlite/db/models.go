@@ -49,6 +49,14 @@ type Profile struct {
 	UiZoom       int64
 }
 
+type ProgrammeRow struct {
+	FromDay string
+	Place   int64
+	Theme   string
+	Words   string
+	Titles  string
+}
+
 type Progress struct {
 	ProfileID  int64
 	VideoID    string

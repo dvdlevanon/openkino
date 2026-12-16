@@ -869,3 +869,27 @@ func TestUIZoomMigration(t *testing.T) {
 		}
 	}
 }
+
+// TestProgramme: a plan replaces what was to come and keeps what was.
+func TestProgramme(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	day := func(n int) time.Time { return time.Date(2026, 12, n, 0, 0, 0, 0, time.UTC) }
+	row := func(n, place int, theme string) state.ProgrammeRow {
+		return state.ProgrammeRow{From: day(n), Place: place, Theme: theme, Name: map[string]string{"en": theme, "he": "שם"}, Line: map[string]string{"en": "why"}, Titles: []string{"tt2", "tt1"}}
+	}
+	first := []state.ProgrammeRow{row(10, 0, "heist"), row(10, 1, "space"), row(17, 0, "war")}
+	if err := s.PlanProgramme(ctx, day(10), first); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Programme(ctx); err != nil || !reflect.DeepEqual(got, first) {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if err := s.PlanProgramme(ctx, day(16), []state.ProgrammeRow{row(17, 0, "laugh"), row(24, 1, "epic")}); err != nil {
+		t.Fatal(err)
+	}
+	want := []state.ProgrammeRow{first[0], first[1], row(17, 0, "laugh"), row(24, 1, "epic")}
+	if got, err := s.Programme(ctx); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("planned again: %+v %v", got, err)
+	}
+}

@@ -62,5 +62,8 @@ say "bios: from Wikipedia, in the languages people lack one in"
 say "catalog"
 "$ok" build || exit 1
 
+say "programme: the simple mode's coming weeks"
+"$ok" programme --quiet # what is on now stays; new titles may join what comes
+
 say "summary"
 "$ok" jobs --summary --since "$started"

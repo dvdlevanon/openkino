@@ -302,6 +302,26 @@ type WatchLater interface {
 	Later(ctx context.Context, profileID int64) ([]LaterItem, error)
 }
 
+// ProgrammeRow is a row of the simple mode's programme. It is on from its
+// day until the next one of its place starts.
+type ProgrammeRow struct {
+	From   time.Time // a day, at 00:00 UTC
+	Place  int
+	Theme  string
+	Name   map[string]string // by interface language
+	Line   map[string]string
+	Titles []string // title ids, in order
+}
+
+// Programme keeps the simple mode's programme, for the whole house.
+type Programme interface {
+	// Programme is every row, past and to come, by start and place.
+	Programme(ctx context.Context) ([]ProgrammeRow, error)
+	// PlanProgramme replaces the rows that start after a day; the others
+	// stay as they are.
+	PlanProgramme(ctx context.Context, after time.Time, rows []ProgrammeRow) error
+}
+
 // Store is the StateStore.
 type Store interface {
 	Profiles
@@ -314,6 +334,7 @@ type Store interface {
 	AccountUsage
 	Lookups
 	EncodeQueue
+	Programme
 	Forgetting
 	Close() error
 }

@@ -9,7 +9,7 @@ openkino is an offline, Netflix-like home cinema: drop raw files into `raw/`, ru
 **Goals**
 
 - Adding movies is effortless and done in bulk: 10 or 100 a week, handled as cattle, not pets.
-- The family browses and watches like Netflix, with no outside opinion on what to watch.
+- The family browses and watches like Netflix: in simple mode from a small programme that openkino's own editor picks and changes slowly, in advanced mode with no opinion on what to watch.
 - Everything lives on one 20TB drive and runs from its root.
 
 **Hard requirements**
@@ -41,7 +41,7 @@ Four layers, each built and tested before the next: primitives → admin CLI →
 | Kind | What it is | Examples |
 | --- | --- | --- |
 | Provider | Small interface to an outside source. Several implementations are tried in priority order, each the fallback for the one before | `MetadataProvider`, `ArtworkProvider`, `PeopleProvider`, `SubtitleProvider`, `FilmographyProvider`, `ListProvider`, `CuratedProvider`, `TriviaProvider`. TMDB (API v3) implements the metadata, artwork, people and filmographies (a people provider that can list them, asked through the people chain), OpenSubtitles the subtitles, IMDb's datasets the lists, Wikidata the curated lists and the trivia (with Wikipedia's articles) |
-| Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`; later auto-sync |
+| Brain | Makes a judgment and returns a decision, a confidence and a reason. First implementation is rules; swappable later | `NameParser`, `Matcher`, `LanguageDetector`, `SubtitleScorer`, `Suggester`, `JourneyMaker`, `ShelfMaker`, `Programmer`; later auto-sync |
 | Tool | Deterministic step, no judgment | `Probe`, `Encoder`, `SubtitleConverter`, `ImageResizer`, `Hasher`, `DiskSpace` |
 | Store | Persistence behind an interface | `CatalogStore`, `StateStore` (SQLite), `BlobStore` (local filesystem, follows symlinks) |
 
@@ -63,6 +63,7 @@ One fixed layout under the drive root; every tool finds everything by convention
   openkino.yaml                  # config: providers, API keys, languages, port
   ingest.sh                      # the aggregator: raw/ -> library/
   refresh.sh                     # brings library titles up to date with the config
+  programme.sh                   # plans the simple mode's coming weeks
   encode.sh                      # audio stopgaps, then video encodes, by hand
   subs.sh                        # runs the queued subtitle searches (quota, find more)
   raw/                           # drop zone, any mess goes here
@@ -136,7 +137,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 - Idempotent: running it twice changes nothing the second time. Steps record completion in `job.json`.
 - Finds the root by walking up from the current dir to `openkino.yaml`; no path flags needed.
 - Human-readable output by default, `--json` for scripts. Exit 0 = done, 1 = failed, 2 = needs a human.
-- **Upgrading needs no command.** A new `openkino` is copied over the old one and that is all: no migration step, no one-time command, nothing to read first. Databases bring their schemas up to date when opened; every command brings the managed scripts (`ingest.sh`, `refresh.sh`, `encode.sh`, `subs.sh`, those still carrying the `managed by openkino init` line) up to date with itself, without disturbing one that is running; `serve` builds `catalog.db` itself when an older openkino made it; data a new feature needs (Shelves' filmographies, lists and cards) is fetched by the next `ingest.sh` or `refresh.sh`, since each fetches whatever is missing.
+- **Upgrading needs no command.** A new `openkino` is copied over the old one and that is all: no migration step, no one-time command, nothing to read first. Databases bring their schemas up to date when opened; every command brings the managed scripts (`ingest.sh`, `refresh.sh`, `encode.sh`, `subs.sh`, `programme.sh`, those still carrying the `managed by openkino init` line) up to date with itself, without disturbing one that is running; `serve` builds `catalog.db` itself when an older openkino made it; data a new feature needs (Shelves' filmographies, lists and cards) is fetched by the next `ingest.sh` or `refresh.sh`, since each fetches whatever is missing.
 - Never deletes user data directly; removal goes through `trash/`. The one exception: a source replaced by its verified AV1 encode is deleted at once (see Deferred encode).
 
 **Subcommands**
@@ -165,6 +166,7 @@ The admin runs one command, `./ingest.sh`, which turns everything in `raw/` into
 | `serve` | Run the server. It logs to stdout (redirect it for a file): each step from the start until ready (config, state.db, listening, catalog loaded, the LAN addresses, "ready" with the time it took), then every request (method and URL as asked, status, time, bytes, who asked, the profile, the error answered; the API and media at info, images and web UI files at debug, shown with `--verbose`), catalog reloads, and what changes something (profiles, subtitle exports, "find more", the encode order) |
 | `resolve <job> <imdb-id>` | Fix a failed match by hand, then the job continues |
 | `jobs` | List jobs, one block each (state, progress, title, source, last error), no line wider than `cli.width` in `openkino.yaml` (default 150) or `--width`; `--ready` for ingest.sh, `--summary` for its report |
+| `programme` | Plan the coming weeks of the simple mode's programme and show it (see Simple mode); `--dry-run` keeps nothing, `--weeks N`, `--lang`, `--quiet` |
 | `refresh` | Bring library titles up to date with the config (see below); `--dry-run` lists what it would look up |
 | `trivia [ids]` | Fetch the trivia library titles (all, or those named) lack in a metadata language into `meta.json`: facts from Wikidata and the Wikipedia article (see Trivia); a search that found nothing waits 30 days, a busy service is asked twice more and else left for the next run; `--dry-run` |
 | `audio [ids]` | A stopgap for library videos waiting for their encode: audio browsers cannot play (AC-3, DTS, TrueHD…) becomes AAC and the original language's track goes first, the video copied as is (see below); `--dry-run` |
@@ -496,6 +498,44 @@ A title the house marked as unwanted is left out of the count, so a shelf can co
 - Shelves are computed from the catalog when it is opened, like journeys, so a title placed by `ingest.sh` fills its shelves at the next `build`, matched by its IMDb id. Only "unwanted" is stored.
 - Nothing here needs the internet while watching: filmographies, lists and cards are fetched by `shelves` (admin) and kept in the drive.
 
+## Simple mode (no ML)
+
+openkino shows everything the house owns, and that is too much on a tired evening. Simple mode is openkino as a channel with an editor: someone who knows films and series picks a few things from the library, gives each group a name and a reason, and changes them slowly. The library as it is today becomes advanced mode. The editor and `programme.sh` are built (tasks 65-66); the screens are not (67-68).
+
+**Two modes**, per profile, kept in `state.db`:
+
+| | Simple (the default) | Advanced |
+| --- | --- | --- |
+| For | Sitting down and watching | Exploring, learning, reading, managing |
+| Home | One big title, Continue watching, the programme's rows | Today's home |
+| Navigation | Home and search | Today's sections, queues, admin |
+| A title | Play or continue, a few lines about it, the episodes of a series, "Not for us" | Today's page |
+| Player | Today's player, without the technical details | Today's player |
+
+- One button in the top bar switches mode, both ways; the profile remembers it. Nothing is removed from advanced mode.
+- Hidden is not locked: search in simple mode covers the whole library, and a link to any page still opens it.
+- No shuffle, no "see all", no genres to narrow by in simple mode: more to choose from is what it is there to avoid.
+- **"Just arrived"**: a row of the titles added in the last few weeks, about ten at most, shown while there are any. It is made when the page is, not planned, so a new title shows at once.
+- **"Not for us"** takes a title out of the programme for good, for the whole house (advanced mode can undo it). It is the only control: no pinning, no ordering, no asking for more.
+- The big title comes from the rows on and stays for a week.
+
+**The programme** is 6 rows of about 10 titles, one for the whole house: people choose together, often on one profile.
+
+- **Slow.** Each Thursday the row of one place gives way to a new one, in turn, so a row is on for six weeks. A row stays until the next one of its place starts: when nothing more is planned, the last rows stay. Opening the page never changes anything.
+- A row has a theme, a name and a line ("Behind bars: getting in is easy."), in every interface language.
+- Only titles a browser plays now, that no profile finished or began, and of a franchise only the first one unseen. A title is in one row at a time, and rests 26 weeks after it leaves; a theme (and a person) rests 40.
+- Rows on together differ: at most two about a kind of story and two about a mood, and one each by era, length, praise, person, with children, series, and true stories. Some themes belong to a season (winter, summer, horror in October, the Oscars) and go first then.
+- A row has at most four very famous films (but for the rows that are about those), so the great ones last for months beside ones to discover; at most one film with no rating (unless most of the library has none); and one film by a director or with a star, unless it is that person's row.
+
+**The editor** (`Programmer`) is a brain: rules first; another implementation can replace it without touching its callers.
+
+- The themes are written (about 70, in `internal/brain/programme/themes.go`), each with the rule for what fits: genres, years, length, lists, ratings, words in the English overview. People with eight films or more get a theme each.
+- The story themes also have an editor's picks (`picks.go`): well-known films by name and year, from any library. Those the house has go first.
+- Ratings come from what Shelves already fetched (the outside lists and the filmographies), votes weighed in; what the house rated or finished nudges the choice.
+- The same library, history and day give the same programme.
+
+**Planning.** `programme.sh` (bash) runs `programme`, which plans the next 13 weeks (`--weeks N`) and keeps them in `state.db`; `--dry-run` only shows them, `--lang he` in another language. `ingest.sh` runs it at its end. What is on stays as it is; only the rows to come are chosen again, from the whole library as it is now, so new titles may join them and titles watched since leave them. It never needs the internet.
+
 ## Tech stack & build
 
 One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web UI embedded; the drive needs nothing else except `ffmpeg`/`ffprobe` on `PATH` for ingest.
@@ -521,7 +561,7 @@ One Go module builds one static `openkino` binary (`CGO_ENABLED=0`) with the web
 
 ## Build plan
 
-Sixteen phases, bottom up (the last eleven, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys, Shelves, Ratings and trivia, Watch later, and Bios from Wikipedia, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
+Seventeen phases, bottom up (the last twelve, Refresh, Deferred encode, Languages, Playback details, Interface languages, Admin, Journeys, Shelves, Ratings and trivia, Watch later, Bios from Wikipedia, and Simple mode, came after using it); every task ends with passing unit tests, a green end-to-end run and a commit. Phase 1 will be refined further before coding starts.
 
 | # | Phase | Task | Done when |
 | --- | --- | --- | --- |
@@ -589,6 +629,10 @@ Sixteen phases, bottom up (the last eleven, Refresh, Deferred encode, Languages,
 | 62 | Bios from Wikipedia | `BioProvider` (`wikidata`: Wikidata finds people's articles by IMDb id in batches, Wikipedia gives their leads); `bios` fills missing bios per metadata language, with their source, from `ingest.sh` and `refresh.sh`; the source in `catalog.db`, the API, and "From Wikipedia" under a bio on the person page and a person's shelf | Unit: the batch query, leads cut, a person without an article; e2e: `bios` gives Michael Mann his Hebrew bio from Wikipedia, a second run asks for nothing, the person page links the article |
 | 63 | On-screen keyboard | `profiles.keyboard` in `state.db`, `PUT /api/profiles/{id}/keyboard`; the floating keyboard (layouts per language, number pad, drag), a button in every text field, the look drawer's choice; English and Hebrew | Unit `TestKeyboard` (state), `keyboard.test.js`; `web/TestTextFieldsHaveKeyboard`; e2e `TestAPIKeyboard`, browser `TestUIKeyboard`: types a search in English and Hebrew, Enter, a dragged place kept at the large size, on focus, a year from the number pad, a profile's name, none on a touch phone |
 | 64 | Copy to a USB drive | `drives.roots` in the config; tools `drives` (drives and folders under the roots, no way out; the library's disk left out) and `filecopy` (a `.part` file, flushed, renamed); `subconv.WriteSRT`; `drivecopy` (names, room, the copy; one subtitle named as its video); `GET /api/drives`, `GET`/`POST /api/drives/folder`, `GET /api/copies/preview`, `POST`/`GET`/`DELETE /api/copies`; the dialog (names' language, subtitles ticked, folders) on the title pages and the player, the top bar's copies, the queue page's tab; English and Hebrew | Unit `drives`, `filecopy`, `drivecopy`, `TestWriteSRT`; e2e `TestAPICopyToDrive`: no way out of the roots, a new folder, the preview's names and default subtitle, a movie in its folder with its chosen Hebrew subtitle alone named as it and 1.5 s later, Hebrew names with two subtitles, a season by language, refusals; browser `TestUICopyToDrive`: names switched to English, one subtitle ticked, the copy, the player pauses for it, a season |
+| 65 | Simple mode | Brain: `Programmer` with written themes, picks and rules | Unit: thirty weeks over a fixture library keep every rule; a plan made again is the same and leaves what is on; sequels wait |
+| 66 | Simple mode | `programme_rows` in `state.db`; `openkino programme`, `programme.sh`, run by `ingest.sh` too | Unit `TestProgramme` (state); e2e `TestProgramme`: planned, kept, planned again after films were added; read against a real library |
+| 67 | Simple mode | API: the mode per profile, the rows on, "Just arrived", the big title, "Not for us"; without a programme `serve` plans the first | e2e: the rows of today; a removed title never returns |
+| 68 | Simple mode | UI: the mode switch, simple home, title page, navigation and search; English and Hebrew | Browser test: a new profile opens in simple mode, plays from a row, finds any title by search, switches to advanced and back |
 
 **Future phases** (not planned in detail yet)
 
@@ -606,6 +650,7 @@ None right now.
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-16 | Simple mode: a small programme for the whole house, changed one row a week, is the default, and today's openkino is advanced mode. Its editor is written themes and rules, no AI for now (no key, no cost, nothing leaves the house); planned by `programme.sh`, by hand and from `ingest.sh` |
 | 2026-11-22 | Name: openkino |
 | 2026-11-22 | Movies and series; profiles without passwords; no parental controls |
 | 2026-11-22 | AV1 only, MP4, AAC with source channels, 4K kept, HDR10 kept as is; Dolby Vision profile 5 → `failed/` |

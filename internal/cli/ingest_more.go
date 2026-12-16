@@ -29,13 +29,15 @@ var (
 	encodeScript []byte
 	//go:embed subs.sh
 	subsScript []byte
+	//go:embed programme.sh
+	programmeScript []byte
 )
 
 // scripts are the root's scripts by file name.
 var scripts = []struct {
 	name string
 	data []byte
-}{{"ingest.sh", ingestScript}, {"encode.sh", encodeScript}, {"refresh.sh", refreshScript}, {"subs.sh", subsScript}}
+}{{"ingest.sh", ingestScript}, {"encode.sh", encodeScript}, {"refresh.sh", refreshScript}, {"subs.sh", subsScript}, {"programme.sh", programmeScript}}
 
 // managedMarker is the line that lets init keep the scripts up to date.
 const managedMarker = "# managed by openkino init"
@@ -61,13 +63,13 @@ func writeScript(path string, data []byte) (bool, error) {
 
 // keepScripts brings the root's managed scripts up to date with this
 // openkino, so a new version's ingest.sh (say) runs without "init". A
-// running script is not disturbed: the new file is renamed into place and
+// script newer than the root's is made. A running one is not disturbed: the new file is renamed into place and
 // bash keeps reading the old one. Failures are only logged.
 func keepScripts(l layout.Layout, log *slog.Logger) {
 	for _, s := range scripts {
 		path := filepath.Join(l.Root, s.name)
-		if _, err := os.Stat(path); err != nil {
-			continue // not there: init makes it
+		if _, err := os.Stat(path); err != nil && !fileExists(filepath.Join(l.Root, scripts[0].name)) {
+			continue // no scripts at all: init makes them
 		}
 		wrote, err := writeScript(path, s.data)
 		switch {
@@ -89,6 +91,7 @@ func moreCommands() []command {
 		{name: "shelves", summary: "fetch what Shelves need: filmographies and missing titles' cards (--dry-run)", run: runShelves},
 		{name: "trivia", summary: "fetch the facts and articles library titles lack (--dry-run)", run: runTrivia},
 		{name: "bios", summary: "fill the bios people lack in a metadata language from Wikipedia (--dry-run)", run: runBios},
+		{name: "programme", summary: "plan the coming weeks of the simple mode's programme, and show it (--dry-run; --weeks N; --lang he)", run: runProgramme},
 		{name: "redo", summary: "put a library video back into raw/ and erase its traces, for ingest.sh: redo <address | id> (--dry-run)", run: runRedo},
 		{name: "audio", summary: "make audio playable until the encode: AAC, original language first (--dry-run)", run: runAudio},
 	}

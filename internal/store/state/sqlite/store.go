@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -670,4 +671,61 @@ func (s *Store) UnwantedTitles(ctx context.Context) (map[string]time.Time, error
 		out[r.TitleID] = time.Unix(r.At, 0).UTC()
 	}
 	return out, nil
+}
+
+// programmeWords is a programme row's words column.
+type programmeWords struct {
+	Name map[string]string `json:"name"`
+	Line map[string]string `json:"line"`
+}
+
+// Programme is every row of the simple mode's programme.
+func (s *Store) Programme(ctx context.Context) ([]state.ProgrammeRow, error) {
+	rows, err := s.q.ListProgramme(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("programme: %w", err)
+	}
+	out := make([]state.ProgrammeRow, 0, len(rows))
+	for _, r := range rows {
+		row := state.ProgrammeRow{Place: int(r.Place), Theme: r.Theme}
+		var words programmeWords
+		if row.From, err = time.Parse(time.DateOnly, r.FromDay); err == nil {
+			err = errors.Join(json.Unmarshal([]byte(r.Words), &words), json.Unmarshal([]byte(r.Titles), &row.Titles))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("programme row %s/%d: %w", r.FromDay, r.Place, err)
+		}
+		row.Name, row.Line = words.Name, words.Line
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// PlanProgramme replaces the rows that start after a day, in one
+// transaction.
+func (s *Store) PlanProgramme(ctx context.Context, after time.Time, rows []state.ProgrammeRow) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	q := s.q.WithTx(tx)
+	if err := q.ClearProgrammeAfter(ctx, after.Format(time.DateOnly)); err != nil {
+		return fmt.Errorf("programme: %w", err)
+	}
+	for _, r := range rows {
+		words, err := json.Marshal(programmeWords{Name: r.Name, Line: r.Line})
+		if err != nil {
+			return err
+		}
+		titles, err := json.Marshal(r.Titles)
+		if err != nil {
+			return err
+		}
+		if err := q.AddProgrammeRow(ctx, db.AddProgrammeRowParams{FromDay: r.From.Format(time.DateOnly), Place: int64(r.Place), Theme: r.Theme,
+			Words: string(words), Titles: string(titles)}); err != nil {
+			return fmt.Errorf("programme row %s/%d: %w", r.From.Format(time.DateOnly), r.Place, err)
+		}
+	}
+	return tx.Commit()
 }

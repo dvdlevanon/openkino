@@ -3,6 +3,7 @@ package api
 import (
 	"testing"
 
+	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 )
 
@@ -24,7 +25,7 @@ func TestPlays(t *testing.T) {
 		{"not probed", catalog.Video{}, true},
 	}
 	for _, tt := range tests {
-		if got := plays(&tt.v); got != tt.want {
+		if got := ingest.Plays(&tt.v); got != tt.want {
 			t.Errorf("%s: plays = %v, want %v", tt.name, got, tt.want)
 		}
 	}

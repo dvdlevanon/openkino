@@ -27,11 +27,18 @@ func TestUpgradeNeedsNothing(t *testing.T) {
 	if err := os.WriteFile(e.Path("refresh.sh"), []byte(mine), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// A script the older openkino did not have.
+	if err := os.Remove(e.Path("programme.sh")); err != nil {
+		t.Fatal(err)
+	}
 	if r := e.Run("jobs"); r.Code != 0 {
 		t.Fatalf("jobs: %s%s", r.Stdout, r.Stderr)
 	}
 	if got, _ := os.ReadFile(e.Path("ingest.sh")); string(got) != string(current) {
 		t.Error("ingest.sh was not brought up to date")
+	}
+	if fi, err := os.Stat(e.Path("programme.sh")); err != nil || fi.Mode().Perm()&0o100 == 0 {
+		t.Errorf("programme.sh was not made: %v", err)
 	}
 	if got, _ := os.ReadFile(e.Path("refresh.sh")); string(got) != mine {
 		t.Error("a script edited by hand was replaced")

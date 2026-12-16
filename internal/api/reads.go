@@ -15,6 +15,7 @@ import (
 
 	"github.com/dvdlevanon/openkino/internal/brain/suggest"
 	"github.com/dvdlevanon/openkino/internal/ids"
+	"github.com/dvdlevanon/openkino/internal/ingest"
 	"github.com/dvdlevanon/openkino/internal/store/catalog"
 	"github.com/dvdlevanon/openkino/internal/store/state"
 )
@@ -186,7 +187,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		ref, ok := lib.videos[h.VideoID]
-		if !ok || lib.hidden != nil && !plays(ref.video) { // only what plays now: not this one
+		if !ok || lib.hidden != nil && !ingest.Plays(ref.video) { // only what plays now: not this one
 			continue
 		}
 		home.Continue = append(home.Continue, resumeView{Title: summary(ref.title, wt), VideoID: h.VideoID,
