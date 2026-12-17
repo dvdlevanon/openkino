@@ -758,6 +758,8 @@ export default {
   "shelves.reason.film-registry": 'סרטים שספריית הקונגרס שומרת לדורות, מהבחירה החדשה לישנה: אלה שיש לכם, ו־40 המוכרים ביותר שאין',
   "shelves.tab.producer": 'מפיקים',
   "shelves.reason.producer": ({ name }) => `סרטים בהפקת ${name}`,
+  "shelves.tab.actor": 'שחקנים',
+  "shelves.reason.actor": ({ name }) => `סרטים בכיכוב ${name}`,
   "copy.button": 'העתקה ל-USB',
   "copy.button-label": ({ what }) => `העתקת ${what} לכונן USB`,
   "copy.season": ({ n }) => `העתקת עונה ${n} ל-USB`,

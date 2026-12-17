@@ -1,0 +1,83 @@
+{
+  "note": "Robert De Niro's movie credits, cut down by hand: lead roles in the test library's films (Heat and its copies), and one billed past three, which must not count",
+  "request": {
+    "method": "GET",
+    "path": "/3/person/380/movie_credits"
+  },
+  "response": {
+    "body": {
+      "id": 380,
+      "cast": [
+        {
+          "id": 11524,
+          "title": "Thief",
+          "original_title": "Thief",
+          "release_date": "1981-03-27",
+          "vote_count": 1100,
+          "vote_average": 7.2,
+          "genre_ids": [
+            80,
+            18
+          ],
+          "poster_path": "/p11524.jpg",
+          "adult": false,
+          "video": false,
+          "character": "Okla",
+          "order": 1
+        },
+        {
+          "id": 949,
+          "title": "Heat",
+          "original_title": "Heat",
+          "release_date": "1995-12-15",
+          "vote_count": 7000,
+          "vote_average": 7.9,
+          "genre_ids": [
+            80,
+            18
+          ],
+          "poster_path": "/p949.jpg",
+          "adult": false,
+          "video": false,
+          "character": "Neil McCauley",
+          "order": 1
+        },
+        {
+          "id": 184,
+          "title": "Jackie Brown",
+          "original_title": "Jackie Brown",
+          "release_date": "1997-12-25",
+          "vote_count": 6500,
+          "vote_average": 7.3,
+          "genre_ids": [
+            80,
+            18
+          ],
+          "poster_path": "/p184.jpg",
+          "adult": false,
+          "video": false,
+          "character": "Louis Gara",
+          "order": 4
+        },
+        {
+          "id": 1538,
+          "title": "Collateral",
+          "original_title": "Collateral",
+          "release_date": "2004-08-05",
+          "vote_count": 6000,
+          "vote_average": 7.3,
+          "genre_ids": [
+            80,
+            18
+          ],
+          "poster_path": "/p1538.jpg",
+          "adult": false,
+          "video": false,
+          "character": "Max",
+          "order": 1
+        }
+      ],
+      "crew": []
+    }
+  }
+}

@@ -67,14 +67,16 @@ func (e *env) shelves(args ...string) shelvesReport {
 func TestShelvesFetch(t *testing.T) {
 	e := shelvesEnv(t)
 	before := e.requests()
-	if rep := e.shelves("--dry-run"); rep.People != 1 || rep.Filmographies != 1 || e.requests() != before {
+	if rep := e.shelves("--dry-run"); rep.People != 3 || rep.Filmographies != 3 || e.requests() != before {
 		t.Fatalf("dry run: %+v, %d requests", rep, e.requests()-before)
 	}
 	rep := e.shelves()
 	// Of Mann's films only The Insider is missing: The Jericho Mile is too
 	// little known, Heat 2 is not out, the documentary is unknown, and he
-	// only produced The Aviator.
-	if rep.People != 1 || rep.Filmographies != 1 || rep.Cards != 1 || rep.Missing != 1 || len(rep.Problems) > 0 {
+	// only produced The Aviator. Pacino and De Niro lead three of the
+	// library's films, so theirs are fetched too: The Insider is Pacino's
+	// as well, and the films they are billed past third in are left out.
+	if rep.People != 3 || rep.Filmographies != 3 || rep.Cards != 1 || rep.Missing != 1 || len(rep.Problems) > 0 {
 		t.Fatalf("shelves: %+v", rep)
 	}
 	var fg outside.Filmography
@@ -186,9 +188,12 @@ func TestAPIShelves(t *testing.T) {
 
 	var all shelvesJSON
 	s.get("/api/shelves", dana, http.StatusOK, &all)
-	if len(all.Shelves) != 1 || len(all.Kinds) != 1 || all.Kinds[0].Kind != "director" || all.Kinds[0].Count != 1 {
+	// Mann's, and Pacino's and De Niro's (they lead three of its films).
+	if len(all.Shelves) != 3 || len(all.Kinds) != 2 || all.Kinds[0].Kind != "director" || all.Kinds[0].Count != 1 ||
+		all.Kinds[1].Kind != "actor" || all.Kinds[1].Count != 2 || all.Complete != 1 {
 		t.Fatalf("shelves: %+v", all)
 	}
+	s.get("/api/shelves?kind=director", dana, http.StatusOK, &all)
 	c := all.Shelves[0]
 	if c.ID != "director-nm0000520" || c.Label != "Michael Mann" || c.Have != 3 || c.Want != 1 || c.Stars != 2 || c.Complete || len(c.Posters) != 3 {
 		t.Errorf("Mann: %+v", c)
@@ -226,6 +231,25 @@ func TestAPIShelves(t *testing.T) {
 	}
 	s.get("/api/shelves/director-nm0000000", dana, http.StatusNotFound, nil)
 
+	// Pacino's: his lead roles, The Insider missing; Ocean's Thirteen,
+	// where he is billed seventh, is not on it. De Niro's is complete.
+	s.get("/api/shelves/actor-nm0000199", dana, http.StatusOK, &d)
+	order = nil
+	for _, it := range d.Items {
+		if it.Owned && it.Title != nil {
+			order = append(order, it.Title.ID)
+		} else if it.Missing != nil {
+			order = append(order, "missing:"+it.Missing.ID)
+		}
+	}
+	if d.Label != "Al Pacino" || d.Have != 3 || d.Want != 1 || strings.Join(order, " ") != "tt0083190 tt0113277 missing:tt0140352 tt0369339" {
+		t.Errorf("Pacino: %+v %v", d.shelfCardJSON, order)
+	}
+	s.get("/api/shelves?kind=actor&stars=complete", dana, http.StatusOK, &all)
+	if len(all.Shelves) != 1 || all.Shelves[0].ID != "actor-nm0000134" {
+		t.Errorf("complete actors: %+v", all.Shelves)
+	}
+
 	var list struct {
 		Missing []struct {
 			Title    missingJSON `json:"title"`
@@ -238,7 +262,7 @@ func TestAPIShelves(t *testing.T) {
 	}
 	s.get("/api/shelves/missing", dana, http.StatusOK, &list)
 	if len(list.Missing) != 1 || list.Missing[0].Title.ID != "tt0140352" || list.Missing[0].Priority <= 0 ||
-		len(list.Missing[0].Shelves) != 1 || list.Missing[0].Shelves[0].Label != "Michael Mann" {
+		len(list.Missing[0].Shelves) != 2 || list.Missing[0].Shelves[0].Label+list.Missing[0].Shelves[1].Label != "Al PacinoMichael Mann" {
 		t.Errorf("shopping list: %+v", list)
 	}
 
@@ -256,8 +280,8 @@ func TestAPIShelves(t *testing.T) {
 	if code := s.do(http.MethodPut, "/api/unwanted/tt0140352", dana, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("unwanted: %d", code)
 	}
-	s.get("/api/shelves?stars=complete", noa, http.StatusOK, &all)
-	if len(all.Shelves) != 1 || !all.Shelves[0].Complete || all.Shelves[0].Stars != 3 || all.Shelves[0].Unwanted != 1 || all.Complete != 1 {
+	s.get("/api/shelves?kind=director&stars=complete", noa, http.StatusOK, &all)
+	if len(all.Shelves) != 1 || !all.Shelves[0].Complete || all.Shelves[0].Stars != 3 || all.Shelves[0].Unwanted != 1 || all.Complete != 3 {
 		t.Errorf("unwanted: %+v", all)
 	}
 	s.get("/api/shelves/director-nm0000520", noa, http.StatusOK, &d)
@@ -276,7 +300,7 @@ func TestAPIShelves(t *testing.T) {
 	if code := s.do(http.MethodDelete, "/api/unwanted/tt0140352", noa, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("want again: %d", code)
 	}
-	s.get("/api/shelves?stars=complete", dana, http.StatusOK, &all)
+	s.get("/api/shelves?kind=director&stars=complete", dana, http.StatusOK, &all)
 	if len(all.Shelves) != 0 {
 		t.Errorf("wanted again, still complete: %+v", all)
 	}
@@ -286,7 +310,7 @@ func TestAPIShelves(t *testing.T) {
 	if r := e.Run("build"); r.Code != 0 {
 		t.Fatalf("build: %s%s", r.Stdout, r.Stderr)
 	}
-	s.get("/api/shelves", dana, http.StatusOK, &all)
+	s.get("/api/shelves?kind=director", dana, http.StatusOK, &all)
 	if c := all.Shelves[0]; c.Have != 4 || c.Want != 0 || c.Stars != 3 || !c.Complete {
 		t.Errorf("after placing: %+v", c)
 	}
@@ -381,7 +405,7 @@ func TestShelvesLists(t *testing.T) {
 		t.Fatalf("shelves: %+v", rep)
 	}
 	// It says how it goes, on stderr (ingest.sh shows it).
-	for _, want := range []string{"shelves: filmographies: 1 of 1 people checked, 1 fetched", "shelves: lists: asking for awards and collections",
+	for _, want := range []string{"shelves: filmographies: 3 of 3 people checked, 3 fetched", "shelves: lists: asking for awards and collections",
 		"shelves: lists: downloading IMDb's ratings", "shelves: lists: 12 made", "shelves: cards: up to 4 missing titles have none yet", "shelves: cards: 4 of 4, 2 made"} {
 		if !strings.Contains(r.Stderr, want) {
 			t.Errorf("progress lacks %q:\n%s", want, r.Stderr)

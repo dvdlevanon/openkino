@@ -21,7 +21,15 @@ const (
 	// MinProduced a producer (producers have many more films).
 	MinDirected = 2
 	MinProduced = 3
+	// MinLead is how many library films an actor must lead to have a
+	// shelf: billed in the top LeadBilling.
+	MinLead     = 3
+	LeadBilling = 3
 )
+
+// Lead says whether an actor's billing (1 the first, 0 unknown) is a lead
+// role.
+func Lead(billing int) bool { return billing >= 1 && billing <= LeadBilling }
 
 // Film is one film a person made.
 type Film struct {

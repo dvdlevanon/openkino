@@ -104,3 +104,29 @@ func TestProducers(t *testing.T) {
 		t.Errorf("two produced: %+v", got)
 	}
 }
+
+// TestActors: an actor's shelf holds their lead roles (billed in the top
+// three); billing past three does not count, owned or not.
+func TestActors(t *testing.T) {
+	acted := func(id int64, billing int) Film {
+		return Film{TMDB: id, Released: "2000-01-01", Jobs: []string{meta.RoleActor}, Billing: billing, Votes: 900}
+	}
+	p := Person{ID: "nm3", Name: "Actor", Films: []Film{acted(1, 1), acted(2, 3), acted(3, 4), acted(4, 2), acted(5, 1), acted(6, 12)}}
+	have := map[int64]bool{1: true, 2: true, 3: true, 4: true}
+	in := Input{Today: today, People: []Person{p}, Owned: func(f Film) (Owned, bool) { return Owned{}, have[f.TMDB] }}
+	// Leads owned: 1, 2, 4 (3 is billed fourth); missing: 5 (6 is billed twelfth).
+	got := Rules{}.Make(in)
+	if len(got) != 1 || got[0].ID != "actor-nm3" || got[0].Kind != KindActor || got[0].Have != 3 || got[0].Want != 1 {
+		t.Fatalf("shelves: %+v", got)
+	}
+	for _, it := range got[0].Items {
+		if it.Film.TMDB == 3 || it.Film.TMDB == 6 {
+			t.Errorf("a role billed past three is on the shelf: %+v", it.Film)
+		}
+	}
+	// Two leads owned: none.
+	delete(have, 4)
+	if got := (Rules{}).Make(in); len(got) != 0 {
+		t.Errorf("two leads: %+v", got)
+	}
+}

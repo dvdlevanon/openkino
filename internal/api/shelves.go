@@ -371,11 +371,21 @@ func (s *Server) getShelves(w http.ResponseWriter, r *http.Request) {
 	if kinds == nil {
 		kinds = []kindCount{}
 	}
+	// The tabs in the order shelves are made: directors first, actors last.
+	slices.SortStableFunc(kinds, func(a, b kindCount) int { return cmp.Compare(kindOrder(a.Kind), kindOrder(b.Kind)) })
 	writeJSON(w, http.StatusOK, struct {
 		Kinds    []kindCount `json:"kinds"`
 		Complete int         `json:"complete"`
 		Shelves  []shelfCard `json:"shelves"`
 	}{kinds, complete, out})
+}
+
+// kindOrder is where a kind of shelf comes among the tabs.
+func kindOrder(kind string) int {
+	if i := slices.Index([]string{shelf.KindDirector, shelf.KindList, shelf.KindProducer, shelf.KindActor}, kind); i >= 0 {
+		return i
+	}
+	return 99
 }
 
 // getShelf is one shelf with its films in order.

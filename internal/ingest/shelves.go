@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,6 +46,7 @@ type owned struct {
 	imdb     map[string]bool
 	directed map[string]int
 	produced map[string]int
+	led      map[string]int // lead roles (billed in the top three)
 }
 
 func (o owned) has(f shelf.Film) bool {
@@ -53,7 +55,7 @@ func (o owned) has(f shelf.Film) bool {
 
 // shelfLibrary reads the library's titles.
 func (e *Env) shelfLibrary() (owned, error) {
-	o := owned{tmdb: map[int64]bool{}, imdb: map[string]bool{}, directed: map[string]int{}, produced: map[string]int{}}
+	o := owned{tmdb: map[int64]bool{}, imdb: map[string]bool{}, directed: map[string]int{}, produced: map[string]int{}, led: map[string]int{}}
 	dirs, err := subdirs(e.L.Movies())
 	if err != nil {
 		return o, err
@@ -79,6 +81,12 @@ func (e *Env) shelfLibrary() (owned, error) {
 					o.directed[c.Person]++
 				case meta.RoleProducer:
 					o.produced[c.Person]++
+				case meta.RoleActor:
+					if shelf.Lead(c.Order + 1) {
+						o.led[c.Person]++
+					} else {
+						delete(seen, k) // a later, higher billing may still lead
+					}
 				}
 			}
 		}
@@ -101,19 +109,18 @@ func (e *Env) shelfLibrary() (owned, error) {
 // shelfPeople are the people who may have a shelf, by the library's
 // credits, sorted: their filmographies are fetched.
 func (o owned) shelfPeople() []string {
-	var out []string
-	for p, n := range o.directed {
-		if n >= shelf.MinDirected {
-			out = append(out, p)
+	set := map[string]bool{}
+	for _, x := range []struct {
+		n   map[string]int
+		min int
+	}{{o.directed, shelf.MinDirected}, {o.produced, shelf.MinProduced}, {o.led, shelf.MinLead}} {
+		for p, n := range x.n {
+			if n >= x.min {
+				set[p] = true
+			}
 		}
 	}
-	for p, n := range o.produced {
-		if n >= shelf.MinProduced && o.directed[p] < shelf.MinDirected {
-			out = append(out, p)
-		}
-	}
-	slices.Sort(out)
-	return out
+	return slices.Sorted(maps.Keys(set))
 }
 
 func (e *Env) filmographyPath(person string) string {

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -14,7 +15,8 @@ type linksJSON struct {
 
 // TestLinks: a title and a person lead to their journeys and shelves, and
 // a person's journey and shelf lead to the person and to each other.
-// Heat is on Michael Mann's journey and shelf; Mann has both.
+// Heat is on Michael Mann's journey and shelf; Mann has both. An actor
+// and their shelf lead to each other too (Al Pacino).
 func TestLinks(t *testing.T) {
 	e := shelvesEnv(t)
 	e.shelves()
@@ -27,12 +29,17 @@ func TestLinks(t *testing.T) {
 	const mann = "director-nm0000520" // the journey's id and the shelf's
 	var heat, person linksJSON
 	s.get("/api/titles/tt0113277/links", dana, http.StatusOK, &heat)
-	if len(heat.Journeys) == 0 || heat.Journeys[0].ID != mann || len(heat.Shelves) != 1 || heat.Shelves[0].ID != mann {
+	if len(heat.Journeys) == 0 || heat.Journeys[0].ID != mann || len(heat.Shelves) != 3 || !slices.ContainsFunc(heat.Shelves, func(c shelfCardJSON) bool { return c.ID == mann }) {
 		t.Errorf("Heat's links: %+v", heat) // its actors' journeys come after Mann's
 	}
 	s.get("/api/people/nm0000520/links", dana, http.StatusOK, &person)
 	if len(person.Journeys) != 1 || person.Journeys[0].ID != mann || len(person.Shelves) != 1 || person.Shelves[0].ID != mann {
 		t.Errorf("Mann's links: %+v", person)
+	}
+	const pacino = "actor-nm0000199"
+	s.get("/api/people/nm0000199/links", dana, http.StatusOK, &person)
+	if len(person.Shelves) != 1 || person.Shelves[0].ID != pacino {
+		t.Errorf("Pacino's links: %+v", person)
 	}
 	var none linksJSON
 	s.get("/api/people/nm9999999/links", dana, http.StatusOK, &none)
@@ -66,4 +73,13 @@ func TestLinks(t *testing.T) {
 	b.shot("person")
 	b.click(`[data-paths] [data-journey="` + mann + `"] button`)
 	b.wait(`location.pathname.startsWith("/watch/")`)
+
+	// An actor's page leads to their shelf, and the shelf back to them.
+	b.open("/person/nm0000199")
+	b.click(`[data-paths] [data-shelf="` + pacino + `"]`)
+	b.wait(`location.pathname === "/shelf/` + pacino + `"`)
+	b.see("Films starring Al Pacino")
+	b.see("All about Al Pacino")
+	b.click(`[data-person-link]`)
+	b.wait(`location.pathname === "/person/nm0000199"`)
 }

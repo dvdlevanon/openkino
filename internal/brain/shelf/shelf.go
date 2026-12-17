@@ -13,17 +13,20 @@ import (
 const (
 	KindDirector = "director"
 	KindProducer = "producer"
+	KindActor    = "actor"
 	KindList     = "list"
 )
 
-// jobs are the people's shelves: the job, and how many owned films of it
-// make a shelf.
+// jobs are the people's shelves: the job, how many owned films of it
+// make a shelf, and whether only lead roles count (actors).
 var jobs = []struct {
 	kind, role string
 	min        int
+	lead       bool
 }{
-	{KindDirector, meta.RoleDirector, MinDirected},
-	{KindProducer, meta.RoleProducer, MinProduced},
+	{KindDirector, meta.RoleDirector, MinDirected, false},
+	{KindProducer, meta.RoleProducer, MinProduced, false},
+	{KindActor, meta.RoleActor, MinLead, true},
 }
 
 // Person is someone with a filmography.
@@ -92,7 +95,8 @@ type Rules struct{}
 
 // Make makes the shelves: a director's shelf when the library has
 // MinDirected of the films they directed, a producer's for MinProduced
-// they produced, and a list's for one of its titles. The closest to
+// they produced, an actor's for MinLead they led (only lead roles on it),
+// and a list's for one of its titles. The closest to
 // complete come first, the complete ones last.
 func (Rules) Make(in Input) []Shelf {
 	owned := func(f Film) bool {
@@ -103,7 +107,11 @@ func (Rules) Make(in Input) []Shelf {
 	for _, p := range in.People {
 		for _, j := range jobs {
 			s := Shelf{ID: j.kind + "-" + p.ID, Kind: j.kind, PersonID: p.ID, Name: p.Name}
-			for _, f := range Pick(p.Films, j.role, in.Today, owned) {
+			films := p.Films
+			if j.lead {
+				films = slices.DeleteFunc(slices.Clone(films), func(f Film) bool { return !Lead(f.Billing) })
+			}
+			for _, f := range Pick(films, j.role, in.Today, owned) {
 				s.add(in, f)
 			}
 			if s.Have >= j.min {

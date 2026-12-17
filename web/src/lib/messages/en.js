@@ -757,6 +757,8 @@ export default {
   "shelves.reason.film-registry": "Films the US Library of Congress keeps for good, newest pick first: those you have, and the 40 best known you don't",
   "shelves.tab.producer": 'Producers',
   "shelves.reason.producer": ({ name }) => `Films produced by ${name}`,
+  "shelves.tab.actor": 'Actors',
+  "shelves.reason.actor": ({ name }) => `Films starring ${name}`,
   "copy.button": 'Copy to USB',
   "copy.button-label": ({ what }) => `Copy ${what} to a USB drive`,
   "copy.season": ({ n }) => `Copy season ${n} to USB`,
