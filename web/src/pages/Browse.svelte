@@ -44,6 +44,13 @@
     if (!('page' in changes)) next.delete('page');
     go(next);
   }
+  // toPage goes to another page of results, from its top: the buttons
+  // are at the bottom, and the path stays the same, so the router keeps
+  // the scroll.
+  function toPage(n) {
+    set({ page: n > 1 ? n : '' });
+    window.scrollTo(0, 0);
+  }
   // setConds saves the conditions and the match; back to the first page.
   function setConds(conds, match = st.match) {
     const next = write(router.query, conds, match);
@@ -293,9 +300,9 @@
         </Grid>
         {#if pages > 1}
           <nav class="pager" aria-label={t('browse.pages')}>
-            <button class="btn" disabled={f.page <= 1} onclick={() => set({ page: f.page - 1 })}>{t('browse.previous')}</button>
+            <button class="btn" disabled={f.page <= 1} onclick={() => toPage(f.page - 1)}>{t('browse.previous')}</button>
             <span class="muted">{t('browse.page', { n: f.page, of: pages })}</span>
-            <button class="btn" disabled={f.page >= pages} onclick={() => set({ page: f.page + 1 })}>{t('browse.next')}</button>
+            <button class="btn" disabled={f.page >= pages} onclick={() => toPage(f.page + 1)}>{t('browse.next')}</button>
           </nav>
         {/if}
       {/if}

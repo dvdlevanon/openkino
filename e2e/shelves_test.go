@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/chromedp"
+
 	"github.com/dvdlevanon/openkino/internal/brain/shelf"
 	"github.com/dvdlevanon/openkino/internal/meta"
 	"github.com/dvdlevanon/openkino/internal/outside"
@@ -344,6 +346,16 @@ func TestUIShelves(t *testing.T) {
 	b.wait(`/^Michael Kenneth Mann/.test(document.querySelector('[data-who] .bio')?.textContent || "")`)
 	b.see("Director of 3 titles here")
 
+	// A missing film's copy button: its name and year on the clipboard.
+	b.eval(`(window.scrollTo(0, document.documentElement.scrollHeight), true)`)
+	b.click(`[data-copy-name="tt0140352"]`)
+	b.wait(`document.querySelector('[data-copy-name="tt0140352"]').textContent.includes("✓")`)
+	b.shot("copy-name")
+	// Its details open over the page, in view; Escape closes them.
+	b.click(`[data-missing="tt0140352"]`)
+	b.wait(`(() => { const r = document.querySelector('[data-details="tt0140352"]')?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; })()`)
+	b.run("escape", chromedp.KeyEvent("\x1b"))
+	b.wait(`!document.querySelector('[data-details]')`)
 	b.click(`[data-missing="tt0140352"]`)
 	b.wait(`!!document.querySelector('[data-details="tt0140352"]')`)
 	b.see("A research chemist")
@@ -356,6 +368,8 @@ func TestUIShelves(t *testing.T) {
 	b.wait(`!!document.querySelector('[data-missing="tt0140352"]') && document.querySelector('.state [data-stars]').dataset.stars === "2"`)
 	// Export: the missing films' names as a text file, a name per line.
 	b.catchDownloads()
+	b.wait(`!!document.querySelector('.namesrow [data-copy-names="en"]')`) // the row is back, in place
+	b.eval(`(window.scrollTo(0, 0), true)`)                                // not under the sticky top bar
 	b.click(`.namesrow [data-export]`)
 	b.wait(`window.__saved === "Michael Mann - missing.txt|The Insider (1999)\n"`)
 	// Or copied, the names in a metadata language.

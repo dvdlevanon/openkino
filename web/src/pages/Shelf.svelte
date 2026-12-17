@@ -14,7 +14,7 @@
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { t, has } from '../lib/i18n.js';
-  import { runtime } from '../lib/format.js';
+  import { runtime, copyText } from '../lib/format.js';
   import MissingNames from '../components/MissingNames.svelte';
   import { shelfLabel, shelfReason, genreName } from '../lib/words.js';
 
@@ -64,6 +64,18 @@
   // A shelf's missing films (not the unwanted), to export as text.
   const films = $derived(items.filter((it) => !it.owned && it.missing?.kind === 'movie').length);
 
+  // copyName puts a missing film's name and year on the clipboard.
+  let copiedId = $state('');
+  async function copyName(m) {
+    if (await copyText(m.title + (m.year ? ` (${m.year})` : ''))) {
+      copiedId = m.id;
+      setTimeout(() => { if (copiedId === m.id) copiedId = ''; }, 1500);
+    }
+  }
+  function key(e) {
+    if (e.key === 'Escape' && open) open = null;
+  }
+
   async function mark(m, want) {
     busy = true;
     try {
@@ -79,6 +91,8 @@
     }
   }
 </script>
+
+<svelte:document onkeydown={key} />
 
 <div class="page">
   <Crumbs items={crumbs} />
@@ -133,18 +147,25 @@
             <span class="sub">{it.title.year || ''}</span>
           </a>
         {:else}
-          <button class="item missing" class:open={open?.id === it.missing.id} onclick={() => (open = open?.id === it.missing.id ? null : it.missing)}
-            data-missing={it.missing.id} aria-expanded={open?.id === it.missing.id}>
-            <span class="ghost"><Poster title={it.missing} /><span class="badge">{t('shelves.missing')}</span></span>
-            <span class="name" dir="auto">{it.missing.title}</span>
-            <span class="sub">{it.missing.year || ''}</span>
-          </button>
+          <div class="cell">
+            <button class="item missing" class:open={open?.id === it.missing.id} onclick={() => (open = it.missing)}
+              data-missing={it.missing.id} aria-haspopup="dialog">
+              <span class="ghost"><Poster title={it.missing} /><span class="badge">{t('shelves.missing')}</span></span>
+              <span class="name" dir="auto">{it.missing.title}</span>
+              <span class="sub">{it.missing.year || ''}</span>
+            </button>
+            <button class="copyname" class:done={copiedId === it.missing.id} onclick={() => copyName(it.missing)}
+              aria-label={t('shelves.copy-name', { name: it.missing.title })} title={t('shelves.copy-name', { name: it.missing.title })} data-copy-name={it.missing.id}>
+              {#if copiedId === it.missing.id}✓{:else}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>{/if}
+            </button>
+          </div>
         {/if}
       {/each}
     </div>
 
     {#if open}
-      <section class="details" aria-label={t('shelves.details')} data-details={open.id}>
+      <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (open = null)}>
+      <div class="details" role="dialog" aria-modal="true" aria-label={t('shelves.details')} data-details={open.id}>
         <div class="dpic"><Poster title={open} /></div>
         <div class="dwords">
           <h2 dir="auto">{open.title}{#if open.year}{" "}<span class="year">({open.year})</span>{/if}</h2>
@@ -155,11 +176,13 @@
           </p>
           {#if open.overview}<p dir="auto">{open.overview}</p>{/if}
           <div class="actions">
+            <button class="btn" onclick={() => copyName(open)}>{copiedId === open.id ? '✓ ' + t('shelves.copied') : t('shelves.copy-name-short')}</button>
             <button class="btn" onclick={() => mark(open, false)} disabled={busy}>{t('shelves.dont-want')}</button>
             <button class="btn ghost" onclick={() => (open = null)}>{t('shelves.close')}</button>
           </div>
         </div>
-      </section>
+      </div>
+      </div>
     {/if}
 
     {#if unwanted.length}
@@ -211,9 +234,25 @@
   .missing .name { color: var(--muted); }
   .item:hover .name { color: var(--accent); }
   .sub { font-size: 13px; color: var(--muted); }
+  .cell { position: relative; min-width: 0; }
+  .cell > .item { width: 100%; }
+  .copyname {
+    position: absolute; top: 8px; inset-inline-end: 8px; width: 36px; height: 36px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-weight: 700; cursor: pointer;
+    opacity: 0; transition: opacity 0.12s;
+  }
+  .cell:hover .copyname, .copyname:focus-visible, .copyname.done { opacity: 1; }
+  .copyname:hover { color: var(--accent); }
+  @media (hover: none) { .copyname { opacity: 0.9; } }
+  .backdrop {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(0, 0, 0, 0.6);
+  }
   .details {
-    display: flex; flex-wrap: wrap; gap: 20px; margin-top: 28px; padding: 18px; border-radius: 14px;
-    background: var(--surface); border: 1px solid var(--line);
+    width: min(640px, 100%); max-height: calc(100vh / var(--zoom, 1) - 32px); overflow-y: auto;
+    display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); animation: pop var(--dur) var(--ease);
   }
   .dpic { width: 120px; }
   .dwords { flex: 1 1 300px; display: flex; flex-direction: column; gap: 8px; }

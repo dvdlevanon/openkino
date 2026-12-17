@@ -126,6 +126,31 @@ func TestUIBrowse(t *testing.T) {
 	b.wait(`document.querySelector('.results .card .name')?.textContent === "Breaking Bad"`) // 2008 before 1995
 }
 
+// TestUIBrowsePages: Next and Previous go to the other page of results
+// from its top, not where the buttons were (here a page is one title: the
+// page asks for page_size=1, and is made tall).
+func TestUIBrowsePages(t *testing.T) {
+	s := libraryEnv(t).serve()
+	s.newProfile("Dana")
+	b := s.browser(desktop)
+	b.as("Dana")
+	b.open("/browse?sort=-year")
+	b.wait(`document.querySelectorAll('.results .card').length === 2`)
+	b.eval(`(() => {
+		const f = window.fetch;
+		window.fetch = (u, o) => f(String(u).startsWith('/api/titles?') ? u + '&page_size=1' : u, o);
+		document.body.style.minHeight = '4000px';
+		return true;
+	})()`)
+	b.click(`nav.sections a[href="/browse"]`)
+	b.wait(`document.querySelectorAll('.results .card').length === 1 && !!document.querySelector('.pager')`)
+	for _, step := range []struct{ button, search string }{{"Next", "?page=2"}, {"Previous", ""}} {
+		b.eval(`(window.scrollTo(0, document.documentElement.scrollHeight), window.scrollY > 500)`)
+		b.clickText(step.button)
+		b.wait(`location.search === "` + step.search + `" && window.scrollY === 0`)
+	}
+}
+
 func TestUIHistory(t *testing.T) {
 	s := libraryEnv(t).serve()
 	dana := s.newProfile("Dana")
