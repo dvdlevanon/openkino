@@ -8,7 +8,8 @@
   import { links, query } from '../lib/paths.js';
   import { router } from '../lib/router.svelte.js';
   import { t, has } from '../lib/i18n.js';
-  import { copyText, saveText } from '../lib/format.js';
+  import { copyText } from '../lib/format.js';
+  import MissingNames from '../components/MissingNames.svelte';
   import { shelfLabel } from '../lib/words.js';
 
   const tab = $derived(router.query.get('tab') || '');
@@ -43,14 +44,6 @@
     const text = list.map((w) => `${w.title.title}${w.title.year ? ` (${w.title.year})` : ''}${w.title.imdb_id ? ' ' + w.title.imdb_id : ''}`).join('\n');
     copied = await copyText(text + '\n');
   }
-  // exportText downloads the missing films' English names, one per line.
-  async function exportText() {
-    try {
-      saveText('missing-movies.txt', await api.text('/api/shelves/missing.txt?lang=en'));
-    } catch (e) {
-      error = e.message;
-    }
-  }
   // why: the shelves a missing film fills, the one it completes worded so.
   function why(w) {
     return w.shelves.map((s) => {
@@ -82,7 +75,7 @@
         <p class="muted">{t('shelves.list-hint')}</p>
         <span class="acts">
           <button class="btn" onclick={copy}>{copied ? '✓ ' + t('shelves.copied') : t('shelves.copy')}</button>
-          <button class="btn" onclick={exportText} title={t('shelves.export-hint')} data-export>{t('shelves.export')}</button>
+          <MissingNames onerror={(m) => (error = m)} />
         </span>
       </div>
       <ol class="wants">

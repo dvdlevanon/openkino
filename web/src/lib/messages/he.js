@@ -691,6 +691,8 @@ export default {
   "shelves.copy": 'העתקת הרשימה',
   "shelves.copied": 'הועתק',
   "shelves.export": 'ייצוא לקובץ txt',
+  "shelves.copy-names": ({ lang }) => `העתקת השמות ב${lang}`,
+  "shelves.copy-names-hint": 'שמות הסרטים החסרים, שם בכל שורה',
   "shelves.export-hint": 'שמות הסרטים החסרים באנגלית, שם בכל שורה',
   "shelves.list-hint": 'כל סרט חסר פעם אחת, הכדאי ביותר ראשון.',
   "shelves.list-none": 'שום דבר לא חסר: כל המדפים הושלמו.',

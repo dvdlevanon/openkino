@@ -690,6 +690,8 @@ export default {
   "shelves.copy": 'Copy the list',
   "shelves.copied": 'Copied',
   "shelves.export": 'Export as .txt',
+  "shelves.copy-names": ({ lang }) => `Copy ${lang} names`,
+  "shelves.copy-names-hint": "The missing films' names, one per line",
   "shelves.export-hint": "The missing films' English names, one per line",
   "shelves.list-hint": 'Every missing film once, the most worth getting first.',
   "shelves.list-none": 'Nothing is missing: every shelf is complete.',

@@ -246,7 +246,7 @@ func TestAPIShelves(t *testing.T) {
 	for _, path := range []string{"/api/shelves/missing.txt?lang=en", "/api/shelves/missing.txt?lang=en&shelf=director-nm0000520"} {
 		var text string
 		s.get(path, dana, http.StatusOK, &text)
-		if text != "The Insider\n" {
+		if text != "The Insider (1999)\n" {
 			t.Errorf("%s: %q", path, text)
 		}
 	}
@@ -332,15 +332,19 @@ func TestUIShelves(t *testing.T) {
 	b.wait(`!!document.querySelector('[data-missing="tt0140352"]') && document.querySelector('.state [data-stars]').dataset.stars === "2"`)
 	// Export: the missing films' names as a text file, a name per line.
 	b.catchDownloads()
-	b.click(`.state [data-export]`)
-	b.wait(`window.__saved === "Michael Mann - missing.txt|The Insider\n"`)
+	b.click(`.namesrow [data-export]`)
+	b.wait(`window.__saved === "Michael Mann - missing.txt|The Insider (1999)\n"`)
+	// Or copied, the names in a metadata language.
+	b.click(`.namesrow [data-copy-names="en"]`)
+	b.wait(`document.querySelector('.namesrow [data-copy-names="en"]').textContent.includes("Copied")`)
 
 	b.open("/shelves?tab=missing")
 	b.wait(`!!document.querySelector('[data-want="tt0140352"]')`)
 	b.see("Completes Michael Mann")
 	b.catchDownloads()
+	b.see("Copy English names")
 	b.click(`.listhead [data-export]`)
-	b.wait(`window.__saved === "missing-movies.txt|The Insider\n"`)
+	b.wait(`window.__saved === "missing-movies.txt|The Insider (1999)\n"`)
 	b.shot("list")
 
 	p := s.browser(phone)

@@ -461,7 +461,7 @@ func (s *Server) getShelvesMissing(w http.ResponseWriter, r *http.Request) {
 }
 
 // getShelvesMissingText is the missing films as plain text, a name per
-// line, to download: the shopping list's films by priority, or one
+// line with its year ("Heat (1995)"), to download: the shopping list's films by priority, or one
 // shelf's (?shelf=) in its order. Names are in ?lang= when the cards have
 // it (then in the metadata languages' order); series are left out, and so
 // is what the house does not want.
@@ -497,9 +497,14 @@ func (s *Server) getShelvesMissingText(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	for _, it := range items {
 		m := lib.missingOf(it.Film, it.Key)
-		if name := strings.TrimSpace(m.Title); m.Kind == catalog.KindMovie && name != "" {
-			b.WriteString(name + "\n")
+		name := strings.TrimSpace(m.Title)
+		if m.Kind != catalog.KindMovie || name == "" {
+			continue
 		}
+		if m.Year != 0 {
+			name += fmt.Sprintf(" (%d)", m.Year)
+		}
+		b.WriteString(name + "\n")
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="missing.txt"`)
