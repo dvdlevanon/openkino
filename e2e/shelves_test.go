@@ -242,6 +242,16 @@ func TestAPIShelves(t *testing.T) {
 		t.Errorf("shopping list: %+v", list)
 	}
 
+	// Exported as text, a name per line: the whole list, and Mann's shelf.
+	for _, path := range []string{"/api/shelves/missing.txt?lang=en", "/api/shelves/missing.txt?lang=en&shelf=director-nm0000520"} {
+		var text string
+		s.get(path, dana, http.StatusOK, &text)
+		if text != "The Insider\n" {
+			t.Errorf("%s: %q", path, text)
+		}
+	}
+	s.get("/api/shelves/missing.txt?shelf=director-nm0000000", dana, http.StatusNotFound, nil)
+
 	// Dana does not want it: complete for Noa too.
 	if code := s.do(http.MethodPut, "/api/unwanted/tt0140352", dana, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("unwanted: %d", code)
@@ -257,6 +267,11 @@ func TestAPIShelves(t *testing.T) {
 	s.get("/api/shelves/missing", noa, http.StatusOK, &list)
 	if len(list.Missing) != 0 {
 		t.Errorf("shopping list with it unwanted: %+v", list)
+	}
+	var text string
+	s.get("/api/shelves/missing.txt", noa, http.StatusOK, &text)
+	if text != "" {
+		t.Errorf("text with it unwanted: %q", text)
 	}
 	if code := s.do(http.MethodDelete, "/api/unwanted/tt0140352", noa, nil, nil); code != http.StatusNoContent {
 		t.Fatalf("want again: %d", code)
@@ -315,10 +330,17 @@ func TestUIShelves(t *testing.T) {
 	b.click(`.fold summary`)
 	b.clickText("Want again")
 	b.wait(`!!document.querySelector('[data-missing="tt0140352"]') && document.querySelector('.state [data-stars]').dataset.stars === "2"`)
+	// Export: the missing films' names as a text file, a name per line.
+	b.catchDownloads()
+	b.click(`.state [data-export]`)
+	b.wait(`window.__saved === "Michael Mann - missing.txt|The Insider\n"`)
 
 	b.open("/shelves?tab=missing")
 	b.wait(`!!document.querySelector('[data-want="tt0140352"]')`)
 	b.see("Completes Michael Mann")
+	b.catchDownloads()
+	b.click(`.listhead [data-export]`)
+	b.wait(`window.__saved === "missing-movies.txt|The Insider\n"`)
 	b.shot("list")
 
 	p := s.browser(phone)
@@ -487,4 +509,14 @@ func TestShelvesLists(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil || rep.Lists != 12 || len(e.IMDb.Requests()) != imdb+2 || len(e.Wiki.Requests()) != wiki+9 {
 		t.Errorf("a month on: %+v, %d IMDb and %d Wikidata requests", rep, len(e.IMDb.Requests())-imdb, len(e.Wiki.Requests())-wiki)
 	}
+}
+
+// catchDownloads keeps the page's next download in window.__saved, as
+// "name|text", instead of saving it (until the page is loaded again).
+func (b *browser) catchDownloads() {
+	b.t.Helper()
+	b.eval(`(HTMLAnchorElement.prototype.click = function () {
+		const name = this.download;
+		fetch(this.href).then((r) => r.text()).then((x) => { window.__saved = name + "|" + x; });
+	}, true)`)
 }

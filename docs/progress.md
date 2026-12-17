@@ -89,6 +89,7 @@
 | fix | "Already watched" in simple mode | done | On the title page, for a movie or a whole series (`PUT /api/watched/{id}` takes a series' id); what the profile watched leaves its rows at once |
 | fix | The language and look menus in simple mode | done | In its top bar too; on a narrow phone the mode button is an icon, on home only |
 | fix | No "Just arrived" in simple mode | done | It was in the first version of the design; using it showed it does not belong there |
+| fix | Shelves: export the missing films as text | done | "Export as .txt" on the shopping list and on a shelf: the missing films' English names, one per line (`GET /api/shelves/missing.txt?lang=&shelf=`); series and unwanted titles left out. Where a card has no English text, the name falls back to the metadata languages' order |
 
 **Phases 0-4 complete; phase 4 reviewed 2026-11-23.** Phase 12 (Journeys) tasks 48-50 are done; 51 (franchises, topics) and 52 (box sets) wait for feedback on the first version. Phase 13 (Shelves) tasks 53-56 and producers are done; franchises, series seasons (57) and actors (58) wait for feedback. Phase 15 (Watch later, task 61) is done and waits for review. Phase 16 (Bios from Wikipedia, task 62) is done and waits for review. Phases 5 (Refresh), 6 (Deferred encode), 7 (Languages), 8 (Playback details), 9 (Interface languages) and 10 (Admin) are waiting for review.
 

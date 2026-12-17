@@ -8,7 +8,7 @@
   import { links, query } from '../lib/paths.js';
   import { router } from '../lib/router.svelte.js';
   import { t, has } from '../lib/i18n.js';
-  import { copyText } from '../lib/format.js';
+  import { copyText, saveText } from '../lib/format.js';
   import { shelfLabel } from '../lib/words.js';
 
   const tab = $derived(router.query.get('tab') || '');
@@ -43,6 +43,14 @@
     const text = list.map((w) => `${w.title.title}${w.title.year ? ` (${w.title.year})` : ''}${w.title.imdb_id ? ' ' + w.title.imdb_id : ''}`).join('\n');
     copied = await copyText(text + '\n');
   }
+  // exportText downloads the missing films' English names, one per line.
+  async function exportText() {
+    try {
+      saveText('missing-movies.txt', await api.text('/api/shelves/missing.txt?lang=en'));
+    } catch (e) {
+      error = e.message;
+    }
+  }
   // why: the shelves a missing film fills, the one it completes worded so.
   function why(w) {
     return w.shelves.map((s) => {
@@ -72,7 +80,10 @@
     {:else}
       <div class="listhead">
         <p class="muted">{t('shelves.list-hint')}</p>
-        <button class="btn" onclick={copy}>{copied ? '✓ ' + t('shelves.copied') : t('shelves.copy')}</button>
+        <span class="acts">
+          <button class="btn" onclick={copy}>{copied ? '✓ ' + t('shelves.copied') : t('shelves.copy')}</button>
+          <button class="btn" onclick={exportText} title={t('shelves.export-hint')} data-export>{t('shelves.export')}</button>
+        </span>
       </div>
       <ol class="wants">
         {#each list as w (w.title.id)}
@@ -110,6 +121,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 28px 20px; }
   .listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
   .listhead p { margin: 0; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .wants { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .wants li { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 12px; background: var(--surface); }
   .pic { display: block; }

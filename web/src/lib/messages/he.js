@@ -690,6 +690,8 @@ export default {
   "shelves.reason.director": ({ name }) => `סרטים בבימוי ${name}`,
   "shelves.copy": 'העתקת הרשימה',
   "shelves.copied": 'הועתק',
+  "shelves.export": 'ייצוא לקובץ txt',
+  "shelves.export-hint": 'שמות הסרטים החסרים באנגלית, שם בכל שורה',
   "shelves.list-hint": 'כל סרט חסר פעם אחת, הכדאי ביותר ראשון.',
   "shelves.list-none": 'שום דבר לא חסר: כל המדפים הושלמו.',
   "shelves.completes": ({ name }) => `משלים את ${name}`,

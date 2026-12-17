@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/dvdlevanon/openkino/internal/brain/shelf"
@@ -456,6 +458,52 @@ func (s *Server) getShelvesMissing(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, struct {
 		Missing []wanted `json:"missing"`
 	}{out})
+}
+
+// getShelvesMissingText is the missing films as plain text, a name per
+// line, to download: the shopping list's films by priority, or one
+// shelf's (?shelf=) in its order. Names are in ?lang= when the cards have
+// it (then in the metadata languages' order); series are left out, and so
+// is what the house does not want.
+func (s *Server) getShelvesMissingText(w http.ResponseWriter, r *http.Request) {
+	full, err := s.catalog.get(r.Context())
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	lib := full.view(langOrder(r.URL.Query().Get("lang"), s.Cfg.MetadataLangs), false)
+	shelves, err := s.makeShelves(r, lib)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	var items []shelf.Item
+	if id := r.URL.Query().Get("shelf"); id != "" {
+		i := slices.IndexFunc(shelves, func(sh shelf.Shelf) bool { return sh.ID == id })
+		if i < 0 {
+			writeError(w, http.StatusNotFound, errors.New("no such shelf"))
+			return
+		}
+		for _, it := range shelves[i].Items {
+			if !it.Owned && !it.Unwanted {
+				items = append(items, it)
+			}
+		}
+	} else {
+		for _, x := range shelf.Wants(shelves) {
+			items = append(items, x.Item)
+		}
+	}
+	var b strings.Builder
+	for _, it := range items {
+		m := lib.missingOf(it.Film, it.Key)
+		if name := strings.TrimSpace(m.Title); m.Kind == catalog.KindMovie && name != "" {
+			b.WriteString(name + "\n")
+		}
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="missing.txt"`)
+	_, _ = io.WriteString(w, b.String())
 }
 
 // putUnwanted: the house does not want a title (a missing film's key).

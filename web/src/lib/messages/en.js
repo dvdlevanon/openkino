@@ -689,6 +689,8 @@ export default {
   "shelves.reason.director": ({ name }) => `Films directed by ${name}`,
   "shelves.copy": 'Copy the list',
   "shelves.copied": 'Copied',
+  "shelves.export": 'Export as .txt',
+  "shelves.export-hint": "The missing films' English names, one per line",
   "shelves.list-hint": 'Every missing film once, the most worth getting first.',
   "shelves.list-none": 'Nothing is missing: every shelf is complete.',
   "shelves.completes": ({ name }) => `Completes ${name}`,

@@ -83,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/journeys/{id}/start", s.withProfile(s.deleteJourneyStart))
 	mux.HandleFunc("GET /api/shelves", s.withProfile(s.getShelves))
 	mux.HandleFunc("GET /api/shelves/missing", s.withProfile(s.getShelvesMissing))
+	mux.HandleFunc("GET /api/shelves/missing.txt", s.withProfile(s.getShelvesMissingText))
 	mux.HandleFunc("GET /api/shelves/{id}", s.withProfile(s.getShelf))
 	mux.HandleFunc("PUT /api/unwanted/{id}", s.withProfile(s.putUnwanted))
 	mux.HandleFunc("DELETE /api/unwanted/{id}", s.withProfile(s.deleteUnwanted))

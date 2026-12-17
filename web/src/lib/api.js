@@ -23,17 +23,17 @@ function busy(d) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('openkino:busy', { detail: inFlight }));
 }
 
-async function call(method, path, body, { keepalive = false } = {}) {
+async function call(method, path, body, { keepalive = false, raw = false } = {}) {
   if (keepalive) return send(method, path, body, keepalive);
   busy(1);
   try {
-    return await send(method, path, body, keepalive);
+    return await send(method, path, body, keepalive, raw);
   } finally {
     busy(-1);
   }
 }
 
-async function send(method, path, body, keepalive) {
+async function send(method, path, body, keepalive, raw = false) {
   const headers = {};
   if (profileId != null) headers['X-Profile'] = String(profileId);
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -44,6 +44,7 @@ async function send(method, path, body, keepalive) {
     throw new ApiError(0, t('error.offline'));
   }
   const text = await r.text();
+  if (raw && r.ok) return text;
   let data = null;
   try {
     data = text ? JSON.parse(text) : null;
@@ -56,6 +57,8 @@ async function send(method, path, body, keepalive) {
 
 export const api = {
   get: (path) => call('GET', path),
+  // text is a GET whose answer is plain text, given as it is.
+  text: (path) => call('GET', path, undefined, { raw: true }),
   put: (path, body, opts) => call('PUT', path, body, opts),
   post: (path, body) => call('POST', path, body),
   del: (path) => call('DELETE', path),

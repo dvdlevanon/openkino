@@ -118,7 +118,8 @@ func (s *server) stop() {
 }
 
 // do sends a request as a profile (0: none) with a JSON body (nil: none),
-// decodes a JSON answer into out (nil: ignore) and returns the status.
+// decodes a JSON answer into out (nil: ignore; a *string takes the body
+// as it is) and returns the status.
 func (s *server) do(method, path string, profile int64, body, out any) int {
 	s.t.Helper()
 	var rd io.Reader
@@ -142,7 +143,9 @@ func (s *server) do(method, path string, profile int64, body, out any) int {
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
-	if out != nil {
+	if text, ok := out.(*string); ok {
+		*text = string(data)
+	} else if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {
 			s.t.Fatalf("%s %s: %d, bad JSON: %v\n%s", method, path, resp.StatusCode, err, data)
 		}

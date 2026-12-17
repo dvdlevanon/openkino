@@ -14,7 +14,7 @@
   import { api } from '../lib/api.js';
   import { links } from '../lib/paths.js';
   import { t, has } from '../lib/i18n.js';
-  import { runtime } from '../lib/format.js';
+  import { runtime, saveText } from '../lib/format.js';
   import { shelfLabel, shelfReason, genreName } from '../lib/words.js';
 
   let { id } = $props();
@@ -60,6 +60,17 @@
     ...(sh ? [{ label: kindName, href: links.shelves(sh.kind) }, { label }] : []),
   ]);
 
+  // A shelf's missing films (not the unwanted), to export as text.
+  const films = $derived(items.filter((it) => !it.owned && it.missing?.kind === 'movie').length);
+  async function exportText() {
+    try {
+      const text = await api.text('/api/shelves/missing.txt?lang=en&shelf=' + encodeURIComponent(id));
+      saveText(`${label} - missing.txt`.replace(/[\\/:*?"<>|]/g, ''), text);
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
   async function mark(m, want) {
     busy = true;
     try {
@@ -89,6 +100,7 @@
           <Stars stars={sh.stars} gold={sh.gold} size={26} />
           <span class="count">{t('shelves.have', { have: sh.have, total: sh.have + sh.want })}</span>
           <span class="muted">· {sh.complete ? t('shelves.complete') : t('shelves.missing-n', { n: sh.want })}</span>
+          {#if films}<button class="btn ghost" onclick={exportText} title={t('shelves.export-hint')} data-export>{t('shelves.export')}</button>{/if}
         </p>
         {#if sh.gold}<p class="goldnote">{t('shelves.gold')}</p>{/if}
         {#if who}
